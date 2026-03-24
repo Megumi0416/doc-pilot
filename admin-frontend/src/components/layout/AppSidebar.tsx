@@ -1,6 +1,7 @@
 import { Link, useLocation } from "react-router-dom"
 import { LayoutDashboard, Settings } from "lucide-react"
 import { useAuthStore } from "@/store/auth"
+import { useSiteConfigStore } from "@/store/site-config"
 import { appRoutes } from "@/routes"
 import { getIcon } from "@/lib/icon-map"
 
@@ -27,6 +28,7 @@ function AppSidebar() {
   const { state } = useSidebar()
   const collapsed = state === "collapsed"
   const { menus, user, devMode } = useAuthStore()
+  const { config } = useSiteConfigStore()
   const isSuperuser = user?.isSuperuser === 1
   const showDevMode = isSuperuser && devMode
 
@@ -44,12 +46,16 @@ function AppSidebar() {
           <SidebarMenuItem>
             <SidebarMenuButton asChild size="lg">
               <Link to="/">
-                <div className="flex aspect-square size-8 items-center justify-center rounded-lg bg-sidebar-primary text-sidebar-primary-foreground">
-                  <LayoutDashboard className="size-4" />
+                <div className="flex aspect-square size-8 items-center justify-center rounded-lg bg-sidebar-primary text-sidebar-primary-foreground overflow-hidden">
+                  {config.site_logo ? (
+                    <img src={config.site_logo} alt={config.site_name} className="size-5 object-contain" />
+                  ) : (
+                    <LayoutDashboard className="size-4" />
+                  )}
                 </div>
                 <div className="grid flex-1 text-left text-sm leading-tight">
-                  <span className="truncate font-semibold">Admin</span>
-                  <span className="truncate text-xs">管理系统</span>
+                  <span className="truncate font-semibold">{config.site_name || 'Admin'}</span>
+                  <span className="truncate text-xs">{config.site_subtitle || '管理系统'}</span>
                 </div>
               </Link>
             </SidebarMenuButton>
