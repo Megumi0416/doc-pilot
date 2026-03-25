@@ -7,5 +7,5 @@
  */
 
 export type UploadFileParams = {
-directory?: string;
+category?: string;
 };
