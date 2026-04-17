@@ -5,12 +5,12 @@ package com.docpilot.admin.common;
  */
 public enum RedisKeys {
 
-    CAPTCHA("captcha", "验证码"),
-    TOKEN_BLACKLIST("token:blacklist", "Token黑名单"),
-    LOGIN_FAIL("login:fail", "登录失败计数"),
-    USER_REFRESH_TOKEN("user:refresh_token", "用户当前有效的Refresh Token"),
-    ONLINE_SESSION("online:session", "用户在线会话"),
-    SYSTEM_CONFIG("system:config", "系统配置");
+    CAPTCHA("admin:captcha", "验证码"),
+    TOKEN_BLACKLIST("admin:token:blacklist", "Token黑名单"),
+    LOGIN_FAIL("admin:login:fail", "登录失败计数"),
+    USER_REFRESH_TOKEN("admin:user:refresh_token", "用户当前有效的Refresh Token"),
+    ONLINE_SESSION("admin:online:session", "用户在线会话"),
+    SYSTEM_CONFIG("admin:system:config", "系统配置");
 
     private final String prefix;
     private final String description;

@@ -2,8 +2,8 @@ package com.docpilot.admin.service;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
-import com.docpilot.admin.common.BusinessException;
-import com.docpilot.admin.common.ResultCode;
+import com.docpilot.common.BusinessException;
+import com.docpilot.common.ResultCode;
 import com.docpilot.admin.mapper.AdminTaskConfigMapper;
 import com.docpilot.admin.model.entity.AdminTaskConfig;
 import lombok.RequiredArgsConstructor;
@@ -76,3 +76,4 @@ public class TaskExecutorService {
         );
     }
 }
+

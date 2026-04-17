@@ -1,8 +1,8 @@
 package com.docpilot.admin.handler;
 
-import com.docpilot.admin.common.BusinessException;
-import com.docpilot.admin.common.ResultCode;
-import com.docpilot.admin.common.R;
+import com.docpilot.common.BusinessException;
+import com.docpilot.common.ResultCode;
+import com.docpilot.common.R;
 import com.docpilot.admin.model.entity.AdminErrorLog;
 import com.docpilot.admin.service.LogWriteService;
 import com.docpilot.admin.util.IpUtils;
@@ -134,3 +134,4 @@ public class GlobalExceptionHandler {
         return str.length() > maxLength ? str.substring(0, maxLength) : str;
     }
 }
+

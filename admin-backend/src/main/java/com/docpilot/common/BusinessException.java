@@ -1,4 +1,4 @@
-package com.docpilot.admin.common;
+package com.docpilot.common;
 
 import lombok.Getter;
 

@@ -1,8 +1,8 @@
 package com.docpilot.admin.controller;
 
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
-import com.docpilot.admin.common.R;
-import com.docpilot.admin.common.ResultCode;
+import com.docpilot.common.R;
+import com.docpilot.common.ResultCode;
 import com.docpilot.admin.model.dto.CreateAdminUserDTO;
 import com.docpilot.admin.model.dto.UpdateAdminUserDTO;
 import com.docpilot.admin.model.entity.AdminUser;
@@ -104,3 +104,4 @@ public class AdminUserController {
         return vo;
     }
 }
+

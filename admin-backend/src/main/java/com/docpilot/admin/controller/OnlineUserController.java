@@ -1,6 +1,6 @@
 package com.docpilot.admin.controller;
 
-import com.docpilot.admin.common.R;
+import com.docpilot.common.R;
 import com.docpilot.admin.model.vo.OnlineUserVO;
 import com.docpilot.admin.service.OnlineUserService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -34,3 +34,4 @@ public class OnlineUserController {
         return R.ok();
     }
 }
+

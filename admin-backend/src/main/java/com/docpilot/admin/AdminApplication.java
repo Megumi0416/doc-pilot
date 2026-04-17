@@ -1,14 +1,10 @@
 package com.docpilot.admin;
 
-import org.mybatis.spring.annotation.MapperScan;
-import org.springframework.boot.SpringApplication;
-import org.springframework.boot.autoconfigure.SpringBootApplication;
+import com.docpilot.BackendApplication;
 
-@SpringBootApplication
-@MapperScan("com.docpilot.admin.mapper")
 public class AdminApplication {
 
     public static void main(String[] args) {
-        SpringApplication.run(AdminApplication.class, args);
+        BackendApplication.main(args);
     }
 }

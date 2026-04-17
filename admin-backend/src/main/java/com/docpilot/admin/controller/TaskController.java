@@ -2,7 +2,7 @@ package com.docpilot.admin.controller;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
-import com.docpilot.admin.common.R;
+import com.docpilot.common.R;
 import com.docpilot.admin.mapper.AdminTaskConfigMapper;
 import com.docpilot.admin.mapper.AdminTaskLogMapper;
 import com.docpilot.admin.model.dto.UpdateTaskConfigDTO;
@@ -76,3 +76,4 @@ public class TaskController {
         return R.ok(taskLogMapper.selectById(id));
     }
 }
+

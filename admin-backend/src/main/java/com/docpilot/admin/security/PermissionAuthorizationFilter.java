@@ -1,12 +1,12 @@
 package com.docpilot.admin.security;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.docpilot.admin.common.R;
-import com.docpilot.admin.common.ResultCode;
-import com.docpilot.admin.common.SecurityConstants;
 import com.docpilot.admin.model.entity.AdminUser;
 import com.docpilot.admin.service.RBACService;
 import com.docpilot.admin.service.impl.AdminUserServiceImpl.AdminUserDetails;
+import com.docpilot.common.R;
+import com.docpilot.common.ResultCode;
+import com.docpilot.infra.security.SecurityPathConstants;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -71,7 +71,7 @@ public class PermissionAuthorizationFilter extends OncePerRequestFilter {
     }
 
     private boolean shouldSkipAuth(String path) {
-        for (String pattern : SecurityConstants.PUBLIC_PATHS) {
+        for (String pattern : SecurityPathConstants.ADMIN_PUBLIC_PATHS) {
             if (pattern.endsWith("/**")) {
                 String prefix = pattern.substring(0, pattern.length() - 3);
                 if (path.equals(prefix) || path.startsWith(prefix + "/")) {

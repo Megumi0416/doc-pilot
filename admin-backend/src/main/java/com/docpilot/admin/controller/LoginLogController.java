@@ -2,7 +2,7 @@ package com.docpilot.admin.controller;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
-import com.docpilot.admin.common.R;
+import com.docpilot.common.R;
 import com.docpilot.admin.mapper.AdminLoginLogMapper;
 import com.docpilot.admin.model.entity.AdminLoginLog;
 import io.swagger.v3.oas.annotations.Operation;
@@ -61,3 +61,4 @@ public class LoginLogController {
         return R.ok(log);
     }
 }
+

@@ -1,6 +1,6 @@
 package com.docpilot.admin.controller;
 
-import com.docpilot.admin.common.R;
+import com.docpilot.common.R;
 import com.docpilot.admin.model.dto.LoginDTO;
 import com.docpilot.admin.model.dto.RefreshTokenDTO;
 import com.docpilot.admin.model.vo.CaptchaVO;
@@ -104,3 +104,4 @@ public class AuthController {
         return R.ok(uploadVO);
     }
 }
+

@@ -1,11 +1,12 @@
 package com.docpilot.admin.config;
 
-import com.docpilot.admin.common.SecurityConstants;
 import com.docpilot.admin.security.JwtAuthenticationFilter;
 import com.docpilot.admin.security.PermissionAuthorizationFilter;
+import com.docpilot.infra.security.SecurityPathConstants;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.core.annotation.Order;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.config.annotation.authentication.configuration.AuthenticationConfiguration;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
@@ -29,16 +30,60 @@ public class SecurityConfig {
     }
 
     @Bean
-    public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
+    @Order(1)
+    public SecurityFilterChain publicSecurityFilterChain(HttpSecurity http) throws Exception {
+        http
+            .securityMatcher(SecurityPathConstants.GLOBAL_PUBLIC_PATHS)
+            .csrf(AbstractHttpConfigurer::disable)
+            .sessionManagement(session -> session
+                .sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+            .authorizeHttpRequests(auth -> auth
+                .anyRequest().permitAll())
+            .cors(cors -> {});
+        return http.build();
+    }
+
+    @Bean
+    @Order(2)
+    public SecurityFilterChain adminSecurityFilterChain(HttpSecurity http) throws Exception {
+        http
+            .securityMatcher(SecurityPathConstants.ADMIN_API_PATHS)
+            .csrf(AbstractHttpConfigurer::disable)
+            .sessionManagement(session -> session
+                .sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+            .authorizeHttpRequests(auth -> auth
+                .requestMatchers(SecurityPathConstants.ADMIN_PUBLIC_PATHS).permitAll()
+                .anyRequest().authenticated())
+            .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class)
+            .addFilterAfter(permissionAuthorizationFilter, JwtAuthenticationFilter.class)
+            .cors(cors -> {});
+        return http.build();
+    }
+
+    @Bean
+    @Order(3)
+    public SecurityFilterChain webSecurityFilterChain(HttpSecurity http) throws Exception {
+        http
+            .securityMatcher(SecurityPathConstants.WEB_API_PATHS)
+            .csrf(AbstractHttpConfigurer::disable)
+            .sessionManagement(session -> session
+                .sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+            .authorizeHttpRequests(auth -> auth
+                .requestMatchers(SecurityPathConstants.WEB_PUBLIC_PATHS).permitAll()
+                .anyRequest().denyAll())
+            .cors(cors -> {});
+        return http.build();
+    }
+
+    @Bean
+    @Order(99)
+    public SecurityFilterChain fallbackSecurityFilterChain(HttpSecurity http) throws Exception {
         http
             .csrf(AbstractHttpConfigurer::disable)
             .sessionManagement(session -> session
                 .sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .authorizeHttpRequests(auth -> auth
-                .requestMatchers(SecurityConstants.PUBLIC_PATHS).permitAll()
-                .anyRequest().authenticated())
-            .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class)
-            .addFilterAfter(permissionAuthorizationFilter, JwtAuthenticationFilter.class)
+                .anyRequest().denyAll())
             .cors(cors -> {});
         return http.build();
     }

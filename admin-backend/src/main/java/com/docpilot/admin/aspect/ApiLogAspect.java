@@ -1,7 +1,7 @@
 package com.docpilot.admin.aspect;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.docpilot.admin.common.R;
+import com.docpilot.common.R;
 import com.docpilot.admin.model.entity.AdminApiLog;
 import com.docpilot.admin.service.LogWriteService;
 import com.docpilot.admin.service.impl.AdminUserServiceImpl.AdminUserDetails;
@@ -149,3 +149,4 @@ public class ApiLogAspect {
         return attrs != null ? attrs.getRequest() : null;
     }
 }
+

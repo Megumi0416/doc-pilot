@@ -1,6 +1,6 @@
 package com.docpilot.admin.controller;
 
-import com.docpilot.admin.common.R;
+import com.docpilot.common.R;
 import com.docpilot.admin.model.dto.CreateMenuDTO;
 import com.docpilot.admin.model.dto.SortMenuDTO;
 import com.docpilot.admin.model.dto.UpdateMenuDTO;
@@ -69,3 +69,4 @@ public class MenuController {
         return R.ok();
     }
 }
+

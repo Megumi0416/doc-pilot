@@ -2,9 +2,9 @@ package com.docpilot.admin.service.impl;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.docpilot.admin.annotation.OperationLog;
-import com.docpilot.admin.common.BusinessException;
+import com.docpilot.common.BusinessException;
 import com.docpilot.admin.common.RedisKeys;
-import com.docpilot.admin.common.ResultCode;
+import com.docpilot.common.ResultCode;
 import com.docpilot.admin.model.dto.UpdateSystemConfigDTO;
 import com.docpilot.admin.model.entity.SystemConfig;
 import com.docpilot.admin.model.enums.OperationType;
@@ -183,3 +183,4 @@ public class SystemConfigServiceImpl implements SystemConfigService {
         }
     }
 }
+

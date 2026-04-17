@@ -1,6 +1,6 @@
 package com.docpilot.admin.controller;
 
-import com.docpilot.admin.common.R;
+import com.docpilot.common.R;
 import com.docpilot.admin.model.vo.*;
 import com.docpilot.admin.model.vo.*;
 import com.docpilot.admin.service.StatisticsService;
@@ -53,3 +53,4 @@ public class StatisticsController {
         return R.ok(statisticsService.getErrorTrend());
     }
 }
+

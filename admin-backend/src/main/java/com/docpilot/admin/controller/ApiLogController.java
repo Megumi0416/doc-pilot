@@ -1,7 +1,7 @@
 package com.docpilot.admin.controller;
 
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
-import com.docpilot.admin.common.R;
+import com.docpilot.common.R;
 import com.docpilot.admin.mapper.AdminApiLogMapper;
 import com.docpilot.admin.model.entity.AdminApiLog;
 import io.swagger.v3.oas.annotations.Operation;
@@ -41,3 +41,4 @@ public class ApiLogController {
         return R.ok(log);
     }
 }
+

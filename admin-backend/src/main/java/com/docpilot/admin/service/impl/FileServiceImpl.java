@@ -2,8 +2,8 @@ package com.docpilot.admin.service.impl;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
-import com.docpilot.admin.common.BusinessException;
-import com.docpilot.admin.common.ResultCode;
+import com.docpilot.common.BusinessException;
+import com.docpilot.common.ResultCode;
 import com.docpilot.admin.mapper.AdminFileMapper;
 import com.docpilot.admin.mapper.AdminUserMapper;
 import com.docpilot.admin.mapper.SystemConfigMapper;
@@ -337,3 +337,4 @@ public class FileServiceImpl implements FileService {
         }
     }
 }
+

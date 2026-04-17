@@ -2,8 +2,8 @@ package com.docpilot.admin.controller;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
-import com.docpilot.admin.common.R;
-import com.docpilot.admin.common.ResultCode;
+import com.docpilot.common.R;
+import com.docpilot.common.ResultCode;
 import com.docpilot.admin.mapper.AdminRoleMapper;
 import com.docpilot.admin.model.dto.CreateRoleDTO;
 import com.docpilot.admin.model.dto.SyncRoleMenusDTO;
@@ -157,3 +157,4 @@ public class RoleController {
         return vo;
     }
 }
+

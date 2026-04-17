@@ -2,8 +2,8 @@ package com.docpilot.admin.controller;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
-import com.docpilot.admin.common.R;
-import com.docpilot.admin.common.ResultCode;
+import com.docpilot.common.R;
+import com.docpilot.common.ResultCode;
 import com.docpilot.admin.mapper.AdminPermissionMapper;
 import com.docpilot.admin.model.entity.AdminPermission;
 import com.docpilot.admin.model.vo.PermissionBaseVO;
@@ -73,3 +73,4 @@ public class PermissionController {
         return R.ok(groups);
     }
 }
+

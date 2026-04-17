@@ -1,6 +1,6 @@
 package com.docpilot.admin.controller;
 
-import com.docpilot.admin.common.R;
+import com.docpilot.common.R;
 import com.docpilot.admin.model.dto.UpdateSystemConfigDTO;
 import com.docpilot.admin.model.vo.SystemConfigGroupVO;
 import com.docpilot.admin.model.vo.SystemConfigItemVO;
@@ -40,3 +40,4 @@ public class SystemConfigController {
         return R.ok(systemConfigService.getPublicConfigs());
     }
 }
+

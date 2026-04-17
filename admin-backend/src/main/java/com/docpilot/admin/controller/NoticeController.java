@@ -1,8 +1,8 @@
 package com.docpilot.admin.controller;
 
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
-import com.docpilot.admin.common.R;
-import com.docpilot.admin.common.ResultCode;
+import com.docpilot.common.R;
+import com.docpilot.common.ResultCode;
 import com.docpilot.admin.model.dto.CreateNoticeDTO;
 import com.docpilot.admin.model.dto.UpdateNoticeDTO;
 import com.docpilot.admin.model.entity.AdminNotice;
@@ -83,3 +83,4 @@ public class NoticeController {
         return R.ok();
     }
 }
+

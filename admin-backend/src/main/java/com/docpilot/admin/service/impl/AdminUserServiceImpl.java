@@ -3,8 +3,8 @@ package com.docpilot.admin.service.impl;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.docpilot.admin.annotation.OperationLog;
-import com.docpilot.admin.common.BusinessException;
-import com.docpilot.admin.common.ResultCode;
+import com.docpilot.common.BusinessException;
+import com.docpilot.common.ResultCode;
 import com.docpilot.admin.model.enums.OperationType;
 import com.docpilot.admin.mapper.AdminFileMapper;
 import com.docpilot.admin.mapper.AdminUserMapper;
@@ -297,3 +297,4 @@ public class AdminUserServiceImpl implements AdminUserService {
         }
     }
 }
+

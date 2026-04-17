@@ -1,7 +1,7 @@
 package com.docpilot.admin.controller;
 
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
-import com.docpilot.admin.common.R;
+import com.docpilot.common.R;
 import com.docpilot.admin.model.entity.AdminFile;
 import com.docpilot.admin.model.vo.FileUploadVO;
 import com.docpilot.admin.service.FileService;
@@ -97,3 +97,4 @@ public class FileController {
         return R.ok(fileService.listBuckets());
     }
 }
+

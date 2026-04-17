@@ -1,7 +1,8 @@
-package com.docpilot.admin.common;
+package com.docpilot.common;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
+
 import java.io.Serializable;
 
 @Schema(description = "统一响应封装")

@@ -2,8 +2,8 @@ package com.docpilot.admin.service.impl;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.docpilot.admin.annotation.OperationLog;
-import com.docpilot.admin.common.BusinessException;
-import com.docpilot.admin.common.ResultCode;
+import com.docpilot.common.BusinessException;
+import com.docpilot.common.ResultCode;
 import com.docpilot.admin.model.enums.OperationType;
 import com.docpilot.admin.mapper.AdminRoleMapper;
 import com.docpilot.admin.mapper.AdminUserRoleMapper;
@@ -148,3 +148,4 @@ public class RoleServiceImpl implements RoleService {
         return count != null && count > 0;
     }
 }
+

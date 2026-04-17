@@ -1,7 +1,7 @@
 package com.docpilot.admin.controller;
 
-import com.docpilot.admin.common.R;
-import com.docpilot.admin.common.ResultCode;
+import com.docpilot.common.R;
+import com.docpilot.common.ResultCode;
 import com.docpilot.admin.mapper.AdminUserMapper;
 import com.docpilot.admin.model.dto.AssignRolesDTO;
 import com.docpilot.admin.model.dto.SyncUserOverridesDTO;
@@ -121,3 +121,4 @@ public class AdminUserPermissionController {
         return R.ok();
     }
 }
+

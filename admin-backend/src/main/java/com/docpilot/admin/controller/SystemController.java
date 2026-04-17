@@ -1,6 +1,6 @@
 package com.docpilot.admin.controller;
 
-import com.docpilot.admin.common.R;
+import com.docpilot.common.R;
 import com.docpilot.admin.model.vo.SystemInfoVO;
 import com.docpilot.admin.service.SystemMonitorService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -24,3 +24,4 @@ public class SystemController {
         return R.ok(systemMonitorService.getSystemInfo());
     }
 }
+

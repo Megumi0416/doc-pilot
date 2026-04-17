@@ -3,9 +3,9 @@ package com.docpilot.admin.service.impl;
 import cn.hutool.core.util.StrUtil;
 import com.auth0.jwt.interfaces.DecodedJWT;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
-import com.docpilot.admin.common.BusinessException;
+import com.docpilot.common.BusinessException;
 import com.docpilot.admin.common.RedisKeys;
-import com.docpilot.admin.common.ResultCode;
+import com.docpilot.common.ResultCode;
 import com.docpilot.admin.mapper.AdminLoginLogMapper;
 import com.docpilot.admin.mapper.AdminUserMapper;
 import com.docpilot.admin.model.dto.LoginDTO;
@@ -454,3 +454,4 @@ public class AuthServiceImpl implements AuthService {
         return vo;
     }
 }
+
