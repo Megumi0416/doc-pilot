@@ -301,14 +301,14 @@ Dashboard 页面中，某些面板可能因权限不足返回 403。前端对 40
 
 | 文件 | 说明 |
 |------|------|
-| `admin-backend/src/main/java/com/scaffold/admin/common/R.java` | 统一响应包装类 |
-| `admin-backend/src/main/java/com/scaffold/admin/common/ResultCode.java` | 响应状态码枚举 |
-| `admin-backend/src/main/java/com/scaffold/admin/common/BusinessException.java` | 业务异常类 |
-| `admin-backend/src/main/java/com/scaffold/admin/handler/GlobalExceptionHandler.java` | 全局异常处理器 |
-| `admin-backend/src/main/java/com/scaffold/admin/model/entity/AdminErrorLog.java` | 异常日志实体 |
-| `admin-backend/src/main/java/com/scaffold/admin/service/LogWriteService.java` | 异步日志写入服务 |
-| `admin-backend/src/main/java/com/scaffold/admin/util/SecurityUtils.java` | 当前用户工具类 |
-| `admin-backend/src/main/java/com/scaffold/admin/util/IpUtils.java` | IP 提取工具类 |
+| `admin-backend/src/main/java/com/docpilot/admin/common/R.java` | 统一响应包装类 |
+| `admin-backend/src/main/java/com/docpilot/admin/common/ResultCode.java` | 响应状态码枚举 |
+| `admin-backend/src/main/java/com/docpilot/admin/common/BusinessException.java` | 业务异常类 |
+| `admin-backend/src/main/java/com/docpilot/admin/handler/GlobalExceptionHandler.java` | 全局异常处理器 |
+| `admin-backend/src/main/java/com/docpilot/admin/model/entity/AdminErrorLog.java` | 异常日志实体 |
+| `admin-backend/src/main/java/com/docpilot/admin/service/LogWriteService.java` | 异步日志写入服务 |
+| `admin-backend/src/main/java/com/docpilot/admin/util/SecurityUtils.java` | 当前用户工具类 |
+| `admin-backend/src/main/java/com/docpilot/admin/util/IpUtils.java` | IP 提取工具类 |
 | `admin-backend/src/main/resources/application.yml` | `server.error.*` 安全配置 |
 
 ### 前端

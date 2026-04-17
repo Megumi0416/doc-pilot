@@ -149,7 +149,7 @@ Spring Security 过滤器链按以下顺序执行：
 
 **位置**：在 `UsernamePasswordAuthenticationFilter` 之前
 
-**文件**：`admin-backend/src/main/java/com/scaffold/admin/security/JwtAuthenticationFilter.java`
+**文件**：`admin-backend/src/main/java/com/docpilot/admin/security/JwtAuthenticationFilter.java`
 
 处理流程：
 
@@ -165,7 +165,7 @@ Spring Security 过滤器链按以下顺序执行：
 
 **位置**：在 `JwtAuthenticationFilter` 之后
 
-**文件**：`admin-backend/src/main/java/com/scaffold/admin/security/PermissionAuthorizationFilter.java`
+**文件**：`admin-backend/src/main/java/com/docpilot/admin/security/PermissionAuthorizationFilter.java`
 
 处理流程：
 
@@ -176,7 +176,7 @@ Spring Security 过滤器链按以下顺序执行：
 
 ### 5.3 SecurityConfig
 
-**文件**：`admin-backend/src/main/java/com/scaffold/admin/config/SecurityConfig.java`
+**文件**：`admin-backend/src/main/java/com/docpilot/admin/config/SecurityConfig.java`
 
 关键配置：
 
@@ -188,7 +188,7 @@ Spring Security 过滤器链按以下顺序执行：
 
 ### 5.4 公开路径白名单
 
-**单一数据源**：`admin-backend/src/main/java/com/scaffold/admin/common/SecurityConstants.java`
+**单一数据源**：`admin-backend/src/main/java/com/docpilot/admin/common/SecurityConstants.java`
 
 ```java
 public static final String[] PUBLIC_PATHS = {
@@ -318,22 +318,22 @@ public static final String[] PUBLIC_PATHS = {
 
 | 文件路径 | 说明 |
 |----------|------|
-| `admin-backend/src/main/java/com/scaffold/admin/controller/AuthController.java` | 认证 Controller（登录/登出/刷新/验证码） |
-| `admin-backend/src/main/java/com/scaffold/admin/service/impl/AuthServiceImpl.java` | 认证核心业务逻辑 |
-| `admin-backend/src/main/java/com/scaffold/admin/security/JwtTokenProvider.java` | JWT 签发/验证/黑名单管理 |
-| `admin-backend/src/main/java/com/scaffold/admin/security/JwtAuthenticationFilter.java` | JWT 认证过滤器 |
-| `admin-backend/src/main/java/com/scaffold/admin/security/PermissionAuthorizationFilter.java` | RBAC 权限过滤器 |
-| `admin-backend/src/main/java/com/scaffold/admin/config/SecurityConfig.java` | Spring Security 配置 |
-| `admin-backend/src/main/java/com/scaffold/admin/common/SecurityConstants.java` | 公开路径白名单常量 |
-| `admin-backend/src/main/java/com/scaffold/admin/common/RedisKeys.java` | Redis Key 枚举 |
-| `admin-backend/src/main/java/com/scaffold/admin/controller/OnlineUserController.java` | 在线用户管理 Controller |
-| `admin-backend/src/main/java/com/scaffold/admin/service/impl/OnlineUserServiceImpl.java` | 在线用户业务逻辑（列表/踢人） |
-| `admin-backend/src/main/java/com/scaffold/admin/util/SecurityUtils.java` | 当前用户工具类 |
-| `admin-backend/src/main/java/com/scaffold/admin/util/AuthCaptchaUtil.java` | 验证码生成/校验工具 |
-| `admin-backend/src/main/java/com/scaffold/admin/model/vo/OnlineSessionData.java` | 在线会话 Redis 存储结构 |
-| `admin-backend/src/main/java/com/scaffold/admin/model/vo/LoginVO.java` | 登录响应 VO |
-| `admin-backend/src/main/java/com/scaffold/admin/model/dto/LoginDTO.java` | 登录请求 DTO |
-| `admin-backend/src/main/java/com/scaffold/admin/model/dto/RefreshTokenDTO.java` | 刷新请求 DTO |
+| `admin-backend/src/main/java/com/docpilot/admin/controller/AuthController.java` | 认证 Controller（登录/登出/刷新/验证码） |
+| `admin-backend/src/main/java/com/docpilot/admin/service/impl/AuthServiceImpl.java` | 认证核心业务逻辑 |
+| `admin-backend/src/main/java/com/docpilot/admin/security/JwtTokenProvider.java` | JWT 签发/验证/黑名单管理 |
+| `admin-backend/src/main/java/com/docpilot/admin/security/JwtAuthenticationFilter.java` | JWT 认证过滤器 |
+| `admin-backend/src/main/java/com/docpilot/admin/security/PermissionAuthorizationFilter.java` | RBAC 权限过滤器 |
+| `admin-backend/src/main/java/com/docpilot/admin/config/SecurityConfig.java` | Spring Security 配置 |
+| `admin-backend/src/main/java/com/docpilot/admin/common/SecurityConstants.java` | 公开路径白名单常量 |
+| `admin-backend/src/main/java/com/docpilot/admin/common/RedisKeys.java` | Redis Key 枚举 |
+| `admin-backend/src/main/java/com/docpilot/admin/controller/OnlineUserController.java` | 在线用户管理 Controller |
+| `admin-backend/src/main/java/com/docpilot/admin/service/impl/OnlineUserServiceImpl.java` | 在线用户业务逻辑（列表/踢人） |
+| `admin-backend/src/main/java/com/docpilot/admin/util/SecurityUtils.java` | 当前用户工具类 |
+| `admin-backend/src/main/java/com/docpilot/admin/util/AuthCaptchaUtil.java` | 验证码生成/校验工具 |
+| `admin-backend/src/main/java/com/docpilot/admin/model/vo/OnlineSessionData.java` | 在线会话 Redis 存储结构 |
+| `admin-backend/src/main/java/com/docpilot/admin/model/vo/LoginVO.java` | 登录响应 VO |
+| `admin-backend/src/main/java/com/docpilot/admin/model/dto/LoginDTO.java` | 登录请求 DTO |
+| `admin-backend/src/main/java/com/docpilot/admin/model/dto/RefreshTokenDTO.java` | 刷新请求 DTO |
 | `admin-backend/src/main/resources/application.yml` | JWT 密钥与过期时间配置 |
 
 ### 前端

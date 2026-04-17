@@ -7,7 +7,7 @@
 
 ### 1. 日志过多（每次 API 请求 10+ 行）
 
-**根因**：`application.yml` 中 `com.scaffold.admin: DEBUG`，导致 Spring MVC DispatcherServlet、MyBatis SQL、Security FilterChain 等框架级 DEBUG 日志全部输出。
+**根因**：`application.yml` 中 `com.docpilot.admin: DEBUG`，导致 Spring MVC DispatcherServlet、MyBatis SQL、Security FilterChain 等框架级 DEBUG 日志全部输出。
 
 **加剧因素**：无 `logback-spring.xml`，使用 Spring Boot 默认日志格式（含完整类名 + 线程名），单行很长。
 
@@ -61,7 +61,7 @@ Spring Security Filter 中的异常不经过 `@RestControllerAdvice`，Spring Bo
 
 ### Fix 2：日志系统优化
 
-- `com.scaffold.admin` 日志级别 `DEBUG` → `INFO`
+- `com.docpilot.admin` 日志级别 `DEBUG` → `INFO`
 - 新建 `logback-spring.xml`：
   - dev profile：彩色控制台、精简格式
   - prod profile：按天滚动、30 天保留、异步写入

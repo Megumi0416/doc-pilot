@@ -329,21 +329,21 @@ ErrorTrendChart + RecentLoginsCard — 3 列网格（2:1）
 
 | 文件 | 说明 |
 |------|------|
-| `admin-backend/src/main/java/com/scaffold/admin/controller/SystemController.java` | 系统监控接口 |
-| `admin-backend/src/main/java/com/scaffold/admin/controller/StatisticsController.java` | 仪表盘统计接口 |
-| `admin-backend/src/main/java/com/scaffold/admin/controller/OnlineUserController.java` | 在线用户管理接口 |
-| `admin-backend/src/main/java/com/scaffold/admin/service/SystemMonitorService.java` | 系统监控服务 |
-| `admin-backend/src/main/java/com/scaffold/admin/service/StatisticsService.java` | 统计服务接口 |
-| `admin-backend/src/main/java/com/scaffold/admin/service/OnlineUserService.java` | 在线用户服务接口 |
-| `admin-backend/src/main/java/com/scaffold/admin/service/impl/OnlineUserServiceImpl.java` | 在线用户服务实现（Redis 会话扫描 + 踢人逻辑） |
-| `admin-backend/src/main/java/com/scaffold/admin/model/vo/SystemInfoVO.java` | 系统监控数据 VO（含 7 个内部类） |
-| `admin-backend/src/main/java/com/scaffold/admin/model/vo/StatOverviewVO.java` | 概览统计 VO |
-| `admin-backend/src/main/java/com/scaffold/admin/model/vo/StatLoginTrendVO.java` | 登录趋势 VO |
-| `admin-backend/src/main/java/com/scaffold/admin/model/vo/StatApiStatsVO.java` | API 统计 VO（含慢接口内部类） |
-| `admin-backend/src/main/java/com/scaffold/admin/model/vo/StatRecentLoginVO.java` | 最近登录 VO |
-| `admin-backend/src/main/java/com/scaffold/admin/model/vo/StatErrorTrendVO.java` | 错误趋势 VO |
-| `admin-backend/src/main/java/com/scaffold/admin/model/vo/OnlineUserVO.java` | 在线用户 VO |
-| `admin-backend/src/main/java/com/scaffold/admin/model/vo/OnlineSessionData.java` | Redis 会话存储数据结构 |
+| `admin-backend/src/main/java/com/docpilot/admin/controller/SystemController.java` | 系统监控接口 |
+| `admin-backend/src/main/java/com/docpilot/admin/controller/StatisticsController.java` | 仪表盘统计接口 |
+| `admin-backend/src/main/java/com/docpilot/admin/controller/OnlineUserController.java` | 在线用户管理接口 |
+| `admin-backend/src/main/java/com/docpilot/admin/service/SystemMonitorService.java` | 系统监控服务 |
+| `admin-backend/src/main/java/com/docpilot/admin/service/StatisticsService.java` | 统计服务接口 |
+| `admin-backend/src/main/java/com/docpilot/admin/service/OnlineUserService.java` | 在线用户服务接口 |
+| `admin-backend/src/main/java/com/docpilot/admin/service/impl/OnlineUserServiceImpl.java` | 在线用户服务实现（Redis 会话扫描 + 踢人逻辑） |
+| `admin-backend/src/main/java/com/docpilot/admin/model/vo/SystemInfoVO.java` | 系统监控数据 VO（含 7 个内部类） |
+| `admin-backend/src/main/java/com/docpilot/admin/model/vo/StatOverviewVO.java` | 概览统计 VO |
+| `admin-backend/src/main/java/com/docpilot/admin/model/vo/StatLoginTrendVO.java` | 登录趋势 VO |
+| `admin-backend/src/main/java/com/docpilot/admin/model/vo/StatApiStatsVO.java` | API 统计 VO（含慢接口内部类） |
+| `admin-backend/src/main/java/com/docpilot/admin/model/vo/StatRecentLoginVO.java` | 最近登录 VO |
+| `admin-backend/src/main/java/com/docpilot/admin/model/vo/StatErrorTrendVO.java` | 错误趋势 VO |
+| `admin-backend/src/main/java/com/docpilot/admin/model/vo/OnlineUserVO.java` | 在线用户 VO |
+| `admin-backend/src/main/java/com/docpilot/admin/model/vo/OnlineSessionData.java` | Redis 会话存储数据结构 |
 
 ### 前端
 

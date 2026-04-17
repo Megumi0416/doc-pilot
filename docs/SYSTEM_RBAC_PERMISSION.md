@@ -284,7 +284,7 @@ public static final String[] PUBLIC_PATHS = {
 | `admin-backend/src/.../controller/PermissionController.java` | 权限管理接口 |
 | `admin-backend/script/sync_permissions_from_openapi.py` | 权限同步脚本 |
 
-> 上表中 `src/.../` 代表 `src/main/java/com/scaffold/admin/`
+> 上表中 `src/.../` 代表 `src/main/java/com/docpilot/admin/`
 
 ### 前端
 

@@ -1,0 +1,26 @@
+package com.docpilot.admin.model.entity;
+
+import com.baomidou.mybatisplus.annotation.TableName;
+import com.docpilot.admin.common.BaseEntity;
+import io.swagger.v3.oas.annotations.media.Schema;
+import lombok.Data;
+import lombok.EqualsAndHashCode;
+
+@Schema(description = "角色-权限关联")
+@EqualsAndHashCode(callSuper = true)
+@Data
+@TableName("admin_role_permission")
+public class AdminRolePermission extends BaseEntity {
+
+    @Schema(description = "角色ID")
+    private Long roleId;
+
+    @Schema(description = "权限ID")
+    private Long permissionId;
+
+    @Schema(description = "生效方式（GRANT-允许 DENY-拒绝）")
+    private String effect;
+
+    @Schema(description = "优先级（0-100，越大越优先）")
+    private Integer priority;
+}

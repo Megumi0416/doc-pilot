@@ -435,7 +435,7 @@ mvn compile 验证通过
 ### 6.1 后端目录
 
 ```
-admin-backend/src/main/java/com/scaffold/admin/
+admin-backend/src/main/java/com/docpilot/admin/
 ├── controller/        # REST 接口，路由前缀 /api/admin/*
 ├── service/           # 业务逻辑接口
 ├── service/impl/      # 业务逻辑实现

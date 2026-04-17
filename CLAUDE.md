@@ -5,7 +5,7 @@
 ## 项目结构
 
 ```
-general_scaffold_spring/
+general_docpilot_spring/
 ├── admin-backend/       # Spring Boot 后端（Java 17, MyBatis-Plus, PostgreSQL）
 ├── admin-frontend/      # React 前端（TypeScript, Vite, shadcn/ui, Tailwind CSS）
 ```

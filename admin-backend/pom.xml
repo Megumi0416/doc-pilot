@@ -11,7 +11,7 @@
         <relativePath/>
     </parent>
 
-    <groupId>com.scaffold</groupId>
+    <groupId>com.docpilot</groupId>
     <artifactId>admin-backend</artifactId>
     <version>1.0.0</version>
     <name>admin-backend</name>

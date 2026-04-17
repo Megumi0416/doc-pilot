@@ -20,6 +20,6 @@ jwt:
 logging:
   level:
     root: WARN
-    com.scaffold.admin: INFO
+    com.docpilot.admin: INFO
   file:
     name: /var/log/admin-backend/admin-backend.log

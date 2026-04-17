@@ -257,13 +257,13 @@ export const NOTICE_SPEED_MAP: Record<NoticeSpeed, number> = {
 
 | 文件 | 说明 |
 |------|------|
-| `admin-backend/src/main/java/com/scaffold/admin/model/entity/AdminNotice.java` | 实体类 |
-| `admin-backend/src/main/java/com/scaffold/admin/model/dto/CreateNoticeDTO.java` | 创建 DTO |
-| `admin-backend/src/main/java/com/scaffold/admin/model/dto/UpdateNoticeDTO.java` | 更新 DTO |
-| `admin-backend/src/main/java/com/scaffold/admin/controller/NoticeController.java` | 控制器 |
-| `admin-backend/src/main/java/com/scaffold/admin/service/NoticeService.java` | 服务接口 |
-| `admin-backend/src/main/java/com/scaffold/admin/service/impl/NoticeServiceImpl.java` | 服务实现 |
-| `admin-backend/src/main/java/com/scaffold/admin/mapper/AdminNoticeMapper.java` | 数据访问层 |
+| `admin-backend/src/main/java/com/docpilot/admin/model/entity/AdminNotice.java` | 实体类 |
+| `admin-backend/src/main/java/com/docpilot/admin/model/dto/CreateNoticeDTO.java` | 创建 DTO |
+| `admin-backend/src/main/java/com/docpilot/admin/model/dto/UpdateNoticeDTO.java` | 更新 DTO |
+| `admin-backend/src/main/java/com/docpilot/admin/controller/NoticeController.java` | 控制器 |
+| `admin-backend/src/main/java/com/docpilot/admin/service/NoticeService.java` | 服务接口 |
+| `admin-backend/src/main/java/com/docpilot/admin/service/impl/NoticeServiceImpl.java` | 服务实现 |
+| `admin-backend/src/main/java/com/docpilot/admin/mapper/AdminNoticeMapper.java` | 数据访问层 |
 | `admin-backend/src/main/resources/db/migration/V1__init_schema.sql` | 建表迁移（含 admin_notice） |
 | `admin-backend/src/main/resources/db/migration/V9__add_publisher_to_admin_notice.sql` | 新增发布者字段迁移 |
 

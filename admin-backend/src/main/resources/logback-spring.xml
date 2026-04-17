@@ -35,7 +35,7 @@
         </root>
 
         <!-- 项目代码 INFO，需要调试时改为 DEBUG -->
-        <logger name="com.scaffold.admin" level="INFO"/>
+        <logger name="com.docpilot.admin" level="INFO"/>
 
         <!-- 框架噪音抑制 -->
         <logger name="org.springframework.web" level="INFO"/>
@@ -83,7 +83,7 @@
             <appender-ref ref="ASYNC_FILE"/>
         </root>
 
-        <logger name="com.scaffold.admin" level="INFO"/>
+        <logger name="com.docpilot.admin" level="INFO"/>
         <logger name="org.springframework.security" level="WARN"/>
         <logger name="com.zaxxer.hikari" level="WARN"/>
         <logger name="org.apache.catalina" level="WARN"/>
@@ -102,7 +102,7 @@
             <appender-ref ref="CONSOLE"/>
         </root>
 
-        <logger name="com.scaffold.admin" level="INFO"/>
+        <logger name="com.docpilot.admin" level="INFO"/>
     </springProfile>
 
 </configuration>

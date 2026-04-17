@@ -12,7 +12,7 @@
 ## 包结构说明
 
 ```
-com.scaffold.admin
+com.docpilot.admin
 ├── AdminApplication.java          # 应用启动类
 │
 ├── config/                         # 配置层
