@@ -1,10 +1,21 @@
 # Doc Pilot
 
+![Java 17](https://img.shields.io/badge/Java-17-437291?style=flat-square&logo=openjdk&logoColor=white)
+![Spring Boot 3](https://img.shields.io/badge/Spring%20Boot-3-6DB33F?style=flat-square&logo=springboot&logoColor=white)
+![React 18](https://img.shields.io/badge/React-18-149ECA?style=flat-square&logo=react&logoColor=white)
+![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6?style=flat-square&logo=typescript&logoColor=white)
+![Vite](https://img.shields.io/badge/Vite-Frontend-646CFF?style=flat-square&logo=vite&logoColor=white)
+![PostgreSQL](https://img.shields.io/badge/PostgreSQL-Database-4169E1?style=flat-square&logo=postgresql&logoColor=white)
+![Hermes Agent](https://img.shields.io/badge/Hermes-Agent-111827?style=flat-square)
+![License](https://img.shields.io/badge/License-PolyForm%20Noncommercial%201.0.0-F97316?style=flat-square)
+
 Doc Pilot 是一个面向外部用户的智能文档处理平台，基于现有 Spring Boot + React 脚手架演进，聚焦 Word 文档的智能填写、修改、整理与结果生成。系统通过主业务服务编排任务，并以 Hermes Agent 作为远程执行器，结合 Word 解析 skill、Python 运行环境以及多类型资料解析能力，完成模板分析、字段识别、内容填充、结果归档和计费结算。
 
 当前阶段项目优先保证填写内容的正确性和字段映射准确性，不以高保真 Office 在线编辑为首要目标。
 
 仓库地址：`https://gitee.com/se2023/doc-pilot.git`
+
+> 许可说明：本项目公开源码，但禁止商用；当前采用 `PolyForm Noncommercial 1.0.0`。
 
 ## 项目目标
 
@@ -244,4 +255,8 @@ npm run dev
 
 ## License
 
-MIT
+本项目采用 [PolyForm Noncommercial 1.0.0](./LICENSE)。
+
+- 允许查看、学习、研究、测试和非商业使用
+- 禁止将本项目或其衍生版本用于商业用途
+- 如需商业授权，请联系项目维护者另行授权
