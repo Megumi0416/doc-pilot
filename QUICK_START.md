@@ -29,7 +29,7 @@
 先创建一个空数据库，名称可自定义，后续与 `application-dev.yml` 保持一致即可。示例：
 
 ```sql
-CREATE DATABASE scaffold_spring_dev;
+CREATE DATABASE doc_spring_dev;
 ```
 
 ### 2. 导入初始化 SQL
