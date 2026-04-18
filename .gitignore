@@ -30,11 +30,19 @@ admin-frontend/dist/
 admin-frontend/dist-ssr/
 admin-frontend/.vite/
 admin-frontend/.output/
+web-frontend/node_modules/
+web-frontend/dist/
+web-frontend/dist-ssr/
+web-frontend/.vite/
+web-frontend/.output/
 
 # npm
 admin-frontend/package-lock.json
 admin-frontend/yarn.lock
 admin-frontend/pnpm-lock.yaml
+web-frontend/package-lock.json
+web-frontend/yarn.lock
+web-frontend/pnpm-lock.yaml
 
 # IDE
 .idea/
