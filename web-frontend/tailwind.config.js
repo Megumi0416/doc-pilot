@@ -4,38 +4,20 @@ export default {
   theme: {
     extend: {
       colors: {
-        paper: '#F8F6EF',
-        ink: '#101514',
-        mineral: '#D8E6E1',
-        fern: '#3F7D58',
-        signal: '#E04F3A',
-        steel: '#44615B',
+        paper: '#ffffff',
+        ink: '#000000',
+        chip: '#efefef',
+        hover: '#e2e2e2',
+        body: '#4b4b4b',
+        muted: '#afafaf',
       },
       fontFamily: {
-        display: ['"Instrument Serif"', '"Noto Serif SC"', '"Songti SC"', 'serif'],
-        body: ['"IBM Plex Sans"', '"Noto Sans SC"', '"Microsoft YaHei"', 'sans-serif'],
+        display: ['Inter', 'system-ui', '"Helvetica Neue"', 'Helvetica', 'Arial', '"Microsoft YaHei"', 'sans-serif'],
+        body: ['system-ui', '"Helvetica Neue"', 'Helvetica', 'Arial', '"Microsoft YaHei"', 'sans-serif'],
       },
       boxShadow: {
-        editorial: '0 24px 70px rgb(16 21 20 / 0.16)',
-      },
-      keyframes: {
-        rise: {
-          '0%': { opacity: '0', transform: 'translateY(18px)' },
-          '100%': { opacity: '1', transform: 'translateY(0)' },
-        },
-        scan: {
-          '0%, 100%': { transform: 'translateY(-18%)' },
-          '50%': { transform: 'translateY(118%)' },
-        },
-        ticker: {
-          '0%': { transform: 'translateX(0)' },
-          '100%': { transform: 'translateX(-50%)' },
-        },
-      },
-      animation: {
-        rise: 'rise 700ms ease-out both',
-        scan: 'scan 5s ease-in-out infinite',
-        ticker: 'ticker 22s linear infinite',
+        card: 'rgba(0, 0, 0, 0.12) 0px 4px 16px 0px',
+        floating: 'rgba(0, 0, 0, 0.16) 0px 2px 8px 0px',
       },
     },
   },
