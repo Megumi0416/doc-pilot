@@ -13,7 +13,10 @@ Doc Pilot 是一个面向外部用户的智能文档处理平台，基于现有 
 
 当前阶段项目优先保证填写内容的正确性和字段映射准确性，不以高保真 Office 在线编辑为首要目标。
 
+在线演示：`https://docx.wqysb.xyz`
+
 仓库地址：`https://gitee.com/se2023/doc-pilot.git`
+
 
 > 许可说明：本项目公开源码，但禁止商用；当前采用 `PolyForm Noncommercial 1.0.0`。
 
