@@ -170,7 +170,7 @@ Doc Pilot 是一个面向外部用户的智能文档处理平台，基于现有 
 
 ```text
 doc-pilot/
-├── admin-backend/       # Spring Boot 后端，承载业务服务与管理能力
+├── spring-backend/       # Spring Boot 后端，承载业务服务与管理能力
 ├── admin-frontend/      # React 前端，承载管理端与业务端页面扩展
 ├── docs/                # 项目文档
 ├── QUICK_START.md       # 快速上手说明
@@ -197,7 +197,7 @@ psql -U postgres -d your_database -f init.sql
 ### 3. 启动后端
 
 ```bash
-cd admin-backend
+cd spring-backend
 ```
 
 复制配置模板：

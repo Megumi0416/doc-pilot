@@ -183,7 +183,7 @@ app:
 MinIO 中已有但 `admin_file` 表中无记录的文件，通过 Python 脚本导入：
 
 ```bash
-cd admin-backend
+cd spring-backend
 pip install -r script/requirements.txt
 python script/import_minio_files.py --dry-run  # 预览
 python script/import_minio_files.py             # 正式导入

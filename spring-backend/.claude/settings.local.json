@@ -1,7 +1,7 @@
 {
   "permissions": {
     "allow": [
-      "Bash(powershell -Command \"Remove-Item -Force 'H:\\\\General_docpilot\\\\general_docpilot_spring\\\\admin-backend\\\\src\\\\main\\\\java\\\\com\\\\docpilot\\\\admin\\\\model\\\\User.java', 'H:\\\\General_docpilot\\\\general_docpilot_spring\\\\admin-backend\\\\src\\\\main\\\\java\\\\com\\\\docpilot\\\\admin\\\\mapper\\\\UserMapper.java' -ErrorAction SilentlyContinue; Get-ChildItem 'H:\\\\General_docpilot\\\\general_docpilot_spring\\\\admin-backend\\\\src\\\\main\\\\java\\\\com\\\\docpilot\\\\admin\\\\mapper\\\\' -Name; Get-ChildItem 'H:\\\\General_docpilot\\\\general_docpilot_spring\\\\admin-backend\\\\src\\\\main\\\\java\\\\com\\\\docpilot\\\\admin\\\\model\\\\entity\\\\' -Name\")",
+      "Bash(powershell -Command \"Remove-Item -Force 'H:\\\\General_docpilot\\\\general_docpilot_spring\\\\spring-backend\\\\src\\\\main\\\\java\\\\com\\\\docpilot\\\\admin\\\\model\\\\User.java', 'H:\\\\General_docpilot\\\\general_docpilot_spring\\\\spring-backend\\\\src\\\\main\\\\java\\\\com\\\\docpilot\\\\admin\\\\mapper\\\\UserMapper.java' -ErrorAction SilentlyContinue; Get-ChildItem 'H:\\\\General_docpilot\\\\general_docpilot_spring\\\\spring-backend\\\\src\\\\main\\\\java\\\\com\\\\docpilot\\\\admin\\\\mapper\\\\' -Name; Get-ChildItem 'H:\\\\General_docpilot\\\\general_docpilot_spring\\\\spring-backend\\\\src\\\\main\\\\java\\\\com\\\\docpilot\\\\admin\\\\model\\\\entity\\\\' -Name\")",
       "Bash(mvn compile:*)",
       "Bash(mvn test:*)"
     ]

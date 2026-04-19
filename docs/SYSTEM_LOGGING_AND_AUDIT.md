@@ -32,7 +32,7 @@
 | `threadNamePrefix` | `log-async-` | 线程名前缀，便于日志排查 |
 | `rejectedExecutionHandler` | `CallerRunsPolicy` | 队列满时由调用者线程执行，不丢弃 |
 
-文件：`admin-backend/src/main/java/com/docpilot/admin/config/AsyncConfig.java`
+文件：`spring-backend/src/main/java/com/docpilot/admin/config/AsyncConfig.java`
 
 ### 2.2 LogWriteService
 
@@ -44,7 +44,7 @@
 
 **容错策略**：所有写入操作包裹在 try-catch 中，写入失败仅记录控制台 `log.error`，不抛出异常，不影响业务请求。
 
-文件：`admin-backend/src/main/java/com/docpilot/admin/service/LogWriteService.java`
+文件：`spring-backend/src/main/java/com/docpilot/admin/service/LogWriteService.java`
 
 ---
 
@@ -89,7 +89,7 @@
 
 请求体和响应体最大存储长度为 `65536` 字符（`MAX_BODY_LENGTH`），超出部分截断，防止异常大报文撑爆数据库字段。
 
-文件：`admin-backend/src/main/java/com/docpilot/admin/aspect/ApiLogAspect.java`
+文件：`spring-backend/src/main/java/com/docpilot/admin/aspect/ApiLogAspect.java`
 
 ---
 
@@ -113,7 +113,7 @@ public void deleteRoles(List<Long> ids) { ... }
 | `type` | `OperationType` | 是 | 操作类型枚举：`CREATE`（新增）、`UPDATE`（修改）、`DELETE`（删除） |
 | `description` | `String` | 否 | 可选补充描述，如 "批量删除"、"同步角色菜单" |
 
-文件：`admin-backend/src/main/java/com/docpilot/admin/annotation/OperationLog.java`
+文件：`spring-backend/src/main/java/com/docpilot/admin/annotation/OperationLog.java`
 
 ### 4.2 切面处理
 
@@ -139,7 +139,7 @@ public void deleteRoles(List<Long> ids) { ... }
 - 纯查询接口（GET/列表/详情）不需要标注
 - `module` 使用中文业务模块名，保持一致性
 
-文件：`admin-backend/src/main/java/com/docpilot/admin/aspect/OperationLogAspect.java`
+文件：`spring-backend/src/main/java/com/docpilot/admin/aspect/OperationLogAspect.java`
 
 ---
 
@@ -173,7 +173,7 @@ public void deleteRoles(List<Long> ids) { ... }
 
 > 注意：`locked` 状态由 `checkAccountLocked()` 抛出 `BusinessException` 时隐式体现（此时不单独记录登录日志，因为异常在 `recordLoginLog` 调用之前抛出）。
 
-文件：`admin-backend/src/main/java/com/docpilot/admin/service/impl/AuthServiceImpl.java`
+文件：`spring-backend/src/main/java/com/docpilot/admin/service/impl/AuthServiceImpl.java`
 
 ---
 
@@ -206,7 +206,7 @@ public void deleteRoles(List<Long> ids) { ... }
 | `CRITICAL` | 异常的 cause 是 `OutOfMemoryError` 或 `StackOverflowError` |
 | `ERROR` | 其他所有未捕获异常（默认） |
 
-文件：`admin-backend/src/main/java/com/docpilot/admin/handler/GlobalExceptionHandler.java`
+文件：`spring-backend/src/main/java/com/docpilot/admin/handler/GlobalExceptionHandler.java`
 
 ---
 
@@ -222,7 +222,7 @@ public void deleteRoles(List<Long> ids) { ... }
 
 > 当前仅清理 `admin_api_log` 表。登录日志、操作审计日志和异常日志暂无自动清理机制。
 
-文件：`admin-backend/src/main/java/com/docpilot/admin/task/LogCleanupTask.java`
+文件：`spring-backend/src/main/java/com/docpilot/admin/task/LogCleanupTask.java`
 
 ---
 
@@ -285,44 +285,44 @@ public void deleteRoles(List<Long> ids) { ... }
 
 | 文件 | 说明 |
 |------|------|
-| `admin-backend/src/main/java/com/docpilot/admin/config/AsyncConfig.java` | 异步线程池配置 |
-| `admin-backend/src/main/java/com/docpilot/admin/service/LogWriteService.java` | 异步日志写入服务 |
-| `admin-backend/src/main/java/com/docpilot/admin/aspect/ApiLogAspect.java` | API 请求日志切面 |
-| `admin-backend/src/main/java/com/docpilot/admin/aspect/OperationLogAspect.java` | 操作审计日志切面 |
-| `admin-backend/src/main/java/com/docpilot/admin/annotation/OperationLog.java` | 操作审计注解定义 |
-| `admin-backend/src/main/java/com/docpilot/admin/model/enums/OperationType.java` | 操作类型枚举（CREATE/UPDATE/DELETE） |
-| `admin-backend/src/main/java/com/docpilot/admin/handler/GlobalExceptionHandler.java` | 全局异常处理 + 异常日志写入 |
-| `admin-backend/src/main/java/com/docpilot/admin/task/LogCleanupTask.java` | 日志定期清理任务 |
-| `admin-backend/src/main/java/com/docpilot/admin/service/impl/AuthServiceImpl.java` | 登录日志记录 |
-| `admin-backend/src/main/java/com/docpilot/admin/util/IpUtils.java` | IP 提取工具 |
-| `admin-backend/src/main/java/com/docpilot/admin/util/SecurityUtils.java` | 当前用户信息工具 |
+| `spring-backend/src/main/java/com/docpilot/admin/config/AsyncConfig.java` | 异步线程池配置 |
+| `spring-backend/src/main/java/com/docpilot/admin/service/LogWriteService.java` | 异步日志写入服务 |
+| `spring-backend/src/main/java/com/docpilot/admin/aspect/ApiLogAspect.java` | API 请求日志切面 |
+| `spring-backend/src/main/java/com/docpilot/admin/aspect/OperationLogAspect.java` | 操作审计日志切面 |
+| `spring-backend/src/main/java/com/docpilot/admin/annotation/OperationLog.java` | 操作审计注解定义 |
+| `spring-backend/src/main/java/com/docpilot/admin/model/enums/OperationType.java` | 操作类型枚举（CREATE/UPDATE/DELETE） |
+| `spring-backend/src/main/java/com/docpilot/admin/handler/GlobalExceptionHandler.java` | 全局异常处理 + 异常日志写入 |
+| `spring-backend/src/main/java/com/docpilot/admin/task/LogCleanupTask.java` | 日志定期清理任务 |
+| `spring-backend/src/main/java/com/docpilot/admin/service/impl/AuthServiceImpl.java` | 登录日志记录 |
+| `spring-backend/src/main/java/com/docpilot/admin/util/IpUtils.java` | IP 提取工具 |
+| `spring-backend/src/main/java/com/docpilot/admin/util/SecurityUtils.java` | 当前用户信息工具 |
 
 ### 实体类
 
 | 文件 | 对应表 |
 |------|--------|
-| `admin-backend/src/main/java/com/docpilot/admin/model/entity/AdminApiLog.java` | `admin_api_log` |
-| `admin-backend/src/main/java/com/docpilot/admin/model/entity/AdminLoginLog.java` | `admin_login_log` |
-| `admin-backend/src/main/java/com/docpilot/admin/model/entity/AdminOperationLog.java` | `admin_operation_log` |
-| `admin-backend/src/main/java/com/docpilot/admin/model/entity/AdminErrorLog.java` | `admin_error_log` |
+| `spring-backend/src/main/java/com/docpilot/admin/model/entity/AdminApiLog.java` | `admin_api_log` |
+| `spring-backend/src/main/java/com/docpilot/admin/model/entity/AdminLoginLog.java` | `admin_login_log` |
+| `spring-backend/src/main/java/com/docpilot/admin/model/entity/AdminOperationLog.java` | `admin_operation_log` |
+| `spring-backend/src/main/java/com/docpilot/admin/model/entity/AdminErrorLog.java` | `admin_error_log` |
 
 ### Mapper
 
 | 文件 | 说明 |
 |------|------|
-| `admin-backend/src/main/java/com/docpilot/admin/mapper/AdminApiLogMapper.java` | API 日志 Mapper |
-| `admin-backend/src/main/java/com/docpilot/admin/mapper/AdminLoginLogMapper.java` | 登录日志 Mapper |
-| `admin-backend/src/main/java/com/docpilot/admin/mapper/AdminOperationLogMapper.java` | 操作审计日志 Mapper |
-| `admin-backend/src/main/java/com/docpilot/admin/mapper/AdminErrorLogMapper.java` | 异常日志 Mapper |
+| `spring-backend/src/main/java/com/docpilot/admin/mapper/AdminApiLogMapper.java` | API 日志 Mapper |
+| `spring-backend/src/main/java/com/docpilot/admin/mapper/AdminLoginLogMapper.java` | 登录日志 Mapper |
+| `spring-backend/src/main/java/com/docpilot/admin/mapper/AdminOperationLogMapper.java` | 操作审计日志 Mapper |
+| `spring-backend/src/main/java/com/docpilot/admin/mapper/AdminErrorLogMapper.java` | 异常日志 Mapper |
 
 ### Controller
 
 | 文件 | 说明 |
 |------|------|
-| `admin-backend/src/main/java/com/docpilot/admin/controller/ApiLogController.java` | API 日志查询接口 |
-| `admin-backend/src/main/java/com/docpilot/admin/controller/LoginLogController.java` | 登录日志查询接口 |
-| `admin-backend/src/main/java/com/docpilot/admin/controller/OperationLogController.java` | 操作审计日志查询接口 |
-| `admin-backend/src/main/java/com/docpilot/admin/controller/ErrorLogController.java` | 异常日志查询接口 |
+| `spring-backend/src/main/java/com/docpilot/admin/controller/ApiLogController.java` | API 日志查询接口 |
+| `spring-backend/src/main/java/com/docpilot/admin/controller/LoginLogController.java` | 登录日志查询接口 |
+| `spring-backend/src/main/java/com/docpilot/admin/controller/OperationLogController.java` | 操作审计日志查询接口 |
+| `spring-backend/src/main/java/com/docpilot/admin/controller/ErrorLogController.java` | 异常日志查询接口 |
 
 ### 前端
 

@@ -22,4 +22,4 @@ logging:
     root: WARN
     com.docpilot.admin: INFO
   file:
-    name: /var/log/admin-backend/admin-backend.log
+    name: /var/log/spring-backend/spring-backend.log

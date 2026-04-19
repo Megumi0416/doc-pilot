@@ -12,9 +12,9 @@
     </parent>
 
     <groupId>com.docpilot</groupId>
-    <artifactId>admin-backend</artifactId>
+    <artifactId>spring-backend</artifactId>
     <version>1.0.0</version>
-    <name>admin-backend</name>
+    <name>spring-backend</name>
     <description>Admin Management Platform Backend</description>
 
     <properties>

@@ -6,7 +6,7 @@
 
 ```
 general_docpilot_spring/
-├── admin-backend/       # Spring Boot 后端（Java 17, MyBatis-Plus, PostgreSQL）
+├── spring-backend/       # Spring Boot 后端（Java 17, MyBatis-Plus, PostgreSQL）
 ├── admin-frontend/      # React 前端（TypeScript, Vite, shadcn/ui, Tailwind CSS）
 ```
 
@@ -95,7 +95,7 @@ export const appRoutes: RouteConfig[] = [
 
 ### 权限同步脚本
 
-- `admin-backend/script/sync_permissions_from_openapi.py`
+- `spring-backend/script/sync_permissions_from_openapi.py`
 - 使用 `psycopg2` 直连 PostgreSQL，自动读取 `application-{profile}.yml`
 - `group_key` 格式统一为下划线（如 `admin_users`），不用点分隔
 

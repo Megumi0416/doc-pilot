@@ -28,7 +28,7 @@
 
 ### 1. 数据库变更
 
-新增表结构或字段时，在 `admin-backend/src/main/resources/db/migration/` 下新增 Flyway 脚本：
+新增表结构或字段时，在 `spring-backend/src/main/resources/db/migration/` 下新增 Flyway 脚本：
 
 ```text
 V{版本号}__{描述}.sql

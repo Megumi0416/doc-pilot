@@ -191,7 +191,7 @@ public static final String[] PUBLIC_PATHS = {
 
 ### 同步脚本
 
-脚本路径：`admin-backend/script/sync_permissions_from_openapi.py`
+脚本路径：`spring-backend/script/sync_permissions_from_openapi.py`
 
 工作流程：
 
@@ -262,27 +262,27 @@ public static final String[] PUBLIC_PATHS = {
 
 | 文件 | 说明 |
 |------|------|
-| `admin-backend/src/.../model/entity/AdminUser.java` | 用户实体 |
-| `admin-backend/src/.../model/entity/AdminRole.java` | 角色实体 |
-| `admin-backend/src/.../model/entity/AdminPermission.java` | 权限实体 |
-| `admin-backend/src/.../model/entity/AdminUserRole.java` | 用户-角色关联实体 |
-| `admin-backend/src/.../model/entity/AdminRolePermission.java` | 角色-权限关联实体（含 effect/priority） |
-| `admin-backend/src/.../model/entity/AdminRoleMenu.java` | 角色-菜单关联实体 |
-| `admin-backend/src/.../model/entity/AdminUserPermissionOverride.java` | 用户权限覆写实体 |
-| `admin-backend/src/.../common/BaseEntity.java` | 实体基类（id, createTime, updateTime, isDeleted） |
-| `admin-backend/src/.../common/SecurityConstants.java` | 安全常量（公开路径白名单） |
-| `admin-backend/src/.../config/SecurityConfig.java` | Spring Security 配置（过滤器链编排） |
-| `admin-backend/src/.../security/JwtAuthenticationFilter.java` | JWT 身份认证过滤器 |
-| `admin-backend/src/.../security/PermissionAuthorizationFilter.java` | 权限授权过滤器 |
-| `admin-backend/src/.../service/RBACService.java` | RBAC 服务接口 |
-| `admin-backend/src/.../service/impl/RBACServiceImpl.java` | RBAC 服务实现（权限检查、角色/权限同步、用户覆写） |
-| `admin-backend/src/.../service/PermissionService.java` | 权限服务接口 |
-| `admin-backend/src/.../service/impl/PermissionServiceImpl.java` | 权限服务实现（路径匹配、分组查询） |
-| `admin-backend/src/.../controller/AdminUserController.java` | 用户管理接口 |
-| `admin-backend/src/.../controller/AdminUserPermissionController.java` | 用户权限覆写接口 |
-| `admin-backend/src/.../controller/RoleController.java` | 角色管理接口 |
-| `admin-backend/src/.../controller/PermissionController.java` | 权限管理接口 |
-| `admin-backend/script/sync_permissions_from_openapi.py` | 权限同步脚本 |
+| `spring-backend/src/.../model/entity/AdminUser.java` | 用户实体 |
+| `spring-backend/src/.../model/entity/AdminRole.java` | 角色实体 |
+| `spring-backend/src/.../model/entity/AdminPermission.java` | 权限实体 |
+| `spring-backend/src/.../model/entity/AdminUserRole.java` | 用户-角色关联实体 |
+| `spring-backend/src/.../model/entity/AdminRolePermission.java` | 角色-权限关联实体（含 effect/priority） |
+| `spring-backend/src/.../model/entity/AdminRoleMenu.java` | 角色-菜单关联实体 |
+| `spring-backend/src/.../model/entity/AdminUserPermissionOverride.java` | 用户权限覆写实体 |
+| `spring-backend/src/.../common/BaseEntity.java` | 实体基类（id, createTime, updateTime, isDeleted） |
+| `spring-backend/src/.../common/SecurityConstants.java` | 安全常量（公开路径白名单） |
+| `spring-backend/src/.../config/SecurityConfig.java` | Spring Security 配置（过滤器链编排） |
+| `spring-backend/src/.../security/JwtAuthenticationFilter.java` | JWT 身份认证过滤器 |
+| `spring-backend/src/.../security/PermissionAuthorizationFilter.java` | 权限授权过滤器 |
+| `spring-backend/src/.../service/RBACService.java` | RBAC 服务接口 |
+| `spring-backend/src/.../service/impl/RBACServiceImpl.java` | RBAC 服务实现（权限检查、角色/权限同步、用户覆写） |
+| `spring-backend/src/.../service/PermissionService.java` | 权限服务接口 |
+| `spring-backend/src/.../service/impl/PermissionServiceImpl.java` | 权限服务实现（路径匹配、分组查询） |
+| `spring-backend/src/.../controller/AdminUserController.java` | 用户管理接口 |
+| `spring-backend/src/.../controller/AdminUserPermissionController.java` | 用户权限覆写接口 |
+| `spring-backend/src/.../controller/RoleController.java` | 角色管理接口 |
+| `spring-backend/src/.../controller/PermissionController.java` | 权限管理接口 |
+| `spring-backend/script/sync_permissions_from_openapi.py` | 权限同步脚本 |
 
 > 上表中 `src/.../` 代表 `src/main/java/com/docpilot/admin/`
 

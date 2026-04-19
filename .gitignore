@@ -2,17 +2,17 @@
 .claude/settings.local.json
 
 # Java / Spring Boot
-admin-backend/target/
+spring-backend/target/
 *.class
 *.jar
 *.war
 *.ear
 
 # Maven
-admin-backend/pom.xml.tag
-admin-backend/pom.xml.releaseBackup
-admin-backend/pom.xml.versionsBackup
-admin-backend/pom.xml.next
+spring-backend/pom.xml.tag
+spring-backend/pom.xml.releaseBackup
+spring-backend/pom.xml.versionsBackup
+spring-backend/pom.xml.next
 release.properties
 dependency-reduced-pom.xml
 buildNumber.properties
@@ -21,8 +21,8 @@ buildNumber.properties
 
 
 # Gradle
-admin-backend/.gradle/
-admin-backend/build/
+spring-backend/.gradle/
+spring-backend/build/
 
 # Node.js / Frontend
 admin-frontend/node_modules/
@@ -66,12 +66,12 @@ application-secrets.properties
 application-dev.yml
 
 # Spring Boot
-admin-backend/src/main/resources/application-local.yml
-admin-backend/src/main/resources/application-local.properties
-admin-backend/src/main/resources/application-dev.yml
-admin-backend/src/main/resources/application-test.yml
+spring-backend/src/main/resources/application-local.yml
+spring-backend/src/main/resources/application-local.properties
+spring-backend/src/main/resources/application-dev.yml
+spring-backend/src/main/resources/application-test.yml
 
 # Logs
 /logs/
-admin-backend/logs/
+spring-backend/logs/
 *.log

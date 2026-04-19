@@ -4,7 +4,7 @@
 
 更细节的实现约定，请继续阅读：
 
-- `admin-backend/AGENTS.md`
+- `spring-backend/AGENTS.md`
 - `admin-frontend/AGENTS.md`
 
 ## 仓库结构
@@ -13,7 +13,7 @@
 
 ```text
 doc-pilot/
-├── admin-backend/      # 单体 Spring Boot 后端（同时承载 admin 与 web API）
+├── spring-backend/      # 单体 Spring Boot 后端（同时承载 admin 与 web API）
 ├── admin-frontend/     # React 后台管理端
 ├── docs/               # 项目文档与设计文档
 ├── AGENTS.md           # 仓库级开发指导
@@ -27,14 +27,14 @@ doc-pilot/
 
 ## 各目录职责
 
-### `admin-backend/`
+### `spring-backend/`
 
 这是当前唯一的后端工程，但它已经不是“只服务后台”的后端，而是一个**单应用、多边界**的 Spring Boot 后端。
 
 当前后端根包结构为：
 
 ```text
-admin-backend/src/main/java/com/docpilot/
+spring-backend/src/main/java/com/docpilot/
 ├── BackendApplication.java
 ├── admin/
 ├── common/
@@ -228,7 +228,7 @@ admin-backend/src/main/java/com/docpilot/
 - 后台 CUD Service 方法继续标注 `@OperationLog`
 - `SecurityUtils` 仍是后台获取当前用户的统一入口
 
-这些 admin 细则以 `admin-backend/AGENTS.md` 为准。
+这些 admin 细则以 `spring-backend/AGENTS.md` 为准。
 
 ## 前端约定
 
@@ -255,7 +255,7 @@ admin 前端调用规范保持不变：
 
 所有表结构变更必须通过 Flyway：
 
-- 路径：`admin-backend/src/main/resources/db/migration/`
+- 路径：`spring-backend/src/main/resources/db/migration/`
 - 命名格式：`V{版本}__{描述}.sql`
 
 当前规则：

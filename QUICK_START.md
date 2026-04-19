@@ -49,7 +49,7 @@ psql -U postgres -d scaffold_spring_dev -f init.sql
 将后端配置模板复制为开发环境配置：
 
 ```bash
-cd admin-backend/src/main/resources
+cd spring-backend/src/main/resources
 cp application-template.yml application-dev.yml
 ```
 
@@ -61,7 +61,7 @@ Copy-Item application-template.yml application-dev.yml
 
 ### 4. 填写 `application-dev.yml`
 
-文件位置：`admin-backend/src/main/resources/application-dev.yml`
+文件位置：`spring-backend/src/main/resources/application-dev.yml`
 
 需要至少填写以下配置：
 
@@ -104,7 +104,7 @@ jwt:
 ### 1. 启动后端
 
 ```bash
-cd admin-backend
+cd spring-backend
 mvn compile
 mvn spring-boot:run -Dspring-boot.run.profiles=dev
 ```
