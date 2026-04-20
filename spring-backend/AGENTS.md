@@ -181,7 +181,7 @@ admin/
 - 当前典型：
   - `SecurityConfig`
   - `FilterRegistrationConfig`
-  - `SwaggerConfig`
+  - `OpenApiConfig`
   - `RedisConfig`
   - `MyBatisPlusConfig`
   - `MinIOConfig`

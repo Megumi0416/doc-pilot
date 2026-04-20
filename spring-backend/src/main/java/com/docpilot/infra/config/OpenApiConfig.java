@@ -1,4 +1,4 @@
-package com.docpilot.admin.config;
+package com.docpilot.infra.config;
 
 import io.swagger.v3.oas.models.OpenAPI;
 import io.swagger.v3.oas.models.info.Contact;
@@ -12,16 +12,16 @@ import org.springframework.context.annotation.Configuration;
 import java.util.List;
 
 @Configuration
-public class SwaggerConfig {
+public class OpenApiConfig {
 
     @Bean
     public OpenAPI openAPI() {
         return new OpenAPI()
             .info(new Info()
-                .title("Admin Backend API")
-                .description("后台管理系统后端 API 文档，前端可通过 OpenAPI Schema 自动生成接口调用代码")
+                .title("Doc Pilot Backend API")
+                .description("Doc Pilot 后端 API 文档，前端可通过 OpenAPI Schema 自动生成接口调用代码")
                 .version("1.0.0")
-                .contact(new Contact().name("Admin Team").email("admin@example.com"))
+                .contact(new Contact().name("Doc Pilot Team").email("admin@example.com"))
                 .license(new License().name("MIT License")))
             .servers(List.of(
                 new Server().url("http://localhost:8080").description("开发环境"),
