@@ -97,16 +97,18 @@ src/main/java/com/docpilot/
 
 #### `common/`
 
-- 作用：真正跨端共享的协议与异常
+- 作用：真正跨端共享的协议、异常与少量无状态通用工具
 - 当前已放入：
   - `R`
   - `ResultCode`
   - `BusinessException`
   - `PageResult`
+  - `common/captcha/CaptchaUtil`
 
 规范：
 
 - 只放“跨 admin/web 都成立”的类
+- 允许放真正跨端共享、且不绑定 admin/web 专属命名空间的无状态工具（如验证码生成/校验）
 - 不放 admin 专属实体、菜单树、RBAC、登录返回结构
 - 不放未来业务核心实体
 
@@ -233,7 +235,8 @@ admin/
 规范：
 
 - 所有后台实体继续继承 `BaseEntity`
-- 表名统一 `admin_` 前缀
+- 所有后台自有数据库表名必须统一使用 `admin_` 前缀
+- 所有后台自有模型类命名统一使用 `Admin` 前缀，与 `admin_` 表前缀保持一致
 - 软删除通过 `is_deleted` + `@TableLogic`
 
 ### `admin/model/dto`
@@ -289,7 +292,6 @@ admin/
 - 当前典型：
   - `SecurityUtils`
   - `IpUtils`
-  - `AuthCaptchaUtil`
   - `MinioUtils`
 
 规范：
@@ -319,6 +321,7 @@ web/
 - 不复用 admin 的登录返回结构
 - 不复用 admin 的菜单、RBAC、权限模型
 - 业务端用户模型不要放到 `common`
+- web 端数据库表与模型命名按业务语义命名，不需要 `admin_` / `Admin` 前缀
 
 未来如果增加：
 
@@ -348,8 +351,8 @@ web/
 
 - 命名格式：`V{版本}__{描述}.sql`
 - 任何表结构变更都必须走 Flyway
-- admin 表继续使用 `admin_*`
-- web 端新表不要再混用 `admin_*`
+- admin 自有表继续使用 `admin_*`
+- web 端新表不需要 `admin_*`，禁止再混用后台表前缀
 
 ### `src/main/resources/mapper/`
 
@@ -496,7 +499,9 @@ throw new BusinessException(ResultCode.NOT_FOUND, "角色不存在");
 
 ### 数据库与实体约定
 
-- 后台表统一 `admin_` 前缀
+- 后台自有数据库表统一 `admin_` 前缀
+- 后台自有模型类统一 `Admin` 前缀
+- web 端数据库表与模型不需要 `admin_` / `Admin` 前缀
 - 后台实体继续继承 `BaseEntity`
 - 软删除继续走 `is_deleted`
 
