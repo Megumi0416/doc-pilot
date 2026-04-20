@@ -1,4 +1,4 @@
-package com.docpilot.admin.config;
+package com.docpilot.infra.config;
 
 import io.minio.BucketExistsArgs;
 import io.minio.MakeBucketArgs;

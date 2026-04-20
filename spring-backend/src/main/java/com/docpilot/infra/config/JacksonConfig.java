@@ -1,4 +1,4 @@
-package com.docpilot.admin.config;
+package com.docpilot.infra.config;
 
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;

@@ -105,6 +105,7 @@ src/main/java/com/docpilot/
   - `PageResult`
   - `common/captcha/CaptchaUtil`
   - `common/redis/RedisKeys`
+  - `common/util/IpUtils`
 
 规范：
 
@@ -117,7 +118,17 @@ src/main/java/com/docpilot/
 
 - 作用：基础设施与跨边界技术约定
 - 当前已放入：
+  - `infra/config/AsyncConfig`
+  - `infra/config/CorsConfig`
+  - `infra/config/JacksonConfig`
+  - `infra/config/MinIOConfig`
+  - `infra/config/MyBatisPlusConfig`
+  - `infra/config/OpenApiConfig`
+  - `infra/config/PasswordEncoderConfig`
+  - `infra/config/RedisConfig`
   - `infra/security/SecurityPathConstants`
+  - `infra/storage/minio/MinioObjectPathHelper`
+  - `infra/storage/minio/MinioObjectUrlService`
 
 规范：
 
@@ -183,11 +194,7 @@ admin/
 - 当前典型：
   - `SecurityConfig`
   - `FilterRegistrationConfig`
-  - `OpenApiConfig`
-  - `RedisConfig`
-  - `MyBatisPlusConfig`
-  - `MinIOConfig`
-  - `AsyncConfig`
+  - `DynamicTaskScheduler`
 
 规范：
 
@@ -292,12 +299,11 @@ admin/
 - 放纯工具类
 - 当前典型：
   - `SecurityUtils`
-  - `IpUtils`
-  - `MinioUtils`
 
 规范：
 
 - 只放无状态工具
+- 如工具已具备跨 admin/web 复用价值或属于存储/网络/序列化等基础设施，应优先迁往 `common` 或 `infra`
 - 禁止直接操作数据库
 
 ## web 包结构

@@ -1,4 +1,4 @@
-package com.docpilot.admin.util;
+package com.docpilot.common.util;
 
 import jakarta.servlet.http.HttpServletRequest;
 

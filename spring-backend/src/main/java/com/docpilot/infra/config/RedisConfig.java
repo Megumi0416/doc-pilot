@@ -1,4 +1,4 @@
-package com.docpilot.admin.config;
+package com.docpilot.infra.config;
 
 import com.fasterxml.jackson.annotation.JsonAutoDetect;
 import com.fasterxml.jackson.annotation.JsonTypeInfo;

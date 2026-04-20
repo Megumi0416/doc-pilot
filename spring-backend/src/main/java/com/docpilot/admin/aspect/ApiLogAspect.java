@@ -5,7 +5,6 @@ import com.docpilot.common.R;
 import com.docpilot.admin.model.entity.AdminApiLog;
 import com.docpilot.admin.service.LogWriteService;
 import com.docpilot.admin.service.impl.AdminUserServiceImpl.AdminUserDetails;
-import com.docpilot.admin.util.IpUtils;
 import com.docpilot.admin.util.SecurityUtils;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
@@ -18,6 +17,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.context.request.RequestContextHolder;
 import org.springframework.web.context.request.ServletRequestAttributes;
+import com.docpilot.common.util.IpUtils;
 
 import java.lang.annotation.Annotation;
 import java.util.Set;

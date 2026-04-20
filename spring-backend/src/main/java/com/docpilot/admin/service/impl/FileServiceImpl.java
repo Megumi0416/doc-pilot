@@ -13,10 +13,11 @@ import com.docpilot.admin.model.entity.AdminUser;
 import com.docpilot.admin.model.vo.FileUploadVO;
 import com.docpilot.admin.service.FileService;
 import com.docpilot.admin.service.impl.AdminUserServiceImpl.AdminUserDetails;
-import com.docpilot.admin.util.MinioUtils;
 import com.docpilot.admin.util.SecurityUtils;
 import io.minio.*;
 import io.minio.messages.Bucket;
+import com.docpilot.infra.storage.minio.MinioObjectPathHelper;
+import com.docpilot.infra.storage.minio.MinioObjectUrlService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
@@ -42,13 +43,11 @@ public class FileServiceImpl implements FileService {
     );
 
     private final MinioClient minioClient;
-    private final MinioUtils minioUtils;
+    private final MinioObjectUrlService minioObjectUrlService;
+    private final MinioObjectPathHelper minioObjectPathHelper;
     private final AdminFileMapper fileMapper;
     private final AdminUserMapper userMapper;
     private final SystemConfigMapper systemConfigMapper;
-
-    @Value("${minio.endpoint}")
-    private String endpoint;
 
     @Value("${minio.bucket-name}")
     private String bucketName;
@@ -273,7 +272,7 @@ public class FileServiceImpl implements FileService {
         }
 
         // DB 中存储的是对象标识 URL（用于孤儿扫描比对），访问时动态生成 presigned URL
-        String storageUrl = endpoint + "/" + bucketName + "/" + objectName;
+        String storageUrl = minioObjectPathHelper.buildObjectUrl(bucketName, objectName);
 
         // 写入 DB
         AdminFile adminFile = new AdminFile();
@@ -294,7 +293,7 @@ public class FileServiceImpl implements FileService {
 
         FileUploadVO vo = new FileUploadVO();
         // 头像用公开直链（长期有效），其他用 presigned URL（5 分钟有效）
-        vo.setUrl(minioUtils.isPublicPath(objectName) ? storageUrl : minioUtils.getPresignedUrl(objectName));
+        vo.setUrl(isPublicPath(objectName) ? storageUrl : minioObjectUrlService.getPresignedUrl(bucketName, objectName));
         vo.setObjectName(objectName);
         vo.setFileName(originalName);
         vo.setSize(file.getSize());
@@ -316,10 +315,10 @@ public class FileServiceImpl implements FileService {
         for (AdminFile file : files) {
             if (!"active".equals(file.getStatus())) {
                 file.setUrl(null);
-            } else if (minioUtils.isPublicPath(file.getObjectName())) {
+            } else if (isPublicPath(file.getObjectName())) {
                 // 公开目录，url 已在上传时写入 DB
             } else if (file.getObjectName() != null) {
-                file.setUrl(minioUtils.getPresignedUrl(file.getObjectName()));
+                file.setUrl(minioObjectUrlService.getPresignedUrl(bucketName, file.getObjectName()));
             }
         }
     }
@@ -328,13 +327,16 @@ public class FileServiceImpl implements FileService {
     private void fillPresignedUrlsForRecycle(List<AdminFile> files) {
         for (AdminFile file : files) {
             if (file.getObjectName() != null) {
-                if (minioUtils.isPublicPath(file.getObjectName())) {
+                if (isPublicPath(file.getObjectName())) {
                     // 公开目录直接用 DB 中的 URL
                 } else {
-                    file.setUrl(minioUtils.getPresignedUrl(file.getObjectName()));
+                    file.setUrl(minioObjectUrlService.getPresignedUrl(bucketName, file.getObjectName()));
                 }
             }
         }
     }
-}
 
+    private boolean isPublicPath(String objectName) {
+        return objectName != null && (objectName.startsWith("avatars/") || objectName.startsWith("config/"));
+    }
+}

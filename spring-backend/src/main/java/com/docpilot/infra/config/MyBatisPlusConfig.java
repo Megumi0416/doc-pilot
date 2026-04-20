@@ -1,4 +1,4 @@
-package com.docpilot.admin.config;
+package com.docpilot.infra.config;
 
 import com.baomidou.mybatisplus.annotation.DbType;
 import com.baomidou.mybatisplus.core.handlers.MetaObjectHandler;
