@@ -34,6 +34,7 @@ public class ApiLogAspect {
 
     /** 请求体/响应体最大存储长度，PostgreSQL TEXT 无限制，此处设上限防止异常大报文 */
     private static final int MAX_BODY_LENGTH = 65536;
+    private static final String ADMIN_API_PREFIX = "/api/admin/";
 
     private static final Set<String> EXCLUDE_PREFIXES = Set.of(
         "/api/admin/auth/",
@@ -49,10 +50,10 @@ public class ApiLogAspect {
     private final LogWriteService logWriteService;
     private final ObjectMapper objectMapper;
 
-    @Around("within(@org.springframework.web.bind.annotation.RestController *)")
+    @Around("within(com.docpilot.admin.controller..*) && within(@org.springframework.web.bind.annotation.RestController *)")
     public Object around(ProceedingJoinPoint joinPoint) throws Throwable {
         HttpServletRequest request = getCurrentRequest();
-        if (request == null || shouldSkip(request.getRequestURI())) {
+        if (request == null || !isAdminRequest(request.getRequestURI()) || shouldSkip(request.getRequestURI())) {
             return joinPoint.proceed();
         }
 
@@ -130,6 +131,10 @@ public class ApiLogAspect {
         return false;
     }
 
+    private boolean isAdminRequest(String path) {
+        return path != null && path.startsWith(ADMIN_API_PREFIX);
+    }
+
     private String toJson(Object obj) {
         try {
             return objectMapper.writeValueAsString(obj);
@@ -149,4 +154,3 @@ public class ApiLogAspect {
         return attrs != null ? attrs.getRequest() : null;
     }
 }
-

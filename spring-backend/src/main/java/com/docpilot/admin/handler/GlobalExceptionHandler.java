@@ -31,6 +31,7 @@ public class GlobalExceptionHandler {
 
     private static final int MAX_STACK_TRACE_LENGTH = 4000;
     private static final int MAX_MESSAGE_LENGTH = 500;
+    private static final String ADMIN_API_PREFIX = "/api/admin/";
 
     private final LogWriteService logWriteService;
     private final HttpServletRequest request;
@@ -91,7 +92,9 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(Exception.class)
     public R<Void> handleException(Exception e) {
         log.error("系统异常", e);
-        writeErrorLog(e, determineLevel(e));
+        if (shouldWriteAdminErrorLog()) {
+            writeErrorLog(e, determineLevel(e));
+        }
         return R.error(ResultCode.INTERNAL_SERVER_ERROR, "系统内部错误，请稍后重试");
     }
 
@@ -103,6 +106,10 @@ public class GlobalExceptionHandler {
             return "CRITICAL";
         }
         return "ERROR";
+    }
+
+    private boolean shouldWriteAdminErrorLog() {
+        return request != null && request.getRequestURI() != null && request.getRequestURI().startsWith(ADMIN_API_PREFIX);
     }
 
     private void writeErrorLog(Exception e, String level) {
@@ -134,4 +141,3 @@ public class GlobalExceptionHandler {
         return str.length() > maxLength ? str.substring(0, maxLength) : str;
     }
 }
-

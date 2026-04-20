@@ -33,7 +33,7 @@ public class OperationLogAspect {
     private final LogWriteService logWriteService;
     private final ObjectMapper objectMapper;
 
-    @Around("@annotation(operationLog)")
+    @Around("@annotation(operationLog) && execution(* com.docpilot.admin..*(..))")
     public Object around(ProceedingJoinPoint joinPoint, OperationLog operationLog) throws Throwable {
         Object result = joinPoint.proceed();
 

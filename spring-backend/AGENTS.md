@@ -164,6 +164,7 @@ admin/
 规范：
 
 - 只处理后台横切逻辑
+- 切点必须显式限制在 `com.docpilot.admin..*` 或 `/api/admin/**` 对应范围内，禁止无边界拦截所有 `@RestController`
 - 不写核心业务逻辑
 
 ### `admin/common`
@@ -214,6 +215,7 @@ admin/
 说明：
 
 - 当前异常处理器仍依赖 `AdminErrorLog` 和 `LogWriteService`
+- 如果保留统一异常响应映射给全站复用，admin 专属副作用（如 `admin_error_log` 入库）必须按 controller 包或请求路径限制在 admin 范围内
 - 因此它仍是 admin 专属，不属于 `common`
 
 ### `admin/mapper`
