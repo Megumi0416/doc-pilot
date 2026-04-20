@@ -17,6 +17,20 @@
 - 业务实体抽象
 - 文件业务模型共享
 
+## 实施状态
+
+截至 2026-04-20，以下项已落地：
+
+- `IpUtils` 已迁移到 `common/util/IpUtils`
+- `RedisConfig`、`JacksonConfig`、`PasswordEncoderConfig`、`CorsConfig`、`MinIOConfig`、`MyBatisPlusConfig`、`AsyncConfig` 已迁移到 `infra/config`
+- 空壳 `WebMvcConfig` 已删除
+- `MinioUtils` 已拆分为 `infra/storage/minio/MinioObjectUrlService` 与 `infra/storage/minio/MinioObjectPathHelper`
+
+说明：
+
+- 下文逐项分析仍保留迁移前的来源位置，用于说明为什么需要抽取
+- 当前实现状态应以上述“已落地”列表和实际代码路径为准
+
 ## 影响范围
 
 | 层级 | 涉及模块/文件 |

@@ -2,7 +2,7 @@
 
 > 创建日期：2026-03-25
 > 最后更新：2026-03-25
-> 影响范围：后端（FileService/FileController/MinIOConfig/MinioUtils）、前端（FileCenter/Profile）
+> 影响范围：后端（FileService/FileController/MinIOConfig/MinioObjectUrlService/MinioObjectPathHelper）、前端（FileCenter/Profile）
 
 ## 一、架构概览
 
@@ -27,7 +27,7 @@ FileService (业务逻辑)
 | 目录 | 访问方式 | 说明 |
 |------|----------|------|
 | `avatars/` | 公开读 | 头像 URL 存在 `admin_user.avatar`，需长期有效 |
-| 其他目录 | 私有 + presigned URL | 通过 `MinioUtils.getPresignedUrl()` 签发，5 分钟过期 |
+| 其他目录 | 私有 + presigned URL | 通过 `MinioObjectUrlService.getPresignedUrl()` 签发，5 分钟过期 |
 
 ### 文件命名规则
 
@@ -103,18 +103,23 @@ active ──→ recycled ──→ deleted
 
 ## 五、Presigned URL 机制
 
-### MinioUtils 工具类
+### MinIO URL 基础设施
 
 ```java
 // 默认 5 分钟有效
-String url = minioUtils.getPresignedUrl(objectName);
+String url = minioObjectUrlService.getPresignedUrl(bucketName, objectName);
 
 // 自定义有效期
-String url = minioUtils.getPresignedUrl(objectName, 600); // 10 分钟
+String url = minioObjectUrlService.getPresignedUrl(bucketName, objectName, 600); // 10 分钟
 
-// 判断是否公开目录
-boolean isPublic = minioUtils.isPublicPath(objectName); // avatars/ → true
+// 拼装对象直链
+String url = minioObjectPathHelper.buildObjectUrl(bucketName, objectName);
 ```
+
+说明：
+
+- `MinioObjectUrlService` 位于 `infra/storage/minio/`
+- admin 当前“是否公开目录”的判断保留在 `FileServiceImpl`，用于 `avatars/`、`config/` 等后台专属目录策略
 
 ### URL 生成规则
 

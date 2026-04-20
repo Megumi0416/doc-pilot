@@ -32,7 +32,7 @@
 | `threadNamePrefix` | `log-async-` | 线程名前缀，便于日志排查 |
 | `rejectedExecutionHandler` | `CallerRunsPolicy` | 队列满时由调用者线程执行，不丢弃 |
 
-文件：`spring-backend/src/main/java/com/docpilot/admin/config/AsyncConfig.java`
+文件：`spring-backend/src/main/java/com/docpilot/infra/config/AsyncConfig.java`
 
 ### 2.2 LogWriteService
 
@@ -285,7 +285,7 @@ public void deleteRoles(List<Long> ids) { ... }
 
 | 文件 | 说明 |
 |------|------|
-| `spring-backend/src/main/java/com/docpilot/admin/config/AsyncConfig.java` | 异步线程池配置 |
+| `spring-backend/src/main/java/com/docpilot/infra/config/AsyncConfig.java` | 异步线程池配置 |
 | `spring-backend/src/main/java/com/docpilot/admin/service/LogWriteService.java` | 异步日志写入服务 |
 | `spring-backend/src/main/java/com/docpilot/admin/aspect/ApiLogAspect.java` | API 请求日志切面 |
 | `spring-backend/src/main/java/com/docpilot/admin/aspect/OperationLogAspect.java` | 操作审计日志切面 |
@@ -294,7 +294,7 @@ public void deleteRoles(List<Long> ids) { ... }
 | `spring-backend/src/main/java/com/docpilot/admin/handler/GlobalExceptionHandler.java` | 全局异常处理 + 异常日志写入 |
 | `spring-backend/src/main/java/com/docpilot/admin/task/LogCleanupTask.java` | 日志定期清理任务 |
 | `spring-backend/src/main/java/com/docpilot/admin/service/impl/AuthServiceImpl.java` | 登录日志记录 |
-| `spring-backend/src/main/java/com/docpilot/admin/util/IpUtils.java` | IP 提取工具 |
+| `spring-backend/src/main/java/com/docpilot/common/util/IpUtils.java` | IP 提取工具 |
 | `spring-backend/src/main/java/com/docpilot/admin/util/SecurityUtils.java` | 当前用户信息工具 |
 
 ### 实体类

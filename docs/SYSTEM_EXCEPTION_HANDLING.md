@@ -308,7 +308,7 @@ Dashboard 页面中，某些面板可能因权限不足返回 403。前端对 40
 | `spring-backend/src/main/java/com/docpilot/admin/model/entity/AdminErrorLog.java` | 异常日志实体 |
 | `spring-backend/src/main/java/com/docpilot/admin/service/LogWriteService.java` | 异步日志写入服务 |
 | `spring-backend/src/main/java/com/docpilot/admin/util/SecurityUtils.java` | 当前用户工具类 |
-| `spring-backend/src/main/java/com/docpilot/admin/util/IpUtils.java` | IP 提取工具类 |
+| `spring-backend/src/main/java/com/docpilot/common/util/IpUtils.java` | IP 提取工具类 |
 | `spring-backend/src/main/resources/application.yml` | `server.error.*` 安全配置 |
 
 ### 前端
