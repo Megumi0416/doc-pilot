@@ -127,15 +127,15 @@ Service 抛 BusinessException → GlobalExceptionHandler 统一捕获 → R<T> �
 
 ```java
 // 枚举定义
-CAPTCHA("captcha", "验证码"),
-TOKEN_BLACKLIST("token:blacklist", "Token黑名单"),
-LOGIN_FAIL("login:fail", "登录失败计数"),
-USER_REFRESH_TOKEN("user:refresh_token", "用户当前有效的Refresh Token"),
-ONLINE_SESSION("online:session", "用户在线会话"),
-SYSTEM_CONFIG("system:config", "系统配置");
+ADMIN_CAPTCHA("admin:captcha", "后台验证码"),
+ADMIN_TOKEN_BLACKLIST("admin:token:blacklist", "后台Token黑名单"),
+ADMIN_LOGIN_FAIL("admin:login:fail", "后台登录失败计数"),
+ADMIN_USER_REFRESH_TOKEN("admin:user:refresh_token", "后台用户当前有效的Refresh Token"),
+ADMIN_ONLINE_SESSION("admin:online:session", "后台用户在线会话"),
+ADMIN_SYSTEM_CONFIG("admin:system:config", "后台系统配置");
 
 // 使用示例
-String key = RedisKeys.CAPTCHA.key(uuid);  // → "captcha:{uuid}"
+String key = RedisKeys.ADMIN_CAPTCHA.key(uuid);  // → "admin:captcha:{uuid}"
 ```
 
 ### 2.7 OpenAPI 注解规范

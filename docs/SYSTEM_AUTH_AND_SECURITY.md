@@ -38,15 +38,15 @@ Body: { username, password, captchaKey, captchaCode }
 
 执行步骤：
 
-1. **账号锁定检查** — 读取 Redis `login:fail:{username}` 计数，达到上限（默认 5 次，可通过系统配置 `login_max_retry` 调整）则拒绝登录，锁定时长默认 30 分钟（可通过 `login_lock_duration` 配置）
-2. **验证码校验** — 调用 `AuthCaptchaUtil.verify()` 比对 Redis `captcha:{uuid}` 中存储的验证码，校验后立即删除（一次性使用）
+1. **账号锁定检查** — 读取 Redis `admin:login:fail:{username}` 计数，达到上限（默认 5 次，可通过系统配置 `login_max_retry` 调整）则拒绝登录，锁定时长默认 30 分钟（可通过 `login_lock_duration` 配置）
+2. **验证码校验** — 调用 `CaptchaUtil.verify()` 比对 Redis `admin:captcha:{uuid}` 中存储的验证码，校验后立即删除（一次性使用）
 3. **用户查询** — 通过 `username` 查询 `admin_user` 表（MyBatis-Plus 自动过滤 `is_deleted=0`）
 4. **状态检查** — 用户不存在或 `status != 1`（被禁用）则拒绝
 5. **密码比对** — `BCryptPasswordEncoder.matches()` 比对密码哈希
 6. **登录失败处理** — 验证码错误、用户不存在、密码错误均会增加失败计数（`increment`），首次失败时设置 TTL
 7. **生成双 Token** — `JwtTokenProvider.generateAccessToken()` + `generateRefreshToken()`
-8. **存储 Refresh Token** — 写入 Redis `user:refresh_token:{userId}`，TTL 7 天
-9. **创建在线会话** — 写入 Redis `online:session:{userId}`，包含用户信息、IP、UA、登录时间，TTL 6 分钟
+8. **存储 Refresh Token** — 写入 Redis `admin:user:refresh_token:{userId}`，TTL 7 天
+9. **创建在线会话** — 写入 Redis `admin:online:session:{userId}`，包含用户信息、IP、UA、登录时间，TTL 6 分钟
 10. **记录登录日志** — 写入 `admin_login_log` 表（成功/失败/禁用）
 11. **构建响应** — 返回 `LoginVO`（双 Token + UserVO + 菜单树）
 
@@ -76,12 +76,12 @@ Body: { refreshToken }
 
 1. 验证 Refresh Token 签名 + 确认类型为 `refresh`
 2. 检查黑名单 — 已拉黑则拒绝
-3. 比对存储 — Redis 中 `user:refresh_token:{userId}` 必须与请求中的 Token 完全一致（防止已轮换的旧 Token 被重用）
+3. 比对存储 — Redis 中 `admin:user:refresh_token:{userId}` 必须与请求中的 Token 完全一致（防止已轮换的旧 Token 被重用）
 4. 检查用户状态 — 用户被禁用则拒绝
 5. **拉黑旧 Refresh Token** — `addToBlacklist()`，TTL 为 Token 剩余有效期
 6. 生成新的双 Token
 7. 存储新 Refresh Token 到 Redis
-8. **更新在线会话** — 重置 `online:session:{userId}` 的 TTL 为 6 分钟，更新 `accessToken` 和 `lastActiveTime`（心跳效果）
+8. **更新在线会话** — 重置 `admin:online:session:{userId}` 的 TTL 为 6 分钟，更新 `accessToken` 和 `lastActiveTime`（心跳效果）
 9. 返回新的 `LoginVO`
 
 ### 3.2 前端：自动刷新 + 并发加锁
@@ -125,8 +125,8 @@ Header: Authorization: Bearer {accessToken}
 2. 将 Access Token 加入黑名单
 3. 从 Access Token 解析 `userId`
 4. 读取并拉黑对应的 Refresh Token
-5. 删除 Redis 中存储的 Refresh Token（`user:refresh_token:{userId}`）
-6. 删除在线会话（`online:session:{userId}`）
+5. 删除 Redis 中存储的 Refresh Token（`admin:user:refresh_token:{userId}`）
+6. 删除在线会话（`admin:online:session:{userId}`）
 
 ### 4.2 前端
 
@@ -154,7 +154,7 @@ Spring Security 过滤器链按以下顺序执行：
 处理流程：
 
 1. 从 `Authorization` 请求头提取 Bearer Token
-2. 检查 Token 是否在黑名单（Redis `token:blacklist:{token}`）→ 在黑名单则跳过
+2. 检查 Token 是否在黑名单（Redis `admin:token:blacklist:{token}`）→ 在黑名单则跳过
 3. **一次性验证** Token 签名（`verifyToken()` 返回 `DecodedJWT`）
 4. 确认 Token 类型为 `access`（拒绝 Refresh Token 用于 API 认证）
 5. 从 JWT 提取 `userId` → `adminUserService.loadUserById()` 加载用户详情
@@ -256,14 +256,14 @@ public static final String[] PUBLIC_PATHS = {
 
 | Key 模式 | 枚举值 | 用途 | TTL |
 |----------|--------|------|-----|
-| `captcha:{uuid}` | `CAPTCHA` | 图形验证码存储 | 5 分钟 |
-| `login:fail:{username}` | `LOGIN_FAIL` | 登录失败计数 | 锁定时长（默认 30 分钟，可配置） |
-| `token:blacklist:{token}` | `TOKEN_BLACKLIST` | Token 黑名单 | Token 剩余有效期 |
-| `user:refresh_token:{userId}` | `USER_REFRESH_TOKEN` | 当前有效的 Refresh Token | 7 天 |
-| `online:session:{userId}` | `ONLINE_SESSION` | 在线会话数据 | 6 分钟（每次 refresh 滚动重置） |
-| `system:config` | `SYSTEM_CONFIG` | 系统配置缓存 | 视具体实现 |
+| `admin:captcha:{uuid}` | `ADMIN_CAPTCHA` | 图形验证码存储 | 5 分钟 |
+| `admin:login:fail:{username}` | `ADMIN_LOGIN_FAIL` | 登录失败计数 | 锁定时长（默认 30 分钟，可配置） |
+| `admin:token:blacklist:{token}` | `ADMIN_TOKEN_BLACKLIST` | Token 黑名单 | Token 剩余有效期 |
+| `admin:user:refresh_token:{userId}` | `ADMIN_USER_REFRESH_TOKEN` | 当前有效的 Refresh Token | 7 天 |
+| `admin:online:session:{userId}` | `ADMIN_ONLINE_SESSION` | 在线会话数据 | 6 分钟（每次 refresh 滚动重置） |
+| `admin:system:config` | `ADMIN_SYSTEM_CONFIG` | 系统配置缓存 | 视具体实现 |
 
-**Key 构建方法**：`RedisKeys.LOGIN_FAIL.key("admin")` → `"login:fail:admin"`
+**Key 构建方法**：`RedisKeys.ADMIN_LOGIN_FAIL.key("alice")` → `"admin:login:fail:alice"`
 
 ---
 
@@ -325,7 +325,7 @@ public static final String[] PUBLIC_PATHS = {
 | `spring-backend/src/main/java/com/docpilot/admin/security/PermissionAuthorizationFilter.java` | RBAC 权限过滤器 |
 | `spring-backend/src/main/java/com/docpilot/admin/config/SecurityConfig.java` | Spring Security 配置 |
 | `spring-backend/src/main/java/com/docpilot/admin/common/SecurityConstants.java` | 公开路径白名单常量 |
-| `spring-backend/src/main/java/com/docpilot/admin/common/RedisKeys.java` | Redis Key 枚举 |
+| `spring-backend/src/main/java/com/docpilot/common/redis/RedisKeys.java` | Redis Key 枚举 |
 | `spring-backend/src/main/java/com/docpilot/admin/controller/OnlineUserController.java` | 在线用户管理 Controller |
 | `spring-backend/src/main/java/com/docpilot/admin/service/impl/OnlineUserServiceImpl.java` | 在线用户业务逻辑（列表/踢人） |
 | `spring-backend/src/main/java/com/docpilot/admin/util/SecurityUtils.java` | 当前用户工具类 |

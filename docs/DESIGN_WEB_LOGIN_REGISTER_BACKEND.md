@@ -67,7 +67,6 @@
 - `com.docpilot.admin.security.JwtTokenProvider`
 - `com.docpilot.admin.security.JwtAuthenticationFilter`
 - `com.docpilot.admin.security.PermissionAuthorizationFilter`
-- `com.docpilot.admin.common.RedisKeys`
 - `com.docpilot.admin.model.entity.AdminUser`
 - admin 登录返回结构中的菜单、权限相关字段
 
@@ -115,14 +114,11 @@ web/
 │   └── impl/
 │       ├── WebAuthServiceImpl.java
 │       └── WebUserServiceImpl.java
-└── support/
-    └── WebRedisKeys.java
 ```
 
 说明：
 
-- `support/WebRedisKeys.java` 用于管理 web 专属 Redis key 前缀
-- 不建议把 web Redis key 再塞回 `admin.common.RedisKeys`
+- web 认证相关 Redis key 统一使用 `com.docpilot.common.redis.RedisKeys` 中的 `WEB_*` 条目
 - `WebUserPrincipal` 只保留当前登录用户最小必要信息，不承载 RBAC 权限
 
 ## 4. API 方案
@@ -301,20 +297,20 @@ V13__init_web_auth_schema.sql
 
 ## 8. Redis 方案
 
-web 认证相关 Redis key 必须独立命名空间，建议新增 `WebRedisKeys`：
+web 认证相关 Redis key 必须独立命名空间，建议统一定义在 `com.docpilot.common.redis.RedisKeys`：
 
 | 枚举项 | 前缀 |
 |------|------|
-| `CAPTCHA` | `web:captcha` |
-| `TOKEN_BLACKLIST` | `web:token:blacklist` |
-| `LOGIN_FAIL` | `web:login:fail` |
-| `USER_REFRESH_TOKEN` | `web:user:refresh_token` |
+| `WEB_CAPTCHA` | `web:captcha` |
+| `WEB_TOKEN_BLACKLIST` | `web:token:blacklist` |
+| `WEB_LOGIN_FAIL` | `web:login:fail` |
+| `WEB_USER_REFRESH_TOKEN` | `web:user:refresh_token` |
 
 如果未来需要在线用户会话，再增加：
 
 | 枚举项 | 前缀 |
 |------|------|
-| `ONLINE_SESSION` | `web:online:session` |
+| `WEB_ONLINE_SESSION` | `web:online:session` |
 
 说明：
 
@@ -554,7 +550,7 @@ web 端同样应按生成代码驱动前端：
 
 1. 新增 Flyway：`V13__init_web_auth_schema.sql`
 2. 新增 web 实体、mapper、service、controller、VO/DTO
-3. 新增 `WebRedisKeys`
+3. 使用 `common.redis.RedisKeys` 中的 `WEB_*` 条目
 4. 新增 `WebJwtTokenProvider`
 5. 新增 `WebJwtAuthenticationFilter`
 6. 改造 `SecurityPathConstants`

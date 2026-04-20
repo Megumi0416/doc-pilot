@@ -275,9 +275,9 @@ ErrorTrendChart + RecentLoginsCard — 3 列网格（2:1）
 
 在线用户列表通过扫描 Redis key 实现：
 
-- **Key 模式**：`online:session:{userId}`（通过 `RedisKeys.ONLINE_SESSION` 枚举管理）
+- **Key 模式**：`admin:online:session:{userId}`（通过 `RedisKeys.ADMIN_ONLINE_SESSION` 枚举管理）
 - **Value 类型**：`OnlineSessionData`（包含 `accessToken`、`userId`、`username` 等完整会话信息）
-- **列表查询**：`redisTemplate.keys("online:session:*")` 扫描所有在线会话，逐个读取并转换为 `OnlineUserVO`
+- **列表查询**：`redisTemplate.keys("admin:online:session:*")` 扫描所有在线会话，逐个读取并转换为 `OnlineUserVO`
 - **排序**：按登录时间降序
 
 ### 4.3 强制下线（踢人）流程
@@ -285,10 +285,10 @@ ErrorTrendChart + RecentLoginsCard — 3 列网格（2:1）
 `OnlineUserServiceImpl.forceOffline(userId)` 执行以下步骤：
 
 1. **校验**：不能踢自己（`SecurityUtils.getCurrentUserId()` 与目标 `userId` 比对）
-2. **读取会话**：从 Redis 获取 `online:session:{userId}` 对应的 `OnlineSessionData`
+2. **读取会话**：从 Redis 获取 `admin:online:session:{userId}` 对应的 `OnlineSessionData`
 3. **拉黑 Access Token**：调用 `jwtTokenProvider.addToBlacklist(session.getAccessToken())`
-4. **拉黑 Refresh Token**：读取 `user:refresh_token:{userId}` 中存储的 refresh token 并加入黑名单，同时删除该 key
-5. **删除在线会话**：删除 `online:session:{userId}` key
+4. **拉黑 Refresh Token**：读取 `admin:user:refresh_token:{userId}` 中存储的 refresh token 并加入黑名单，同时删除该 key
+5. **删除在线会话**：删除 `admin:online:session:{userId}` key
 6. **记录日志**：`log.info` 记录管理员 ID 和被踢用户 ID
 
 被踢用户的下一次请求会因 access token 在黑名单中而收到 401 响应，refresh token 同样失效，无法自动续期。
