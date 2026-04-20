@@ -103,6 +103,7 @@ src/main/java/com/docpilot/
   - `ResultCode`
   - `BusinessException`
   - `PageResult`
+  - `BaseEntity`
   - `common/captcha/CaptchaUtil`
   - `common/redis/RedisKeys`
   - `common/util/IpUtils`
@@ -110,7 +111,7 @@ src/main/java/com/docpilot/
 规范：
 
 - 只放“跨 admin/web 都成立”的类
-- 允许放跨端共享的基础设施常量与无状态工具（如 `RedisKeys`、验证码生成/校验）
+- 允许放跨端共享的技术基类、基础设施常量与无状态工具（如 `BaseEntity`、`RedisKeys`、验证码生成/校验）
 - 不放 admin 专属实体、菜单树、RBAC、登录返回结构
 - 不放未来业务核心实体
 
@@ -183,12 +184,7 @@ admin/
 ### `admin/common`
 
 - 放**仍然属于 admin 专属**的公共内容
-- 当前典型：
-  - `BaseEntity`
-
-说明：
-
-- `BaseEntity` 仍保留在 `admin.common`，因为它绑定了当前 admin 体系的 `id/createTime/updateTime/isDeleted/@TableLogic` 约定
+- 当前状态：暂无必须保留在此目录中的公共基类，后续仅在确属 admin 专属时再新增
 
 ### `admin/config`
 
@@ -242,7 +238,7 @@ admin/
 
 规范：
 
-- 所有后台实体继续继承 `BaseEntity`
+- 所有后台实体继续继承 `com.docpilot.common.BaseEntity`
 - 所有后台自有数据库表名必须统一使用 `admin_` 前缀
 - 所有后台自有模型类命名统一使用 `Admin` 前缀，与 `admin_` 表前缀保持一致
 - 软删除通过 `is_deleted` + `@TableLogic`
@@ -509,7 +505,7 @@ throw new BusinessException(ResultCode.NOT_FOUND, "角色不存在");
 - 后台自有数据库表统一 `admin_` 前缀
 - 后台自有模型类统一 `Admin` 前缀
 - web 端数据库表与模型不需要 `admin_` / `Admin` 前缀
-- 后台实体继续继承 `BaseEntity`
+- 后台实体继续继承 `com.docpilot.common.BaseEntity`
 - 软删除继续走 `is_deleted`
 
 ### Redis 约定

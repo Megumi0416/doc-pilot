@@ -313,9 +313,9 @@ V13__init_web_auth_schema.sql
 
 ### 7.2 建议
 
-- web 实体不要继承 `admin.common.BaseEntity`
-- 但建议保留相同的技术字段：`id/create_time/update_time/is_deleted`
+- 如 web 实体采用统一技术字段，建议直接继承 `com.docpilot.common.BaseEntity`
 - 这样可以与当前 MyBatis-Plus 全局逻辑删除配置保持一致
+- 不要再单独维护一份 `WebBaseEntity`
 - XML 中如需使用别名，避免出现与 admin 重名的实体类短名
 
 ## 8. Redis 方案

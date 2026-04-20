@@ -1,4 +1,4 @@
-package com.docpilot.admin.common;
+package com.docpilot.common;
 
 import com.baomidou.mybatisplus.annotation.FieldFill;
 import com.baomidou.mybatisplus.annotation.IdType;
@@ -7,6 +7,7 @@ import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableLogic;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
+
 import java.io.Serializable;
 import java.time.LocalDateTime;
 
