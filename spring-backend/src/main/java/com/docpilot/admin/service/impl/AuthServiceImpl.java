@@ -22,8 +22,8 @@ import com.docpilot.admin.security.JwtTokenProvider;
 import com.docpilot.admin.service.AuthService;
 import com.docpilot.admin.service.MenuService;
 import com.docpilot.admin.service.SystemConfigService;
-import com.docpilot.admin.util.AuthCaptchaUtil;
 import com.docpilot.admin.util.IpUtils;
+import com.docpilot.common.captcha.CaptchaUtil;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -52,6 +52,7 @@ public class AuthServiceImpl implements AuthService {
     private static final int DEFAULT_MAX_LOGIN_FAIL_COUNT = 5;
     private static final long DEFAULT_LOCK_DURATION = 30; // 默认锁定30分钟
     private static final long ONLINE_SESSION_TTL = 6; // 在线会话TTL（分钟）
+    private static final String ADMIN_CAPTCHA_KEY_PREFIX = RedisKeys.CAPTCHA.getPrefix();
 
     private final AdminUserMapper adminUserMapper;
     private final AdminLoginLogMapper loginLogMapper;
@@ -64,7 +65,7 @@ public class AuthServiceImpl implements AuthService {
 
     @Override
     public CaptchaVO generateCaptcha() {
-        AuthCaptchaUtil.CaptchaResult result = AuthCaptchaUtil.generate(redisTemplate);
+        CaptchaUtil.CaptchaResult result = CaptchaUtil.generate(ADMIN_CAPTCHA_KEY_PREFIX, redisTemplate);
         CaptchaVO vo = new CaptchaVO();
         vo.setCaptchaKey(result.getCaptchaKey());
         vo.setCaptchaImage(result.getCaptchaImage());
@@ -82,7 +83,8 @@ public class AuthServiceImpl implements AuthService {
         checkAccountLocked(username);
 
         // 验证图形验证码
-        if (!AuthCaptchaUtil.verify(loginDTO.getCaptchaKey(), loginDTO.getCaptchaCode(), redisTemplate)) {
+        if (!CaptchaUtil.verify(loginDTO.getCaptchaKey(), loginDTO.getCaptchaCode(),
+                ADMIN_CAPTCHA_KEY_PREFIX, redisTemplate)) {
             recordLoginLog(username, "failed", ip, userAgent, "验证码错误");
             incrementLoginFailCount(username);
             throw new BusinessException(ResultCode.PARAM_ERROR, "验证码错误");
@@ -454,4 +456,3 @@ public class AuthServiceImpl implements AuthService {
         return vo;
     }
 }
-
