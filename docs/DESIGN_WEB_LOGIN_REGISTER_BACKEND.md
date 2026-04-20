@@ -29,7 +29,10 @@
 | 后端数据层 | `spring-backend/src/main/java/com/docpilot/web/mapper/` |
 | 前台认证安全 | `spring-backend/src/main/java/com/docpilot/web/security/` |
 | 统一安全配置 | `spring-backend/src/main/java/com/docpilot/infra/security/SecurityConfig.java` |
+| 过滤器注册控制 | `spring-backend/src/main/java/com/docpilot/infra/security/FilterRegistrationConfig.java` |
 | 安全路径常量 | `spring-backend/src/main/java/com/docpilot/infra/security/SecurityPathConstants.java` |
+| 通用工具与常量 | `spring-backend/src/main/java/com/docpilot/common/` |
+| 通用基础设施配置 | `spring-backend/src/main/java/com/docpilot/infra/config/` |
 | 应用配置 | `spring-backend/src/main/resources/application.yml` |
 | 数据迁移 | `spring-backend/src/main/resources/db/migration/` |
 
@@ -38,7 +41,8 @@
 当前仓库已经具备以下基础：
 
 - 后端已按 `admin` / `web` 边界拆分
-- `SecurityConfig` 已预留 `webSecurityFilterChain`
+- `SecurityConfig` 已迁移到 `infra/security`，并预留 `webSecurityFilterChain`
+- `FilterRegistrationConfig` 已迁移到 `infra/security`，用于关闭过滤器全局自动注册
 - `SecurityPathConstants` 已有 `/api/v1/**` 与 `/api/v1/public/**` 路径常量
 - `OpenApiConfig` 已为 `web` 分组生成 `/api-docs/web`
 - `web/controller/UserLoginController.java` 目前只是健康检查占位
@@ -49,6 +53,23 @@
 - `mybatis-plus.type-aliases-package` 原本只扫描 `com.docpilot.admin.model.entity`
 - 现已扩展为同时扫描 `com.docpilot.admin.model.entity,com.docpilot.web.model.entity`
 - 这样 `web` 侧后续编写 XML 时，可以安全使用实体别名
+
+当前可直接复用的基础设施：
+
+- `com.docpilot.common.captcha.CaptchaUtil`
+- `com.docpilot.common.redis.RedisKeys`
+- `com.docpilot.common.util.IpUtils`
+- `infra/config/PasswordEncoderConfig`
+- `infra/config/RedisConfig`
+- `infra/config/JacksonConfig`
+- `infra/config/CorsConfig`
+
+当前仍需为 web 单独实现的能力：
+
+- `WebJwtTokenProvider`
+- `WebJwtAuthenticationFilter`
+- `WebSecurityUtils`
+- `web` 用户表、DTO/VO、Service、Controller
 
 ## 2. 设计目标
 
@@ -76,6 +97,7 @@
 - admin Token 不应被 web 链路接受，反之亦然
 - web 不需要 RBAC，不应强行复用 admin 权限过滤器
 - Redis key 命名空间必须隔离，避免刷新、拉黑、验证码互相污染
+- admin 的切面、操作审计、错误日志副作用已按 admin 范围收敛，web 不应再挂接到这些 admin 专属横切逻辑上
 
 ## 3. 建议的目录结构
 
@@ -120,6 +142,7 @@ web/
 
 - web 认证相关 Redis key 统一使用 `com.docpilot.common.redis.RedisKeys` 中的 `WEB_*` 条目
 - `WebUserPrincipal` 只保留当前登录用户最小必要信息，不承载 RBAC 权限
+- `PasswordEncoder`、`RedisTemplate`、`ObjectMapper`、CORS 配置已经在 `infra/config` 就位，web 直接复用即可
 
 ## 4. API 方案
 
@@ -317,6 +340,7 @@ web 认证相关 Redis key 必须独立命名空间，建议统一定义在 `com
 - 前台 Token 黑名单不能写入 `admin:token:blacklist:*`
 - 前台验证码不能写入 `admin:captcha:*`
 - 前台刷新 token 存储不能写入 `admin:user:refresh_token:*`
+- 推荐直接使用 `RedisKeys.WEB_CAPTCHA`、`RedisKeys.WEB_TOKEN_BLACKLIST`、`RedisKeys.WEB_LOGIN_FAIL`、`RedisKeys.WEB_USER_REFRESH_TOKEN`
 
 ## 9. Token 方案
 
@@ -380,7 +404,7 @@ web-jwt:
 2. 校验图形验证码
 3. 检查用户名是否已存在
 4. 如传入 `email` / `phone`，校验唯一性
-5. 使用现有 `PasswordEncoder`（BCrypt）加密密码
+5. 使用 `infra/config/PasswordEncoderConfig` 提供的 `PasswordEncoder`（BCrypt）加密密码
 6. 插入 `user_account`
 7. 记录 `user_login_log`，状态记为 `register`
 8. 建议直接自动登录，返回 `WebLoginVO`
@@ -495,6 +519,12 @@ public static final String[] WEB_AUTH_PUBLIC_PATHS = {
 /api/v1/** 其它接口       -> 仅要求有效 web access token
 ```
 
+补充：
+
+- `SecurityConfig` 当前位于 `infra/security/SecurityConfig.java`
+- 如果新增 `WebJwtAuthenticationFilter`，应同步更新 `infra/security/FilterRegistrationConfig.java`
+- 目的不是把 web filter 设为全局 servlet filter，而是只允许它被显式挂到 web 安全链上
+
 ### 11.4 当前用户获取
 
 建议新增 `WebSecurityUtils`，提供：
@@ -535,6 +565,13 @@ web 端同样应按生成代码驱动前端：
 - `web-frontend` 默认开发端口是 `7001`
 - 否则前台本地联调会遇到跨域问题
 
+当前已可直接复用：
+
+- `infra/config/RedisConfig`
+- `infra/config/JacksonConfig`
+- `infra/config/PasswordEncoderConfig`
+- `infra/config/CorsConfig`
+
 ### 13.2 `UserLoginController`
 
 当前 `web/controller/UserLoginController.java` 仅为健康检查占位。
@@ -553,11 +590,13 @@ web 端同样应按生成代码驱动前端：
 3. 使用 `common.redis.RedisKeys` 中的 `WEB_*` 条目
 4. 新增 `WebJwtTokenProvider`
 5. 新增 `WebJwtAuthenticationFilter`
-6. 改造 `SecurityPathConstants`
-7. 改造 `SecurityConfig.webSecurityFilterChain`
-8. 补充 OpenAPI 注解
-9. 编译验证与接口自测
-10. 再让前端基于 `/api-docs/web` 生成 API
+6. 新增 `WebSecurityUtils`
+7. 改造 `SecurityPathConstants`
+8. 改造 `infra/security/SecurityConfig` 的 `webSecurityFilterChain`
+9. 更新 `infra/security/FilterRegistrationConfig`
+10. 补充 OpenAPI 注解
+11. 编译验证与接口自测
+12. 再让前端基于 `/api-docs/web` 生成 API
 
 ## 15. 第一阶段建议范围
 
