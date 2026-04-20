@@ -28,7 +28,7 @@
 | 后端业务层 | `spring-backend/src/main/java/com/docpilot/web/service/` |
 | 后端数据层 | `spring-backend/src/main/java/com/docpilot/web/mapper/` |
 | 前台认证安全 | `spring-backend/src/main/java/com/docpilot/web/security/` |
-| 统一安全配置 | `spring-backend/src/main/java/com/docpilot/admin/config/SecurityConfig.java` |
+| 统一安全配置 | `spring-backend/src/main/java/com/docpilot/infra/security/SecurityConfig.java` |
 | 安全路径常量 | `spring-backend/src/main/java/com/docpilot/infra/security/SecurityPathConstants.java` |
 | 应用配置 | `spring-backend/src/main/resources/application.yml` |
 | 数据迁移 | `spring-backend/src/main/resources/db/migration/` |

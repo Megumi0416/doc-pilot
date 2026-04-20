@@ -97,8 +97,6 @@
 
 - `admin/util/MinioUtils`
 - `admin/config/AsyncConfig`
-- `admin/config/SecurityConfig`
-- `admin/config/FilterRegistrationConfig`
 
 ### 2.2 可以迁移到 `common`
 
@@ -298,7 +296,7 @@
 
 文件：
 
-- `spring-backend/src/main/java/com/docpilot/admin/config/SecurityConfig.java`
+- `spring-backend/src/main/java/com/docpilot/infra/security/SecurityConfig.java`
 
 建议目标：
 
@@ -325,7 +323,7 @@
 
 文件：
 
-- `spring-backend/src/main/java/com/docpilot/admin/config/FilterRegistrationConfig.java`
+- `spring-backend/src/main/java/com/docpilot/infra/security/FilterRegistrationConfig.java`
 
 建议目标：
 
@@ -504,8 +502,8 @@
 
 ### 第三批：等 web 鉴权落地后再处理
 
-- `SecurityConfig` -> 拆装配层后迁移到 `infra/security`
-- `FilterRegistrationConfig` -> 一并迁移到 `infra/security`
+- `SecurityConfig` -> 已迁移到 `infra/security`
+- `FilterRegistrationConfig` -> 已迁移到 `infra/security`
 
 ### 保持不动
 

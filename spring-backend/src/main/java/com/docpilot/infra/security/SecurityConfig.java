@@ -1,8 +1,7 @@
-package com.docpilot.admin.config;
+package com.docpilot.infra.security;
 
 import com.docpilot.admin.security.JwtAuthenticationFilter;
 import com.docpilot.admin.security.PermissionAuthorizationFilter;
-import com.docpilot.infra.security.SecurityPathConstants;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;

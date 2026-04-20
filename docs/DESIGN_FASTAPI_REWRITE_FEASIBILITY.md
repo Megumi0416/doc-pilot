@@ -342,7 +342,7 @@ Phase 4: 验证与切换（1 周）
 
 | 当前文件 | 迁移对象 | 说明 |
 |---------|---------|------|
-| `config/SecurityConfig.java` | FastAPI 中间件 | 过滤器链 → 中间件链 |
+| `infra/security/SecurityConfig.java` | FastAPI 中间件 | 过滤器链 → 中间件链 |
 | `security/JwtTokenProvider.java` | `auth/jwt.py` | PyJWT 替代 |
 | `security/JwtAuthenticationFilter.java` | 认证中间件 | `BaseHTTPMiddleware` |
 | `security/PermissionAuthorizationFilter.java` | 鉴权 Depends | `Depends(require_permission)` |

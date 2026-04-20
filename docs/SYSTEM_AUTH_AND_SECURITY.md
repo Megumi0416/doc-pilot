@@ -176,7 +176,7 @@ Spring Security 过滤器链按以下顺序执行：
 
 ### 5.3 SecurityConfig
 
-**文件**：`spring-backend/src/main/java/com/docpilot/admin/config/SecurityConfig.java`
+**文件**：`spring-backend/src/main/java/com/docpilot/infra/security/SecurityConfig.java`
 
 关键配置：
 
@@ -323,7 +323,7 @@ public static final String[] PUBLIC_PATHS = {
 | `spring-backend/src/main/java/com/docpilot/admin/security/JwtTokenProvider.java` | JWT 签发/验证/黑名单管理 |
 | `spring-backend/src/main/java/com/docpilot/admin/security/JwtAuthenticationFilter.java` | JWT 认证过滤器 |
 | `spring-backend/src/main/java/com/docpilot/admin/security/PermissionAuthorizationFilter.java` | RBAC 权限过滤器 |
-| `spring-backend/src/main/java/com/docpilot/admin/config/SecurityConfig.java` | Spring Security 配置 |
+| `spring-backend/src/main/java/com/docpilot/infra/security/SecurityConfig.java` | Spring Security 配置 |
 | `spring-backend/src/main/java/com/docpilot/admin/common/SecurityConstants.java` | 公开路径白名单常量 |
 | `spring-backend/src/main/java/com/docpilot/common/redis/RedisKeys.java` | Redis Key 枚举 |
 | `spring-backend/src/main/java/com/docpilot/admin/controller/OnlineUserController.java` | 在线用户管理 Controller |

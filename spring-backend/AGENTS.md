@@ -126,6 +126,8 @@ src/main/java/com/docpilot/
   - `infra/config/OpenApiConfig`
   - `infra/config/PasswordEncoderConfig`
   - `infra/config/RedisConfig`
+  - `infra/security/FilterRegistrationConfig`
+  - `infra/security/SecurityConfig`
   - `infra/security/SecurityPathConstants`
   - `infra/storage/minio/MinioObjectPathHelper`
   - `infra/storage/minio/MinioObjectUrlService`
@@ -192,8 +194,6 @@ admin/
 
 - 放后台相关配置类
 - 当前典型：
-  - `SecurityConfig`
-  - `FilterRegistrationConfig`
   - `DynamicTaskScheduler`
 
 规范：
@@ -393,7 +393,7 @@ web/
 admin 的自定义过滤器虽然是 Spring Bean，但**禁止作为全局 servlet filter 自动注册**。  
 统一通过：
 
-- `admin/config/FilterRegistrationConfig`
+- `infra/security/FilterRegistrationConfig`
 
 关闭自动注册，再由 `SecurityConfig` 显式挂到 admin 安全链。
 

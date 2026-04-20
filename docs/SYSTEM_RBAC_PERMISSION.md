@@ -271,7 +271,7 @@ public static final String[] PUBLIC_PATHS = {
 | `spring-backend/src/.../model/entity/AdminUserPermissionOverride.java` | 用户权限覆写实体 |
 | `spring-backend/src/.../common/BaseEntity.java` | 实体基类（id, createTime, updateTime, isDeleted） |
 | `spring-backend/src/.../common/SecurityConstants.java` | 安全常量（公开路径白名单） |
-| `spring-backend/src/.../config/SecurityConfig.java` | Spring Security 配置（过滤器链编排） |
+| `spring-backend/src/main/java/com/docpilot/infra/security/SecurityConfig.java` | Spring Security 配置（过滤器链编排） |
 | `spring-backend/src/.../security/JwtAuthenticationFilter.java` | JWT 身份认证过滤器 |
 | `spring-backend/src/.../security/PermissionAuthorizationFilter.java` | 权限授权过滤器 |
 | `spring-backend/src/.../service/RBACService.java` | RBAC 服务接口 |
