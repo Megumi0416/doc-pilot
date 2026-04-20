@@ -22,6 +22,10 @@ public final class SecurityPathConstants {
         "/api/v1/public/**"
     };
 
+    public static final String[] WEB_AUTH_PUBLIC_PATHS = {
+        "/api/v1/public/auth/**"
+    };
+
     public static final String[] ADMIN_API_PATHS = {
         "/api/admin/**"
     };

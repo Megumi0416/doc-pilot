@@ -2,7 +2,7 @@
   <configuration default="false" name="AdminDev" type="SpringBootApplicationConfigurationType" factoryName="Spring Boot">
     <option name="ENABLE_JMX_AGENT" value="false" />
     <option name="FRAME_DEACTIVATION_UPDATE_POLICY" value="UpdateClassesAndResources" />
-    <module name="spring-backend" />
+    <module name="admin-backend" />
     <option name="SPRING_BOOT_MAIN_CLASS" value="com.docpilot.BackendApplication" />
     <extension name="coverage">
       <pattern>

@@ -2,6 +2,7 @@ package com.docpilot.infra.security;
 
 import com.docpilot.admin.security.JwtAuthenticationFilter;
 import com.docpilot.admin.security.PermissionAuthorizationFilter;
+import com.docpilot.web.security.WebJwtAuthenticationFilter;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -22,6 +23,7 @@ public class SecurityConfig {
 
     private final JwtAuthenticationFilter jwtAuthenticationFilter;
     private final PermissionAuthorizationFilter permissionAuthorizationFilter;
+    private final WebJwtAuthenticationFilter webJwtAuthenticationFilter;
 
     @Bean
     public AuthenticationManager authenticationManager(AuthenticationConfiguration authConfig) throws Exception {
@@ -69,7 +71,9 @@ public class SecurityConfig {
                 .sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .authorizeHttpRequests(auth -> auth
                 .requestMatchers(SecurityPathConstants.WEB_PUBLIC_PATHS).permitAll()
-                .anyRequest().denyAll())
+                .requestMatchers(SecurityPathConstants.WEB_AUTH_PUBLIC_PATHS).permitAll()
+                .anyRequest().authenticated())
+            .addFilterBefore(webJwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class)
             .cors(cors -> {});
         return http.build();
     }
