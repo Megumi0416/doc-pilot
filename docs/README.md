@@ -73,6 +73,7 @@
 - [DESIGN_SYSTEM_CONFIG.md](./DESIGN_SYSTEM_CONFIG.md) — 系统设置功能：KV 配置表、站点品牌/安全策略/外观设置、公开配置接口
 - [DESIGN_FASTAPI_REWRITE_FEASIBILITY.md](./DESIGN_FASTAPI_REWRITE_FEASIBILITY.md) — FastAPI 重构可行性分析：技术栈映射、模块迁移复杂度、工作量估算
 - [DESIGN_FILE_CENTER_AND_TASK_SCHEDULER.md](./DESIGN_FILE_CENTER_AND_TASK_SCHEDULER.md) — 文件中心+调度中心：回收站、孤儿文件检测、定时任务、执行日志
+- [DESIGN_WEB_LOGIN_REGISTER_BACKEND.md](./DESIGN_WEB_LOGIN_REGISTER_BACKEND.md) — 前台登录注册后端方案：接口边界、数据迁移、JWT 隔离、前台鉴权链路与实施顺序
 
 ---
 
