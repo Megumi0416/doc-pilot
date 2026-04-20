@@ -5,8 +5,10 @@ import io.swagger.v3.oas.models.info.Contact;
 import io.swagger.v3.oas.models.info.Info;
 import io.swagger.v3.oas.models.info.License;
 import io.swagger.v3.oas.models.servers.Server;
+import org.springdoc.core.models.GroupedOpenApi;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+
 import java.util.List;
 
 @Configuration
@@ -25,5 +27,23 @@ public class SwaggerConfig {
                 new Server().url("http://localhost:8080").description("开发环境"),
                 new Server().url("https://api.example.com").description("生产环境")
             ));
+    }
+
+    @Bean
+    public GroupedOpenApi adminGroupedOpenApi() {
+        return GroupedOpenApi.builder()
+            .group("admin")
+            .packagesToScan("com.docpilot.admin.controller")
+            .pathsToMatch("/api/admin/**")
+            .build();
+    }
+
+    @Bean
+    public GroupedOpenApi webGroupedOpenApi() {
+        return GroupedOpenApi.builder()
+            .group("web")
+            .packagesToScan("com.docpilot.web.controller")
+            .pathsToMatch("/api/v1/**")
+            .build();
     }
 }
