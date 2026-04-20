@@ -13,8 +13,9 @@
 
 ```text
 doc-pilot/
-├── spring-backend/      # 单体 Spring Boot 后端（同时承载 admin 与 web API）
+├── spring-backend/     # 单体 Spring Boot 后端（同时承载 admin 与 web API）
 ├── admin-frontend/     # React 后台管理端
+├── web-frontend/       # React 业务前端
 ├── docs/               # 项目文档与设计文档
 ├── AGENTS.md           # 仓库级开发指导
 └── README.md
@@ -22,8 +23,9 @@ doc-pilot/
 
 说明：
 
-- 当前仓库里只有 `admin-frontend/`，业务前端尚未单独建目录时，不要把业务页面塞进 `admin-frontend`
-- 后续如果新增业务前端，建议新建独立目录，如 `web-frontend/`
+- `admin-frontend/` 与 `web-frontend/` 是两个独立前端工程，职责必须分开
+- 不要把业务端页面塞进 `admin-frontend`
+- 不要把后台管理页面塞进 `web-frontend`
 
 ## 各目录职责
 
@@ -93,6 +95,31 @@ spring-backend/src/main/java/com/docpilot/
 
 - 不要把业务端页面直接塞进 `admin-frontend`
 - 不要让业务端复用后台菜单树、后台登录态、后台权限模型
+
+### `web-frontend/`
+
+这是业务前端，**只服务面向外部用户的页面与业务流程**。
+
+职责：
+
+- 展示业务端页面
+- 调用 `/api/v1/**` 与 `/api/v1/public/**` 接口
+- 使用独立的 Orval 配置生成业务端 API 客户端
+
+当前重要约定：
+
+- 独立目录，不复用 `admin-frontend` 的登录态、菜单、权限模型
+- 开发服务器端口为 `7001`
+- Vite 已代理 `/api` 到 `http://localhost:8080`
+- 已配置独立的 `npm run generate:api`
+- 默认从 `/api-docs/web` 生成业务端接口代码
+- 自定义请求实例位于 `web-frontend/src/api/custom-instance.ts`
+
+不要做的事：
+
+- 不要直接调用 `/api/admin/**`
+- 不要复用后台的 `auth store`、菜单树、开发者模式逻辑
+- 不要把业务端生成代码输出到 `admin-frontend/src/api/generated`
 
 ### `docs/`
 
@@ -209,7 +236,7 @@ spring-backend/src/main/java/com/docpilot/
 - **不要自行运行该命令，除非用户明确要求**
 
 如果未来新增 `web-frontend`，也应遵循同样原则：
-
+- admin 前端使用自己的生成配置
 - web 前端使用自己的生成配置
 - admin 前端只消费 admin API
 - web 前端只消费 web API
@@ -248,6 +275,25 @@ admin 前端调用规范保持不变：
 - 返回值仍按 `R<T>` 判断
 - generated 类型字段通常是 optional，使用时注意空值处理
 - `src/api/custom-instance.ts` 已配置 token 注入与 401 刷新逻辑
+
+### web 前端开发约定
+
+`web-frontend` 当前是独立 Vite + React + TypeScript + Tailwind 工程，和后台前端并列存在。
+
+当前规则：
+
+- 业务端 API 只从 `http://localhost:8080/api-docs/web` 生成
+- 生成命令为 `npm run generate:api`
+- 生成代码建议输出到 `web-frontend/src/api/generated/`
+- 请求实例统一走 `web-frontend/src/api/custom-instance.ts`
+- 本地开发端口固定为 `7001`
+- `/api` 代理到后端 `8080`
+
+业务前端与后台前端的职责分离必须保持：
+
+- `admin-frontend` 负责后台
+- `web-frontend` 负责业务端
+- 两边的 API 生成配置、状态管理、登录逻辑、页面结构都应分别维护
 
 ## 数据与迁移规范
 
