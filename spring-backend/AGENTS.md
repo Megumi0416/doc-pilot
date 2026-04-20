@@ -104,11 +104,12 @@ src/main/java/com/docpilot/
   - `BusinessException`
   - `PageResult`
   - `common/captcha/CaptchaUtil`
+  - `common/redis/RedisKeys`
 
 规范：
 
 - 只放“跨 admin/web 都成立”的类
-- 允许放真正跨端共享、且不绑定 admin/web 专属命名空间的无状态工具（如验证码生成/校验）
+- 允许放跨端共享的基础设施常量与无状态工具（如 `RedisKeys`、验证码生成/校验）
 - 不放 admin 专属实体、菜单树、RBAC、登录返回结构
 - 不放未来业务核心实体
 
@@ -170,12 +171,10 @@ admin/
 - 放**仍然属于 admin 专属**的公共内容
 - 当前典型：
   - `BaseEntity`
-  - `RedisKeys`
 
 说明：
 
 - `BaseEntity` 仍保留在 `admin.common`，因为它绑定了当前 admin 体系的 `id/createTime/updateTime/isDeleted/@TableLogic` 约定
-- `RedisKeys` 当前仍是 admin 专属命名空间，不能误抽到 `common`
 
 ### `admin/config`
 
@@ -507,7 +506,7 @@ throw new BusinessException(ResultCode.NOT_FOUND, "角色不存在");
 
 ### Redis 约定
 
-后台 Redis Key 当前统一走 admin 命名空间，例如：
+Redis Key 前缀统一定义在 `common/redis/RedisKeys`，后台当前使用其中的 admin 命名空间条目，例如：
 
 - `admin:captcha:*`
 - `admin:token:blacklist:*`
@@ -540,7 +539,6 @@ throw new BusinessException(ResultCode.NOT_FOUND, "角色不存在");
 - `MenuVO`
 - `RolePermissionFullVO`
 - `AdminErrorLog`
-- `RedisKeys`
 - RBAC 服务
 - 后台登录返回结构
 

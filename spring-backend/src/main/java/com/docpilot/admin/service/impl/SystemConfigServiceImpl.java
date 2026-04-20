@@ -3,8 +3,8 @@ package com.docpilot.admin.service.impl;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.docpilot.admin.annotation.OperationLog;
 import com.docpilot.common.BusinessException;
-import com.docpilot.admin.common.RedisKeys;
 import com.docpilot.common.ResultCode;
+import com.docpilot.common.redis.RedisKeys;
 import com.docpilot.admin.model.dto.UpdateSystemConfigDTO;
 import com.docpilot.admin.model.entity.SystemConfig;
 import com.docpilot.admin.model.enums.OperationType;
@@ -54,7 +54,7 @@ public class SystemConfigServiceImpl implements SystemConfigService {
         "login_captcha_enabled"
     );
 
-    private static final String PUBLIC_BUNDLE_KEY = RedisKeys.SYSTEM_CONFIG.key("public_bundle");
+    private static final String PUBLIC_BUNDLE_KEY = RedisKeys.ADMIN_SYSTEM_CONFIG.key("public_bundle");
     private static final long CACHE_TTL_HOURS = 1;
 
     @Override
@@ -144,7 +144,7 @@ public class SystemConfigServiceImpl implements SystemConfigService {
             systemConfigMapper.updateById(existing);
 
             // 清除单项缓存
-            stringRedisTemplate.delete(RedisKeys.SYSTEM_CONFIG.key(entry.getConfigKey()));
+            stringRedisTemplate.delete(RedisKeys.ADMIN_SYSTEM_CONFIG.key(entry.getConfigKey()));
         }
 
         // 清除公开配置捆绑缓存
@@ -153,7 +153,7 @@ public class SystemConfigServiceImpl implements SystemConfigService {
 
     @Override
     public String getConfigValue(String key) {
-        String cacheKey = RedisKeys.SYSTEM_CONFIG.key(key);
+        String cacheKey = RedisKeys.ADMIN_SYSTEM_CONFIG.key(key);
         String cached = stringRedisTemplate.opsForValue().get(cacheKey);
         if (cached != null) {
             return cached;
@@ -183,4 +183,3 @@ public class SystemConfigServiceImpl implements SystemConfigService {
         }
     }
 }
-

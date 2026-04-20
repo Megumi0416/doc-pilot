@@ -4,7 +4,6 @@ import cn.hutool.core.util.StrUtil;
 import com.auth0.jwt.interfaces.DecodedJWT;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.docpilot.common.BusinessException;
-import com.docpilot.admin.common.RedisKeys;
 import com.docpilot.common.ResultCode;
 import com.docpilot.admin.mapper.AdminLoginLogMapper;
 import com.docpilot.admin.mapper.AdminUserMapper;
@@ -24,6 +23,7 @@ import com.docpilot.admin.service.MenuService;
 import com.docpilot.admin.service.SystemConfigService;
 import com.docpilot.admin.util.IpUtils;
 import com.docpilot.common.captcha.CaptchaUtil;
+import com.docpilot.common.redis.RedisKeys;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -52,7 +52,7 @@ public class AuthServiceImpl implements AuthService {
     private static final int DEFAULT_MAX_LOGIN_FAIL_COUNT = 5;
     private static final long DEFAULT_LOCK_DURATION = 30; // 默认锁定30分钟
     private static final long ONLINE_SESSION_TTL = 6; // 在线会话TTL（分钟）
-    private static final String ADMIN_CAPTCHA_KEY_PREFIX = RedisKeys.CAPTCHA.getPrefix();
+    private static final String ADMIN_CAPTCHA_KEY_PREFIX = RedisKeys.ADMIN_CAPTCHA.getPrefix();
 
     private final AdminUserMapper adminUserMapper;
     private final AdminLoginLogMapper loginLogMapper;
@@ -289,7 +289,7 @@ public class AuthServiceImpl implements AuthService {
      * 检查账户是否被锁定
      */
     private void checkAccountLocked(String username) {
-        String key = RedisKeys.LOGIN_FAIL.key(username);
+        String key = RedisKeys.ADMIN_LOGIN_FAIL.key(username);
         Object failCount = redisTemplate.opsForValue().get(key);
         if (failCount != null) {
             int count = Integer.parseInt(failCount.toString());
@@ -305,7 +305,7 @@ public class AuthServiceImpl implements AuthService {
      * 增加登录失败计数
      */
     private void incrementLoginFailCount(String username) {
-        String key = RedisKeys.LOGIN_FAIL.key(username);
+        String key = RedisKeys.ADMIN_LOGIN_FAIL.key(username);
         Long count = redisTemplate.opsForValue().increment(key);
         if (count != null && count == 1) {
             // 首次失败，设置过期时间
@@ -318,7 +318,7 @@ public class AuthServiceImpl implements AuthService {
      * 清除登录失败计数
      */
     private void clearLoginFailCount(String username) {
-        String key = RedisKeys.LOGIN_FAIL.key(username);
+        String key = RedisKeys.ADMIN_LOGIN_FAIL.key(username);
         redisTemplate.delete(key);
     }
 
@@ -326,7 +326,7 @@ public class AuthServiceImpl implements AuthService {
      * 存储用户的Refresh Token（用于精确注销）
      */
     private void storeRefreshToken(Long userId, String refreshToken) {
-        String key = RedisKeys.USER_REFRESH_TOKEN.key(userId.toString());
+        String key = RedisKeys.ADMIN_USER_REFRESH_TOKEN.key(userId.toString());
         // Refresh Token有效期为7天
         redisTemplate.opsForValue().set(key, refreshToken, refreshExpiration(), TimeUnit.MILLISECONDS);
     }
@@ -335,7 +335,7 @@ public class AuthServiceImpl implements AuthService {
      * 获取用户当前存储的Refresh Token
      */
     private String getStoredRefreshToken(Long userId) {
-        String key = RedisKeys.USER_REFRESH_TOKEN.key(userId.toString());
+        String key = RedisKeys.ADMIN_USER_REFRESH_TOKEN.key(userId.toString());
         return (String) redisTemplate.opsForValue().get(key);
     }
 
@@ -343,7 +343,7 @@ public class AuthServiceImpl implements AuthService {
      * 删除用户存储的Refresh Token
      */
     private void deleteStoredRefreshToken(Long userId) {
-        String key = RedisKeys.USER_REFRESH_TOKEN.key(userId.toString());
+        String key = RedisKeys.ADMIN_USER_REFRESH_TOKEN.key(userId.toString());
         redisTemplate.delete(key);
     }
 
@@ -386,7 +386,7 @@ public class AuthServiceImpl implements AuthService {
         session.setLastActiveTime(LocalDateTime.now());
         session.setAccessToken(accessToken);
 
-        String key = RedisKeys.ONLINE_SESSION.key(user.getId().toString());
+        String key = RedisKeys.ADMIN_ONLINE_SESSION.key(user.getId().toString());
         redisTemplate.opsForValue().set(key, session, ONLINE_SESSION_TTL, TimeUnit.MINUTES);
     }
 
@@ -394,7 +394,7 @@ public class AuthServiceImpl implements AuthService {
      * 更新在线会话（refresh时调用，重置TTL）
      */
     private void updateOnlineSession(AdminUser user, String newAccessToken) {
-        String key = RedisKeys.ONLINE_SESSION.key(user.getId().toString());
+        String key = RedisKeys.ADMIN_ONLINE_SESSION.key(user.getId().toString());
         Object existing = redisTemplate.opsForValue().get(key);
 
         OnlineSessionData session;
@@ -426,7 +426,7 @@ public class AuthServiceImpl implements AuthService {
      * 删除在线会话（登出时调用）
      */
     private void deleteOnlineSession(Long userId) {
-        String key = RedisKeys.ONLINE_SESSION.key(userId.toString());
+        String key = RedisKeys.ADMIN_ONLINE_SESSION.key(userId.toString());
         redisTemplate.delete(key);
     }
 

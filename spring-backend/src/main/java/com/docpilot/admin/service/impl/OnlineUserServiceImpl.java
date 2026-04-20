@@ -2,8 +2,8 @@ package com.docpilot.admin.service.impl;
 
 import com.docpilot.admin.annotation.OperationLog;
 import com.docpilot.common.BusinessException;
-import com.docpilot.admin.common.RedisKeys;
 import com.docpilot.common.ResultCode;
+import com.docpilot.common.redis.RedisKeys;
 import com.docpilot.admin.model.enums.OperationType;
 import com.docpilot.admin.model.vo.OnlineSessionData;
 import com.docpilot.admin.model.vo.OnlineUserVO;
@@ -34,7 +34,7 @@ public class OnlineUserServiceImpl implements OnlineUserService {
 
     @Override
     public List<OnlineUserVO> listOnlineUsers() {
-        String pattern = RedisKeys.ONLINE_SESSION.key("*");
+        String pattern = RedisKeys.ADMIN_ONLINE_SESSION.key("*");
         Set<String> keys = redisTemplate.keys(pattern);
         if (keys == null || keys.isEmpty()) {
             return List.of();
@@ -66,7 +66,7 @@ public class OnlineUserServiceImpl implements OnlineUserService {
         }
 
         // 读取在线会话
-        String sessionKey = RedisKeys.ONLINE_SESSION.key(userId.toString());
+        String sessionKey = RedisKeys.ADMIN_ONLINE_SESSION.key(userId.toString());
         Object value = redisTemplate.opsForValue().get(sessionKey);
         if (!(value instanceof OnlineSessionData session)) {
             throw new BusinessException(ResultCode.NOT_FOUND, "该用户不在线");
@@ -76,7 +76,7 @@ public class OnlineUserServiceImpl implements OnlineUserService {
         jwtTokenProvider.addToBlacklist(session.getAccessToken());
 
         // 拉黑 Refresh Token
-        String refreshTokenKey = RedisKeys.USER_REFRESH_TOKEN.key(userId.toString());
+        String refreshTokenKey = RedisKeys.ADMIN_USER_REFRESH_TOKEN.key(userId.toString());
         Object storedRefreshToken = redisTemplate.opsForValue().get(refreshTokenKey);
         if (storedRefreshToken != null) {
             jwtTokenProvider.addToBlacklist(storedRefreshToken.toString());
@@ -89,4 +89,3 @@ public class OnlineUserServiceImpl implements OnlineUserService {
         log.info("管理员[{}]强制用户[{}]下线", currentUserId, userId);
     }
 }
-

@@ -6,7 +6,7 @@ import com.auth0.jwt.JWTVerifier;
 import com.auth0.jwt.algorithms.Algorithm;
 import com.auth0.jwt.exceptions.JWTVerificationException;
 import com.auth0.jwt.interfaces.DecodedJWT;
-import com.docpilot.admin.common.RedisKeys;
+import com.docpilot.common.redis.RedisKeys;
 import jakarta.annotation.PostConstruct;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -158,7 +158,7 @@ public class JwtTokenProvider {
         // 计算剩余过期时间，黑名单key的TTL设置为token的剩余有效期
         long remainingTime = jwt.getExpiresAt().getTime() - System.currentTimeMillis();
         if (remainingTime > 0) {
-            String key = RedisKeys.TOKEN_BLACKLIST.key(token);
+            String key = RedisKeys.ADMIN_TOKEN_BLACKLIST.key(token);
             redisTemplate.opsForValue().set(key, "1", remainingTime, TimeUnit.MILLISECONDS);
             log.debug("Token已加入黑名单: {}", key);
         }
@@ -171,7 +171,7 @@ public class JwtTokenProvider {
         if (StrUtil.isBlank(token)) {
             return false;
         }
-        String key = RedisKeys.TOKEN_BLACKLIST.key(token);
+        String key = RedisKeys.ADMIN_TOKEN_BLACKLIST.key(token);
         return Boolean.TRUE.equals(redisTemplate.hasKey(key));
     }
 
@@ -189,4 +189,3 @@ public class JwtTokenProvider {
         return refreshExpiration / 1000;
     }
 }
-

@@ -2,7 +2,6 @@ package com.docpilot.admin.service.impl;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
-import com.docpilot.admin.common.RedisKeys;
 import com.docpilot.admin.mapper.*;
 import com.docpilot.admin.model.entity.*;
 import com.docpilot.admin.model.vo.*;
@@ -10,6 +9,7 @@ import com.docpilot.admin.mapper.*;
 import com.docpilot.admin.model.entity.*;
 import com.docpilot.admin.model.vo.*;
 import com.docpilot.admin.service.StatisticsService;
+import com.docpilot.common.redis.RedisKeys;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.stereotype.Service;
@@ -54,7 +54,7 @@ public class StatisticsServiceImpl implements StatisticsService {
                         .ge(AdminLoginLog::getCreateTime, todayStart)));
 
         // 在线用户数：扫描 Redis
-        Set<String> onlineKeys = redisTemplate.keys(RedisKeys.ONLINE_SESSION.key("*"));
+        Set<String> onlineKeys = redisTemplate.keys(RedisKeys.ADMIN_ONLINE_SESSION.key("*"));
         vo.setOnlineUsers(onlineKeys != null ? onlineKeys.size() : 0);
 
         vo.setTodayErrors(adminErrorLogMapper.selectCount(
@@ -195,4 +195,3 @@ public class StatisticsServiceImpl implements StatisticsService {
         return result;
     }
 }
-
