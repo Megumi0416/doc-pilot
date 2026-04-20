@@ -121,10 +121,12 @@ cd admin-frontend
 npm install
 npm run dev
 ```
+web-frontend同理
 
 前端默认地址：
 
-- `http://localhost:3000`
+- `http://localhost:7000`
+- `http://localhost:7001`
 
 前端开发服务器会将 `/api` 请求代理到 `http://localhost:8080`。
 

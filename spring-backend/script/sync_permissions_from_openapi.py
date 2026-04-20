@@ -6,7 +6,7 @@
     python script/sync_permissions_from_openapi.py [选项]
 
 选项:
-    --openapi-url  OpenAPI JSON的URL (默认: http://localhost:8080/api-docs)
+    --openapi-url  OpenAPI JSON的URL (默认: http://localhost:8080/api-docs/admin)
     --db-host      数据库主机 (默认: 环境变量 DATABASE_HOST 或 localhost)
     --db-port      数据库端口 (默认: 环境变量 DATABASE_PORT 或 5432)
     --db-name      数据库名称 (默认: 环境变量 DATABASE_NAME 或 admin)
@@ -396,8 +396,8 @@ def load_spring_db_config(profile: str = "dev") -> dict:
 
 def main():
     parser = argparse.ArgumentParser(description="从OpenAPI同步权限到数据库")
-    parser.add_argument("--openapi-url", default="http://localhost:8080/api-docs",
-                        help="OpenAPI JSON的URL地址 (默认: http://localhost:8080/api-docs)")
+    parser.add_argument("--openapi-url", default="http://localhost:8080/api-docs/admin",
+                        help="OpenAPI JSON的URL地址 (默认: http://localhost:8080/api-docs/admin)")
     parser.add_argument("--profile", default="dev",
                         help="Spring Boot profile 名称，用于读取 application-{profile}.yml (默认: dev)")
     parser.add_argument("--db-host", default=None, help="数据库主机（覆盖配置文件）")
