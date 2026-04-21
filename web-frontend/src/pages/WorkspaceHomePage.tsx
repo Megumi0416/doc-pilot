@@ -71,7 +71,7 @@ export function WorkspaceHomePage() {
       // Ignore logout request failure and clear local session anyway.
     } finally {
       clearAuthSession()
-      navigate('/login', { replace: true })
+      navigate('/auth', { replace: true })
       setIsLoggingOut(false)
     }
   }

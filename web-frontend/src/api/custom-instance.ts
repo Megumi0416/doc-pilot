@@ -29,8 +29,8 @@ AXIOS_INSTANCE.interceptors.response.use(
   (error: AxiosError) => {
     if (error.response?.status === 401) {
       clearAuthSession()
-      if (typeof window !== 'undefined' && window.location.pathname !== '/login') {
-        window.location.replace('/login?expired=1')
+      if (typeof window !== 'undefined' && window.location.pathname !== '/auth') {
+        window.location.replace('/auth?expired=1')
       }
     }
 
