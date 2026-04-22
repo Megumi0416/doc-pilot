@@ -1,10 +1,15 @@
-# 默认忽略的文件
+# 只共享模块定义与运行配置，其余 IDEA 配置保持本地
+/*
+!/.gitignore
+!/modules.xml
+!/*.iml
+!/runConfigurations/
+!/runConfigurations/*.xml
+
+# 本地工作区与个人化数据
 /shelf/
 /workspace.xml
-# 已忽略包含查询文件的默认文件夹
 /queries/
-# Datasource local storage ignored files
 /dataSources/
 /dataSources.local.xml
-# 基于编辑器的 HTTP 客户端请求
 /httpRequests/

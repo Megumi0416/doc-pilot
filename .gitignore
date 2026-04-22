@@ -54,6 +54,9 @@ web-frontend/pnpm-lock.yaml
 *~
 .DS_Store
 
+# Share only the root IntelliJ IDEA module file
+!.idea/*.iml
+
 # Environment files (contain secrets)
 .env
 .env.local
