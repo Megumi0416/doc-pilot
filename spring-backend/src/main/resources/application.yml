@@ -73,9 +73,12 @@ jwt:
   refresh-expiration: ${jwt.refresh-expiration:604800000}
 
 web-jwt:
-  secret: ${WEB_JWT_SECRET:change-me-in-production}
-  access-expiration: ${WEB_JWT_ACCESS_EXPIRATION:1800000}
-  refresh-expiration: ${WEB_JWT_REFRESH_EXPIRATION:604800000}
+  secret: ${web_jwt.secret:change-me-in-production}
+  access-expiration: ${web_jwt.access-expiration:1800000}
+  refresh-expiration: ${web_jwt.refresh-expiration:604800000}
+
+supabase:
+  jwt-secret: ${SUPABASE.JWT_SECRET:your-supabase-jwt-secret}
 
 cors:
   allowed-origins: http://localhost:3000,http://localhost:5173,http://localhost:7001
