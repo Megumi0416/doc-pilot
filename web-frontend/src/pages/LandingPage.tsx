@@ -26,11 +26,11 @@ const features = [
   },
   {
     tag: '03',
-    title: '团队协作空间',
-    description: '邀请团队成员共同处理文档任务，评论、标注、分配，所有协作在一个工作区内完成。',
+    title: '复杂需求理解',
+    description: '不只识别文档内容，还能理解你的处理目标。Agent 会结合需求拆解任务，减少重复沟通和手工整理。',
     icon: (
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" className="h-6 w-6">
-        <path d="M18 18.72a9.094 9.094 0 003.741-.479 3 3 0 00-4.682-2.72m.94 3.198l.001.031c0 .225-.012.447-.037.666A11.944 11.944 0 0112 21c-2.17 0-4.207-.576-5.963-1.584A6.062 6.062 0 016 18.719m12 0a5.971 5.971 0 00-.941-3.197m0 0A5.995 5.995 0 0012 12.75a5.995 5.995 0 00-5.058 2.772m0 0a3 3 0 00-4.681 2.72 8.986 8.986 0 003.74.477m.94-3.197a5.971 5.971 0 00-.94 3.197M15 6.75a3 3 0 11-6 0 3 3 0 016 0zm6 3a2.25 2.25 0 11-4.5 0 2.25 2.25 0 014.5 0zm-13.5 0a2.25 2.25 0 11-4.5 0 2.25 2.25 0 014.5 0z" strokeLinecap="round" strokeLinejoin="round" />
+        <path d="M9.813 15.904 9 18.75l-2.844.813a1.125 1.125 0 000 2.124L9 22.5l.813 2.844a1.125 1.125 0 002.124 0L12.75 22.5l2.844-.813a1.125 1.125 0 000-2.124L12.75 18.75l-.813-2.846a1.125 1.125 0 00-2.124 0ZM18.25 7.5 18 8.25l-.75.25a.75.75 0 000 1.5l.75.25.25.75a.75.75 0 001.5 0l.25-.75.75-.25a.75.75 0 000-1.5l-.75-.25-.25-.75a.75.75 0 00-1.5 0ZM16.5 2.25l-.317.95-.95.317a.75.75 0 000 1.466l.95.317.317.95a.75.75 0 001.466 0l.317-.95.95-.317a.75.75 0 000-1.466l-.95-.317-.317-.95a.75.75 0 00-1.466 0Z" strokeLinecap="round" strokeLinejoin="round" />
       </svg>
     ),
   },
@@ -53,25 +53,7 @@ const steps = [
   { step: '4', title: '获取结果', desc: '下载处理完成的文档，或直接在线预览和编辑' },
 ]
 
-const previewHighlights = [
-  {
-    tag: '01',
-    title: '首页入口更直观',
-    description: '工作区截图直接放在首屏主视觉里，用户一进入 landing 页就能看到上传入口、示例与历史记录的整体布局。',
-  },
-  {
-    tag: '02',
-    title: '解析过程有细节',
-    description: '第二张截图作为叠放卡片出现，把“处理中”的状态感和结构化结果一起带出来，画面更有层次。',
-  },
-  {
-    tag: '03',
-    title: '品牌识别更完整',
-    description: '导航、产品预览和页脚统一接入正式 logo，让首页从第一屏开始就有稳定的品牌记忆点。',
-  },
-]
-
-const quickLabels = ['统一工作区入口', '解析过程可视化', '正式品牌形象']
+const quickLabels = ['Agent 协助处理', '复杂文档拆解', '进度全程可见']
 
 export function LandingPage() {
   return (
@@ -95,7 +77,6 @@ export function LandingPage() {
           </div>
 
           <div className="hidden items-center gap-8 text-sm font-medium text-soft-brown md:flex">
-            <a href="#preview" className="transition hover:text-espresso">产品预览</a>
             <a href="#features" className="transition hover:text-espresso">功能</a>
             <a href="#how-it-works" className="transition hover:text-espresso">工作流程</a>
           </div>
@@ -126,22 +107,22 @@ export function LandingPage() {
           <div className="text-center lg:text-left">
             <div className="animate-fade-up inline-flex items-center gap-3 rounded-full border border-[#0b57f0]/10 bg-white/80 px-4 py-1.5 text-sm shadow-[0_12px_40px_-28px_rgba(11,87,240,0.8)] backdrop-blur">
               <img src={logoImage} alt="" aria-hidden="true" className="h-6 w-6 rounded-full object-cover" />
-              <span className="font-medium text-walnut">Doc Pilot 智能文档工作台</span>
+              <span className="font-medium text-walnut">Agent 驱动的智能文档工作台</span>
             </div>
 
             <h1 className="animate-fade-up stagger-1 mt-8 font-serif-display text-5xl font-bold leading-[1.05] tracking-tight text-espresso sm:text-6xl lg:text-7xl">
-              让文档上传、解析与交付
+              让 Agent 协助你处理
               <br />
               <span className="relative inline-block text-[#0b57f0]">
-                在一个工作区里完成
+                复杂又枯燥的文档工作
                 <span className="absolute -bottom-2 left-0 right-0 h-3 rounded-full bg-[#8fdcff]/35 sm:h-4" />
               </span>
             </h1>
 
             <p className="animate-fade-up stagger-2 mx-auto mt-6 max-w-[620px] text-lg leading-relaxed text-soft-brown lg:mx-0 lg:text-xl">
-              上传文档、补充需求、查看解析进度、沉淀处理结果。
+              上传文档、描述需求、追踪进度、获取结果。
               <br className="hidden sm:block" />
-              Doc Pilot 用统一工作区承接整个流程，让第一次打开产品的人也能马上看懂下一步。
+              Doc Pilot 将繁琐的文档处理变成一条清晰的自动化流水线。
             </p>
 
             <div className="animate-fade-up stagger-3 mt-10 flex flex-col items-center gap-4 sm:flex-row sm:justify-center lg:justify-start">
@@ -155,10 +136,10 @@ export function LandingPage() {
                 </svg>
               </Link>
               <a
-                href="#preview"
+                href="#features"
                 className="inline-flex h-12 items-center rounded-2xl border border-espresso/15 px-8 text-base font-medium text-walnut transition hover:border-espresso/30 hover:text-espresso"
               >
-                查看产品界面
+                了解核心能力
               </a>
             </div>
 
@@ -214,109 +195,11 @@ export function LandingPage() {
             </div>
 
             <div className="absolute -right-2 bottom-24 hidden w-52 rounded-3xl border border-espresso/6 bg-white/85 p-4 backdrop-blur lg:block">
-              <p className="text-[11px] font-semibold uppercase tracking-[0.24em] text-[#0b57f0]">Preview</p>
-              <p className="mt-2 text-sm font-semibold text-espresso">真实产品界面直接进入首屏</p>
+              <p className="text-[11px] font-semibold uppercase tracking-[0.24em] text-[#0b57f0]">Workflow</p>
+              <p className="mt-2 text-sm font-semibold text-espresso">上传、理解、处理、输出</p>
               <p className="mt-1 text-xs leading-5 text-soft-brown">
-                工作区与解析视图同时出现，让访问者更快理解完整流程。
+                用一个工作区承接 Agent 处理文档的完整链路。
               </p>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <section id="preview" className="pb-24 lg:pb-32">
-        <div className="mx-auto max-w-[1280px] px-6 lg:px-10">
-          <div className="overflow-hidden rounded-4xl border border-espresso/6 bg-white/80 p-6 shadow-[0_28px_90px_-50px_rgba(17,24,39,0.28)] backdrop-blur lg:p-10">
-            <div className="grid items-center gap-12 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
-              <div>
-                <p className="text-sm font-semibold uppercase tracking-[0.2em] text-[#0b57f0]">产品预览</p>
-                <h2 className="mt-4 font-serif-display text-4xl font-bold tracking-tight text-espresso lg:text-5xl">
-                  用真实截图讲产品，而不是用抽象占位图
-                </h2>
-                <p className="mt-4 text-base leading-relaxed text-soft-brown">
-                  这一版 landing 页把首页工作区和文档解析过程拆成两张有节奏的展示卡片，再用品牌卡把整体视觉串起来，首屏的信息密度和识别度都会更好。
-                </p>
-
-                <div className="mt-8 space-y-4">
-                  {previewHighlights.map((item) => (
-                    <article
-                      key={item.tag}
-                      className="rounded-3xl border border-espresso/6 bg-[#fbf8f3] p-5 transition-colors duration-300 hover:border-[#0b57f0]/15"
-                    >
-                      <div className="flex items-start gap-4">
-                        <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-[#eef5ff] text-sm font-semibold text-[#0b57f0]">
-                          {item.tag}
-                        </span>
-                        <div>
-                          <h3 className="text-lg font-semibold text-espresso">{item.title}</h3>
-                          <p className="mt-2 text-sm leading-7 text-soft-brown">{item.description}</p>
-                        </div>
-                      </div>
-                    </article>
-                  ))}
-                </div>
-              </div>
-
-              <div className="relative">
-                <div className="pointer-events-none absolute inset-x-8 top-6 h-40 rounded-full bg-[radial-gradient(circle,_rgba(11,87,240,0.16),_transparent_72%)] blur-3xl" />
-
-                <div className="relative grid gap-5 md:grid-cols-[1.08fr_0.92fr]">
-                  <figure className="rounded-[32px] border border-espresso/6 bg-[#fbf8f3] p-4 shadow-[0_24px_80px_-40px_rgba(17,25,40,0.35)]">
-                    <figcaption className="mb-4 flex items-center justify-between gap-4">
-                      <div>
-                        <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#0b57f0]">Home</p>
-                        <p className="mt-1 text-sm font-semibold text-espresso">工作区首页</p>
-                      </div>
-                      <span className="rounded-full bg-white px-3 py-1 text-xs font-medium text-walnut shadow-[0_12px_30px_-24px_rgba(17,24,39,0.55)]">
-                        上传与入口
-                      </span>
-                    </figcaption>
-                    <img
-                      src={workspaceScreenshot}
-                      alt="Doc Pilot 工作区首页界面预览"
-                      loading="lazy"
-                      className="w-full rounded-[24px] border border-[#e8dfd5]"
-                    />
-                  </figure>
-
-                  <div className="grid gap-5 md:pt-10">
-                    <figure className="rounded-[32px] border border-espresso/6 bg-white p-4 shadow-[0_24px_80px_-40px_rgba(17,25,40,0.35)]">
-                      <figcaption className="mb-4 flex items-center justify-between gap-4">
-                        <div>
-                          <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#b45c39]">Processing</p>
-                          <p className="mt-1 text-sm font-semibold text-espresso">文档处理中</p>
-                        </div>
-                        <span className="rounded-full bg-[#fff3f1] px-3 py-1 text-xs font-medium text-[#b45c39]">
-                          透明反馈
-                        </span>
-                      </figcaption>
-                      <img
-                        src={processingScreenshot}
-                        alt="Doc Pilot 文档解析过程界面预览"
-                        loading="lazy"
-                        className="w-full rounded-[24px] border border-[#efe3da]"
-                      />
-                    </figure>
-
-                    <div className="rounded-[32px] border border-[#0b57f0]/10 bg-[linear-gradient(135deg,rgba(238,245,255,0.95),rgba(250,245,239,0.95))] p-6">
-                      <div className="flex items-center gap-4">
-                        <img
-                          src={logoImage}
-                          alt="Doc Pilot 品牌 logo"
-                          className="h-14 w-14 rounded-3xl object-cover shadow-[0_16px_40px_-26px_rgba(11,87,240,0.85)]"
-                        />
-                        <div>
-                          <p className="font-serif-display text-xl font-semibold text-espresso">Doc Pilot</p>
-                          <p className="mt-1 text-sm text-soft-brown">Smart document workflow</p>
-                        </div>
-                      </div>
-                      <p className="mt-5 text-sm leading-7 text-soft-brown">
-                        导航、主视觉和产品截图采用统一品牌识别，用户在看到界面的同时，也能更快记住产品名称和气质。
-                      </p>
-                    </div>
-                  </div>
-                </div>
-              </div>
             </div>
           </div>
         </div>
