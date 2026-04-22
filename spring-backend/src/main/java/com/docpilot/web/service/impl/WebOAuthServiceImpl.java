@@ -61,6 +61,7 @@ public class WebOAuthServiceImpl implements WebOAuthService {
             if (!Integer.valueOf(1).equals(userAccount.getStatus())) {
                 throw new BusinessException(ResultCode.ACCOUNT_LOCKED, "账户已被禁用");
             }
+            updateOAuthBinding(binding, supabaseUser);
         } else if (StrUtil.isNotBlank(supabaseUser.getEmail())) {
             userAccount = userAccountMapper.selectOne(
                 new LambdaQueryWrapper<UserAccount>()
@@ -112,6 +113,14 @@ public class WebOAuthServiceImpl implements WebOAuthService {
         }
 
         return candidate;
+    }
+
+    private void updateOAuthBinding(UserOAuthProvider binding, SupabaseUser supabaseUser) {
+        binding.setEmail(supabaseUser.getEmail());
+        binding.setNickname(supabaseUser.getNickname());
+        binding.setAvatarUrl(supabaseUser.getAvatarUrl());
+        binding.setRawUserMeta(supabaseUser.getUserMetadata() != null ? supabaseUser.getUserMetadata().toString() : null);
+        userOAuthProviderMapper.updateById(binding);
     }
 
     private WebLoginVO issueLoginTokens(UserAccount userAccount) {
