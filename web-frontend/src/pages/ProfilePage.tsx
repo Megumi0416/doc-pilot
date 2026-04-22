@@ -8,7 +8,7 @@ import {
   EditIcon,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { Avatar, AvatarFallback } from '@/components/ui/avatar'
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import { Badge } from '@/components/ui/badge'
 import { Separator } from '@/components/ui/separator'
 import type { WebUserVO } from '@/api/generated/model'
@@ -64,6 +64,7 @@ export function ProfilePage() {
             }} />
             <div className="relative flex items-end gap-5">
               <Avatar className="size-20 ring-4 ring-card">
+                <AvatarImage src={user?.avatar} alt={displayName} />
                 <AvatarFallback className="bg-primary text-2xl font-bold text-primary-foreground">
                   {userInitial}
                 </AvatarFallback>

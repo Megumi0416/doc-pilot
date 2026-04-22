@@ -27,7 +27,7 @@ import {
 } from '@/components/ui/sidebar'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Button } from '@/components/ui/button'
-import { Avatar, AvatarFallback } from '@/components/ui/avatar'
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { Separator } from '@/components/ui/separator'
 import type { WebUserVO } from '@/api/generated/model'
@@ -157,6 +157,7 @@ export function WorkspaceSidebar({ user, onLogout, isLoggingOut }: WorkspaceSide
           <PopoverTrigger asChild>
             <button className="flex w-full items-center gap-2 rounded-xl border border-border bg-card px-3 py-2.5 text-left shadow-sm transition-colors hover:bg-accent">
               <Avatar className="size-8">
+                <AvatarImage src={user?.avatar} alt={displayName} />
                 <AvatarFallback className="bg-primary/10 text-xs font-semibold text-primary">
                   {userInitial}
                 </AvatarFallback>
