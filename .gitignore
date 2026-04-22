@@ -45,7 +45,6 @@ web-frontend/yarn.lock
 web-frontend/pnpm-lock.yaml
 
 # IDE
-.idea/
 *.iml
 *.ipr
 *.iws
