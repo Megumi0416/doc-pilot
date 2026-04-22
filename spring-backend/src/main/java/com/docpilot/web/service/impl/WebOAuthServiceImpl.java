@@ -16,6 +16,8 @@ import com.docpilot.web.security.SupabaseJwtVerifier;
 import com.docpilot.web.security.SupabaseUser;
 import com.docpilot.web.security.WebJwtTokenProvider;
 import com.docpilot.web.service.WebOAuthService;
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.BeanUtils;
 import org.springframework.data.redis.core.RedisTemplate;
@@ -33,6 +35,7 @@ public class WebOAuthServiceImpl implements WebOAuthService {
     private final UserAccountMapper userAccountMapper;
     private final WebJwtTokenProvider webJwtTokenProvider;
     private final RedisTemplate<String, Object> redisTemplate;
+    private final ObjectMapper objectMapper;
 
     @Override
     @Transactional
@@ -92,7 +95,7 @@ public class WebOAuthServiceImpl implements WebOAuthService {
             binding.setEmail(supabaseUser.getEmail());
             binding.setNickname(supabaseUser.getNickname());
             binding.setAvatarUrl(supabaseUser.getAvatarUrl());
-            binding.setRawUserMeta(supabaseUser.getUserMetadata() != null ? supabaseUser.getUserMetadata().toString() : null);
+            binding.setRawUserMeta(serializeUserMetadata(supabaseUser));
             userOAuthProviderMapper.insert(binding);
         }
 
@@ -119,8 +122,19 @@ public class WebOAuthServiceImpl implements WebOAuthService {
         binding.setEmail(supabaseUser.getEmail());
         binding.setNickname(supabaseUser.getNickname());
         binding.setAvatarUrl(supabaseUser.getAvatarUrl());
-        binding.setRawUserMeta(supabaseUser.getUserMetadata() != null ? supabaseUser.getUserMetadata().toString() : null);
+        binding.setRawUserMeta(serializeUserMetadata(supabaseUser));
         userOAuthProviderMapper.updateById(binding);
+    }
+
+    private String serializeUserMetadata(SupabaseUser supabaseUser) {
+        if (supabaseUser.getUserMetadata() == null) {
+            return null;
+        }
+        try {
+            return objectMapper.writeValueAsString(supabaseUser.getUserMetadata());
+        } catch (JsonProcessingException e) {
+            throw new BusinessException(ResultCode.INTERNAL_SERVER_ERROR, "OAuth用户元数据序列化失败");
+        }
     }
 
     private WebLoginVO issueLoginTokens(UserAccount userAccount) {
