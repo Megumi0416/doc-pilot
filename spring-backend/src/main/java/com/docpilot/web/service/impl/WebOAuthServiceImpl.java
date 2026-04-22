@@ -4,19 +4,25 @@ import cn.hutool.core.util.StrUtil;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.docpilot.common.BusinessException;
 import com.docpilot.common.ResultCode;
+import com.docpilot.common.redis.RedisKeys;
 import com.docpilot.web.mapper.UserAccountMapper;
 import com.docpilot.web.mapper.UserOAuthProviderMapper;
 import com.docpilot.web.model.dto.OAuthLoginDTO;
 import com.docpilot.web.model.entity.UserAccount;
 import com.docpilot.web.model.entity.UserOAuthProvider;
 import com.docpilot.web.model.vo.WebLoginVO;
+import com.docpilot.web.model.vo.WebUserVO;
 import com.docpilot.web.security.SupabaseJwtVerifier;
 import com.docpilot.web.security.SupabaseUser;
 import com.docpilot.web.security.WebJwtTokenProvider;
 import com.docpilot.web.service.WebOAuthService;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.BeanUtils;
+import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+
+import java.util.concurrent.TimeUnit;
 
 @Service
 @RequiredArgsConstructor
@@ -26,6 +32,7 @@ public class WebOAuthServiceImpl implements WebOAuthService {
     private final UserOAuthProviderMapper userOAuthProviderMapper;
     private final UserAccountMapper userAccountMapper;
     private final WebJwtTokenProvider webJwtTokenProvider;
+    private final RedisTemplate<String, Object> redisTemplate;
 
     @Override
     @Transactional
@@ -73,10 +80,48 @@ public class WebOAuthServiceImpl implements WebOAuthService {
             userAccountMapper.insert(userAccount);
         }
 
-        throw new BusinessException(ResultCode.INTERNAL_SERVER_ERROR, "OAuth登录功能尚未完成");
+        if (binding == null) {
+            binding = new UserOAuthProvider();
+            binding.setUserId(userAccount.getId());
+            binding.setProvider(supabaseUser.getProvider());
+            binding.setProviderUid(supabaseUser.getProviderUid());
+            binding.setEmail(supabaseUser.getEmail());
+            binding.setNickname(supabaseUser.getNickname());
+            binding.setAvatarUrl(supabaseUser.getAvatarUrl());
+            binding.setRawUserMeta(supabaseUser.getUserMetadata() != null ? supabaseUser.getUserMetadata().toString() : null);
+            userOAuthProviderMapper.insert(binding);
+        }
+
+        return issueLoginTokens(userAccount);
     }
 
     private String resolveInitialUsername(SupabaseUser supabaseUser) {
         return StrUtil.blankToDefault(supabaseUser.getProviderUid(), "oauth_user");
+    }
+
+    private WebLoginVO issueLoginTokens(UserAccount userAccount) {
+        String accessToken = webJwtTokenProvider.generateAccessToken(userAccount.getId(), userAccount.getUsername());
+        String refreshToken = webJwtTokenProvider.generateRefreshToken(userAccount.getId(), userAccount.getUsername());
+
+        redisTemplate.opsForValue().set(
+            RedisKeys.WEB_USER_REFRESH_TOKEN.key(userAccount.getId().toString()),
+            refreshToken,
+            webJwtTokenProvider.getRefreshTokenExpirationMillis(),
+            TimeUnit.MILLISECONDS
+        );
+
+        WebLoginVO loginVO = new WebLoginVO();
+        loginVO.setAccessToken(accessToken);
+        loginVO.setRefreshToken(refreshToken);
+        loginVO.setTokenType("Bearer");
+        loginVO.setExpiresIn(webJwtTokenProvider.getAccessTokenExpiration());
+        loginVO.setUser(buildUserVO(userAccount));
+        return loginVO;
+    }
+
+    private WebUserVO buildUserVO(UserAccount userAccount) {
+        WebUserVO userVO = new WebUserVO();
+        BeanUtils.copyProperties(userAccount, userVO);
+        return userVO;
     }
 }
