@@ -1,4 +1,7 @@
 import { Link } from 'react-router-dom'
+import logoImage from '../assets/logo.png'
+import processingScreenshot from '../assets/文档处理中截图.png'
+import workspaceScreenshot from '../assets/workspace简洁截图.png'
 
 const features = [
   {
@@ -13,21 +16,21 @@ const features = [
   },
   {
     tag: '02',
-    title: '任务流追踪',
-    description: '从文档到交付，每一步都清晰可见。实时状态面板让你掌控全局，不再遗漏任何环节。',
+    title: 'Docx 表格填充',
+    description: '支持 docx 场景下的复杂表格填充，面对重复录入、对齐格式和批量填表时，也能把填表这件事变得轻松很多。',
     icon: (
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" className="h-6 w-6">
-        <path d="M3.75 6A2.25 2.25 0 016 3.75h2.25A2.25 2.25 0 0110.5 6v2.25a2.25 2.25 0 01-2.25 2.25H6a2.25 2.25 0 01-2.25-2.25V6zM3.75 15.75A2.25 2.25 0 016 13.5h2.25a2.25 2.25 0 012.25 2.25V18a2.25 2.25 0 01-2.25 2.25H6A2.25 2.25 0 013.75 18v-2.25zM13.5 6a2.25 2.25 0 012.25-2.25H18A2.25 2.25 0 0120.25 6v2.25A2.25 2.25 0 0118 10.5h-2.25a2.25 2.25 0 01-2.25-2.25V6zM13.5 15.75a2.25 2.25 0 012.25-2.25H18a2.25 2.25 0 012.25 2.25V18A2.25 2.25 0 0118 20.25h-2.25A2.25 2.25 0 0113.5 18v-2.25z" strokeLinecap="round" strokeLinejoin="round" />
+        <path d="M3.75 4.5h16.5m-16.5 7.5h16.5m-16.5 7.5h16.5M8.25 3.75v16.5m7.5-16.5v16.5" strokeLinecap="round" strokeLinejoin="round" />
       </svg>
     ),
   },
   {
     tag: '03',
-    title: '团队协作空间',
-    description: '邀请团队成员共同处理文档任务，评论、标注、分配，所有协作在一个工作区内完成。',
+    title: '复杂需求理解',
+    description: '不只识别文档内容，还能理解你的处理目标。Agent 会结合需求拆解任务，减少重复沟通和手工整理。',
     icon: (
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" className="h-6 w-6">
-        <path d="M18 18.72a9.094 9.094 0 003.741-.479 3 3 0 00-4.682-2.72m.94 3.198l.001.031c0 .225-.012.447-.037.666A11.944 11.944 0 0112 21c-2.17 0-4.207-.576-5.963-1.584A6.062 6.062 0 016 18.719m12 0a5.971 5.971 0 00-.941-3.197m0 0A5.995 5.995 0 0012 12.75a5.995 5.995 0 00-5.058 2.772m0 0a3 3 0 00-4.681 2.72 8.986 8.986 0 003.74.477m.94-3.197a5.971 5.971 0 00-.94 3.197M15 6.75a3 3 0 11-6 0 3 3 0 016 0zm6 3a2.25 2.25 0 11-4.5 0 2.25 2.25 0 014.5 0zm-13.5 0a2.25 2.25 0 11-4.5 0 2.25 2.25 0 014.5 0z" strokeLinecap="round" strokeLinejoin="round" />
+        <path d="M9.813 15.904 9 18.75l-2.844.813a1.125 1.125 0 000 2.124L9 22.5l.813 2.844a1.125 1.125 0 002.124 0L12.75 22.5l2.844-.813a1.125 1.125 0 000-2.124L12.75 18.75l-.813-2.846a1.125 1.125 0 00-2.124 0ZM18.25 7.5 18 8.25l-.75.25a.75.75 0 000 1.5l.75.25.25.75a.75.75 0 001.5 0l.25-.75.75-.25a.75.75 0 000-1.5l-.75-.25-.25-.75a.75.75 0 00-1.5 0ZM16.5 2.25l-.317.95-.95.317a.75.75 0 000 1.466l.95.317.317.95a.75.75 0 001.466 0l.317-.95.95-.317a.75.75 0 000-1.466l-.95-.317-.317-.95a.75.75 0 00-1.466 0Z" strokeLinecap="round" strokeLinejoin="round" />
       </svg>
     ),
   },
@@ -43,12 +46,6 @@ const features = [
   },
 ]
 
-const stats = [
-  { value: '99.9%', label: '服务可用性' },
-  { value: '<200ms', label: '平均响应时间' },
-  { value: '256-bit', label: '数据加密标准' },
-]
-
 const steps = [
   { step: '1', title: '上传文档', desc: '拖拽或选择文件，支持 PDF、Word、Excel 等主流格式' },
   { step: '2', title: '补充要求', desc: '描述你的处理需求，AI 会理解并生成任务计划' },
@@ -56,25 +53,32 @@ const steps = [
   { step: '4', title: '获取结果', desc: '下载处理完成的文档，或直接在线预览和编辑' },
 ]
 
+const quickLabels = ['Agent 协助处理', '复杂文档拆解', '进度全程可见']
+
 export function LandingPage() {
   return (
-    <div className="min-h-screen bg-cream">
-      {/* Navigation */}
-      <nav className="fixed left-0 right-0 top-0 z-50 border-b border-espresso/5 bg-cream/80 backdrop-blur-xl">
+    <div className="min-h-screen overflow-x-hidden bg-cream">
+      <nav className="fixed left-0 right-0 top-0 z-50 border-b border-espresso/5 bg-cream/75 backdrop-blur-xl">
         <div className="mx-auto flex h-16 max-w-[1280px] items-center justify-between px-6 lg:px-10">
           <div className="flex items-center gap-3">
-            <div className="grid h-9 w-9 place-items-center rounded-xl bg-espresso font-serif-display text-sm font-bold text-cream">
-              D
+            <img
+              src={logoImage}
+              alt="Doc Pilot logo"
+              className="h-10 w-10 rounded-2xl object-cover shadow-[0_14px_40px_-24px_rgba(11,87,240,0.85)] ring-1 ring-[#0b57f0]/10"
+            />
+            <div className="flex flex-col">
+              <span className="font-serif-display text-lg font-semibold tracking-tight text-espresso">
+                Doc Pilot
+              </span>
+              <span className="text-[11px] uppercase tracking-[0.24em] text-[#0b57f0]/70">
+                Document Workflow
+              </span>
             </div>
-            <span className="font-serif-display text-lg font-semibold tracking-tight text-espresso">
-              Doc Pilot
-            </span>
           </div>
 
           <div className="hidden items-center gap-8 text-sm font-medium text-soft-brown md:flex">
             <a href="#features" className="transition hover:text-espresso">功能</a>
             <a href="#how-it-works" className="transition hover:text-espresso">工作流程</a>
-            <a href="#stats" className="transition hover:text-espresso">可靠性</a>
           </div>
 
           <div className="flex items-center gap-3">
@@ -94,42 +98,37 @@ export function LandingPage() {
         </div>
       </nav>
 
-      {/* Hero Section */}
-      <section className="grain-overlay relative overflow-hidden pb-20 pt-32 lg:pb-32 lg:pt-44">
-        {/* Background decorations */}
-        <div className="pointer-events-none absolute -right-32 -top-32 h-[500px] w-[500px] rounded-full bg-gradient-to-br from-caramel/10 to-transparent blur-3xl" />
-        <div className="pointer-events-none absolute -bottom-20 -left-20 h-[400px] w-[400px] rounded-full bg-gradient-to-tr from-honey/8 to-transparent blur-3xl" />
+      <section className="grain-overlay relative overflow-hidden pb-24 pt-32 lg:pb-28 lg:pt-40">
+        <div className="pointer-events-none absolute -right-16 top-0 h-[420px] w-[420px] rounded-full bg-[radial-gradient(circle,_rgba(11,87,240,0.18),_transparent_72%)] blur-3xl" />
+        <div className="pointer-events-none absolute left-[-120px] top-20 h-[360px] w-[360px] rounded-full bg-[radial-gradient(circle,_rgba(34,197,255,0.18),_transparent_70%)] blur-3xl" />
+        <div className="pointer-events-none absolute bottom-[-120px] right-[10%] h-[320px] w-[320px] rounded-full bg-gradient-to-tr from-caramel/15 to-transparent blur-3xl" />
 
-        <div className="relative mx-auto max-w-[1280px] px-6 lg:px-10">
-          <div className="mx-auto max-w-[860px] text-center">
-            {/* Badge */}
-            <div className="animate-fade-up inline-flex items-center gap-2 rounded-full border border-caramel/20 bg-linen px-4 py-1.5 text-sm">
-              <span className="h-1.5 w-1.5 rounded-full bg-caramel" />
-              <span className="font-medium text-walnut">智能文档处理平台</span>
+        <div className="relative mx-auto grid max-w-[1280px] items-center gap-14 px-6 lg:grid-cols-[minmax(0,0.88fr)_minmax(0,1.12fr)] lg:px-10">
+          <div className="text-center lg:text-left">
+            <div className="animate-fade-up inline-flex items-center gap-3 rounded-full border border-[#0b57f0]/10 bg-white/80 px-4 py-1.5 text-sm shadow-[0_12px_40px_-28px_rgba(11,87,240,0.8)] backdrop-blur">
+              <img src={logoImage} alt="" aria-hidden="true" className="h-6 w-6 rounded-full object-cover" />
+              <span className="font-medium text-walnut">Agent 驱动的智能文档工作台</span>
             </div>
 
-            {/* Headline */}
-            <h1 className="animate-fade-up stagger-1 mt-8 font-serif-display text-5xl font-bold leading-[1.1] tracking-tight text-espresso sm:text-6xl lg:text-7xl">
-              让文档工作
+            <h1 className="animate-fade-up stagger-1 mt-8 font-serif-display text-5xl font-bold leading-[1.05] tracking-tight text-espresso sm:text-6xl lg:text-7xl">
+              让 Agent 协助你处理
               <br />
-              <span className="relative inline-block">
-                <span className="relative z-10">自动流转</span>
-                <span className="absolute -bottom-1 left-0 right-0 h-3 bg-honey/30 sm:h-4" />
+              <span className="relative inline-block text-[#0b57f0]">
+                复杂又枯燥的文档工作
+                <span className="absolute -bottom-2 left-0 right-0 h-3 rounded-full bg-[#8fdcff]/35 sm:h-4" />
               </span>
             </h1>
 
-            {/* Subtitle */}
-            <p className="animate-fade-up stagger-2 mx-auto mt-6 max-w-[600px] text-lg leading-relaxed text-soft-brown lg:text-xl">
+            <p className="animate-fade-up stagger-2 mx-auto mt-6 max-w-[620px] text-lg leading-relaxed text-soft-brown lg:mx-0 lg:text-xl">
               上传文档、描述需求、追踪进度、获取结果。
               <br className="hidden sm:block" />
               Doc Pilot 将繁琐的文档处理变成一条清晰的自动化流水线。
             </p>
 
-            {/* CTA */}
-            <div className="animate-fade-up stagger-3 mt-10 flex flex-col items-center gap-4 sm:flex-row sm:justify-center">
+            <div className="animate-fade-up stagger-3 mt-10 flex flex-col items-center gap-4 sm:flex-row sm:justify-center lg:justify-start">
               <Link
                 to="/auth?tab=register"
-                className="group inline-flex h-13 items-center gap-2 rounded-2xl bg-espresso px-8 py-3.5 text-base font-semibold text-cream shadow-floating transition-all duration-300 hover:bg-cocoa hover:shadow-glow"
+                className="group inline-flex h-12 items-center gap-2 rounded-2xl bg-espresso px-8 text-base font-semibold text-cream shadow-floating transition-all duration-300 hover:bg-cocoa hover:shadow-glow"
               >
                 免费创建工作区
                 <svg viewBox="0 0 20 20" fill="currentColor" className="h-4 w-4 transition-transform duration-300 group-hover:translate-x-1">
@@ -137,53 +136,75 @@ export function LandingPage() {
                 </svg>
               </Link>
               <a
-                href="#how-it-works"
-                className="inline-flex h-13 items-center rounded-2xl border border-espresso/15 px-8 py-3.5 text-base font-medium text-walnut transition hover:border-espresso/30 hover:text-espresso"
+                href="#features"
+                className="inline-flex h-12 items-center rounded-2xl border border-espresso/15 px-8 text-base font-medium text-walnut transition hover:border-espresso/30 hover:text-espresso"
               >
-                了解工作流程
+                了解核心能力
               </a>
+            </div>
+
+            <div className="animate-fade-up stagger-4 mt-8 flex flex-wrap justify-center gap-3 lg:justify-start">
+              {quickLabels.map((label) => (
+                <span
+                  key={label}
+                  className="rounded-full border border-espresso/8 bg-white/70 px-4 py-2 text-sm font-medium text-soft-brown backdrop-blur"
+                >
+                  {label}
+                </span>
+              ))}
             </div>
           </div>
 
-          {/* Hero Visual — Abstract document illustration */}
-          <div className="animate-fade-up stagger-5 relative mx-auto mt-20 max-w-[960px]">
-            <div className="relative overflow-hidden rounded-3xl border border-espresso/8 bg-white p-1 shadow-floating">
-              <div className="rounded-[20px] bg-gradient-to-b from-linen to-cream p-8 sm:p-12">
-                {/* Mock workspace UI */}
-                <div className="flex items-center gap-3 border-b border-espresso/8 pb-6">
-                  <div className="h-3 w-3 rounded-full bg-caramel/40" />
-                  <div className="h-3 w-3 rounded-full bg-honey/40" />
-                  <div className="h-3 w-3 rounded-full bg-parchment" />
-                  <div className="ml-4 h-5 w-48 rounded-lg bg-espresso/5" />
-                </div>
-                <div className="mt-8 grid gap-6 sm:grid-cols-3">
-                  {['文档解析中...', '任务已生成', '等待审核'].map((label, i) => (
-                    <div key={label} className={`animate-fade-up stagger-${i + 5} rounded-2xl border border-espresso/6 bg-white p-5 shadow-card`}>
-                      <div className="flex items-center justify-between">
-                        <div className={`h-2 w-2 rounded-full ${i === 0 ? 'animate-pulse bg-caramel' : i === 1 ? 'bg-green-500' : 'bg-warm-gray'}`} />
-                        <span className="text-xs font-medium text-warm-gray">{`0${i + 1}`}</span>
-                      </div>
-                      <p className="mt-4 text-sm font-semibold text-espresso">{label}</p>
-                      <div className="mt-3 space-y-2">
-                        <div className="h-2 w-full rounded-full bg-espresso/5" />
-                        <div className="h-2 w-3/4 rounded-full bg-espresso/5" />
-                      </div>
-                    </div>
-                  ))}
+          <div className="animate-fade-up stagger-5 relative mx-auto w-full max-w-[720px] lg:mx-0">
+            <div className="absolute left-8 top-10 h-40 w-40 rounded-full bg-[radial-gradient(circle,_rgba(34,197,255,0.22),_transparent_70%)] blur-3xl" />
+            <div className="absolute right-4 top-1/3 h-52 w-52 rounded-full bg-[radial-gradient(circle,_rgba(11,87,240,0.18),_transparent_68%)] blur-3xl" />
+
+            <div className="relative z-10 rounded-[36px] border border-white/80 bg-white/75 p-3 shadow-[0_40px_120px_-45px_rgba(10,23,49,0.45)] backdrop-blur transition-all duration-500 will-change-transform hover:z-30 hover:-translate-y-1 hover:scale-[1.03] hover:shadow-[0_50px_140px_-48px_rgba(10,23,49,0.55)]">
+              <div className="absolute left-7 top-6 inline-flex items-center gap-2 rounded-full border border-espresso/8 bg-white/85 px-3 py-1 text-xs font-medium text-walnut shadow-[0_12px_30px_-24px_rgba(17,24,39,0.7)]">
+                <span className="h-2 w-2 rounded-full bg-[#0b57f0]" />
+                工作区总览
+              </div>
+              <img
+                src={workspaceScreenshot}
+                alt="Doc Pilot 工作区首页截图"
+                className="w-full rounded-[28px] border border-[#e8dfd5] shadow-[0_24px_70px_-45px_rgba(17,24,39,0.35)]"
+              />
+            </div>
+
+            <div className="relative z-20 ml-auto -mt-14 w-[82%] max-w-[420px] rounded-[32px] border border-white/80 bg-white/90 p-3 shadow-[0_28px_80px_-40px_rgba(17,25,40,0.5)] backdrop-blur transition-all duration-500 will-change-transform hover:z-30 hover:-translate-y-1 hover:scale-[1.04] hover:shadow-[0_40px_110px_-42px_rgba(17,25,40,0.58)] md:-mt-24 md:rotate-[4deg]">
+              <div className="absolute left-5 top-5 inline-flex items-center gap-2 rounded-full bg-[#fff3f1] px-3 py-1 text-xs font-medium text-[#b45c39]">
+                <span className="h-2 w-2 rounded-full bg-[#ff9c73]" />
+                AI 解析进度
+              </div>
+              <img
+                src={processingScreenshot}
+                alt="Doc Pilot 文档解析过程截图"
+                className="w-full rounded-[24px] border border-[#efe3da] shadow-[0_20px_60px_-42px_rgba(17,24,39,0.38)]"
+              />
+            </div>
+
+            <div className="absolute -left-3 top-16 hidden w-44 rounded-3xl border border-white/70 bg-[#0b57f0] p-4 text-white shadow-[0_24px_80px_-45px_rgba(11,87,240,0.85)] sm:block">
+              <p className="text-[11px] uppercase tracking-[0.24em] text-white/70">Brand</p>
+              <div className="mt-3 flex items-center gap-3">
+                <img src={logoImage} alt="" aria-hidden="true" className="h-10 w-10 rounded-2xl object-cover" />
+                <div>
+                  <p className="font-semibold">Doc Pilot</p>
+                  <p className="text-xs text-white/70">Smart workflow</p>
                 </div>
               </div>
             </div>
-            {/* Floating accent */}
-            <div className="animate-float absolute -right-4 -top-4 grid h-16 w-16 place-items-center rounded-2xl bg-espresso text-cream shadow-floating">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" className="h-7 w-7">
-                <path d="M3.75 13.5l10.5-11.25L12 10.5h8.25L9.75 21.75 12 13.5H3.75z" strokeLinecap="round" strokeLinejoin="round" />
-              </svg>
+
+            <div className="absolute -right-2 bottom-24 hidden w-52 rounded-3xl border border-espresso/6 bg-white/85 p-4 backdrop-blur lg:block">
+              <p className="text-[11px] font-semibold uppercase tracking-[0.24em] text-[#0b57f0]">Workflow</p>
+              <p className="mt-2 text-sm font-semibold text-espresso">上传、理解、处理、输出</p>
+              <p className="mt-1 text-xs leading-5 text-soft-brown">
+                用一个工作区承接 Agent 处理文档的完整链路。
+              </p>
             </div>
           </div>
         </div>
       </section>
 
-      {/* Features Section */}
       <section id="features" className="relative py-24 lg:py-32">
         <div className="mx-auto max-w-[1280px] px-6 lg:px-10">
           <div className="mx-auto max-w-[640px] text-center">
@@ -218,7 +239,6 @@ export function LandingPage() {
         </div>
       </section>
 
-      {/* How It Works */}
       <section id="how-it-works" className="grain-overlay relative overflow-hidden bg-espresso py-24 text-cream lg:py-32">
         <div className="pointer-events-none absolute left-1/2 top-0 h-[600px] w-[800px] -translate-x-1/2 bg-gradient-to-b from-caramel/8 to-transparent blur-3xl" />
 
@@ -229,7 +249,7 @@ export function LandingPage() {
               四步完成，简单直接
             </h2>
             <p className="mt-4 text-base leading-relaxed text-cream/60">
-              不需要复杂的配置和学习成本。上传、描述、追踪、获取 — 就这么简单。
+              不需要复杂的配置和学习成本。上传、描述、追踪、获取，就这么简单。
             </p>
           </div>
 
@@ -247,54 +267,30 @@ export function LandingPage() {
         </div>
       </section>
 
-      {/* Stats Section */}
-      <section id="stats" className="py-24 lg:py-32">
-        <div className="mx-auto max-w-[1280px] px-6 lg:px-10">
-          <div className="overflow-hidden rounded-4xl border border-espresso/6 bg-white p-10 shadow-card lg:p-16">
-            <div className="grid items-center gap-12 lg:grid-cols-[1fr_1.2fr]">
-              <div>
-                <p className="text-sm font-semibold uppercase tracking-[0.2em] text-caramel">可靠性</p>
-                <h2 className="mt-4 font-serif-display text-3xl font-bold tracking-tight text-espresso lg:text-4xl">
-                  企业级基础设施，为你的文档保驾护航
-                </h2>
-                <p className="mt-4 text-sm leading-7 text-soft-brown">
-                  我们深知文档数据的重要性。从传输加密到存储安全，从服务可用性到响应速度，每一项指标都经过严格把控。
-                </p>
-              </div>
-
-              <div className="grid gap-6 sm:grid-cols-3">
-                {stats.map((stat) => (
-                  <div key={stat.label} className="rounded-3xl bg-linen p-6 text-center">
-                    <p className="font-serif-display text-3xl font-bold text-espresso lg:text-4xl">{stat.value}</p>
-                    <p className="mt-2 text-sm font-medium text-soft-brown">{stat.label}</p>
-                  </div>
-                ))}
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* CTA Section */}
-      <section className="pb-24 lg:pb-32">
+      <section className="pb-24 pt-24 lg:pb-32">
         <div className="mx-auto max-w-[1280px] px-6 lg:px-10">
           <div className="grain-overlay relative overflow-hidden rounded-4xl bg-espresso p-10 text-center text-cream lg:p-20">
             <div className="pointer-events-none absolute -left-20 -top-20 h-[300px] w-[300px] rounded-full bg-caramel/10 blur-3xl" />
-            <div className="pointer-events-none absolute -bottom-20 -right-20 h-[300px] w-[300px] rounded-full bg-honey/8 blur-3xl" />
+            <div className="pointer-events-none absolute -bottom-20 -right-20 h-[300px] w-[300px] rounded-full bg-[#0b57f0]/12 blur-3xl" />
 
             <div className="relative">
-              <h2 className="font-serif-display text-3xl font-bold tracking-tight sm:text-4xl lg:text-5xl">
-                准备好让文档工作
+              <img
+                src={logoImage}
+                alt="Doc Pilot logo"
+                className="mx-auto h-16 w-16 rounded-[22px] object-cover shadow-[0_18px_50px_-28px_rgba(34,197,255,0.8)]"
+              />
+              <h2 className="mt-8 font-serif-display text-3xl font-bold tracking-tight sm:text-4xl lg:text-5xl">
+                准备好把文档工作
                 <br className="hidden sm:block" />
-                变得更简单了吗？
+                变成顺滑流程了吗？
               </h2>
-              <p className="mx-auto mt-5 max-w-[480px] text-base leading-relaxed text-cream/60">
-                免费创建你的工作区，体验从文档上传到结果交付的全流程自动化。
+              <p className="mx-auto mt-5 max-w-[520px] text-base leading-relaxed text-cream/60">
+                免费创建你的工作区，体验从文档上传到结果交付的完整链路，也让真实产品界面替你完成第一次说服。
               </p>
               <div className="mt-8 flex flex-col items-center gap-4 sm:flex-row sm:justify-center">
                 <Link
                   to="/auth?tab=register"
-                  className="group inline-flex h-13 items-center gap-2 rounded-2xl bg-cream px-8 py-3.5 text-base font-semibold text-espresso transition-all duration-300 hover:bg-white hover:shadow-glow"
+                  className="group inline-flex h-12 items-center gap-2 rounded-2xl bg-cream px-8 text-base font-semibold text-espresso transition-all duration-300 hover:bg-white hover:shadow-glow"
                 >
                   免费开始使用
                   <svg viewBox="0 0 20 20" fill="currentColor" className="h-4 w-4 transition-transform duration-300 group-hover:translate-x-1">
@@ -303,7 +299,7 @@ export function LandingPage() {
                 </Link>
                 <Link
                   to="/auth"
-                  className="inline-flex h-13 items-center rounded-2xl border border-cream/20 px-8 py-3.5 text-base font-medium text-cream/80 transition hover:border-cream/40 hover:text-cream"
+                  className="inline-flex h-12 items-center rounded-2xl border border-cream/20 px-8 text-base font-medium text-cream/80 transition hover:border-cream/40 hover:text-cream"
                 >
                   已有账号？登录
                 </Link>
@@ -313,14 +309,14 @@ export function LandingPage() {
         </div>
       </section>
 
-      {/* Footer */}
       <footer className="border-t border-espresso/6 py-10">
         <div className="mx-auto flex max-w-[1280px] flex-col items-center justify-between gap-4 px-6 sm:flex-row lg:px-10">
-          <div className="flex items-center gap-2">
-            <div className="grid h-7 w-7 place-items-center rounded-lg bg-espresso font-serif-display text-xs font-bold text-cream">
-              D
+          <div className="flex items-center gap-3">
+            <img src={logoImage} alt="Doc Pilot logo" className="h-9 w-9 rounded-2xl object-cover" />
+            <div>
+              <p className="text-sm font-medium text-espresso">Doc Pilot</p>
+              <p className="text-xs uppercase tracking-[0.2em] text-warm-gray">Document Workflow</p>
             </div>
-            <span className="text-sm font-medium text-soft-brown">Doc Pilot</span>
           </div>
           <p className="text-sm text-warm-gray">&copy; {new Date().getFullYear()} Doc Pilot. All rights reserved.</p>
         </div>

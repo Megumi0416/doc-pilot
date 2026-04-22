@@ -3,6 +3,8 @@ import { hasAuthSession } from './utils/auth-session'
 import { LandingPage } from './pages/LandingPage'
 import { AuthPage } from './pages/AuthPage'
 import { WorkspaceHomePage } from './pages/WorkspaceHomePage'
+import { ProfilePage } from './pages/ProfilePage'
+import { WorkspaceLayout } from './components/workspace/WorkspaceLayout'
 
 function ProtectedRoute() {
   if (!hasAuthSession()) {
@@ -22,7 +24,6 @@ export const router = createBrowserRouter([
     element: <AuthPage />,
   },
   {
-    // Keep old routes as redirects for compatibility
     path: '/login',
     element: <Navigate to="/auth" replace />,
   },
@@ -35,7 +36,11 @@ export const router = createBrowserRouter([
     children: [
       {
         path: '/workspace',
-        element: <WorkspaceHomePage />,
+        element: <WorkspaceLayout />,
+        children: [
+          { index: true, element: <WorkspaceHomePage /> },
+          { path: 'profile', element: <ProfilePage /> },
+        ],
       },
     ],
   },

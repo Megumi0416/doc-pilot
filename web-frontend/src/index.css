@@ -22,6 +22,36 @@
     --color-parchment: #ede4d8;
     --color-warm-gray: #9a8e84;
     --color-soft-brown: #6b5d54;
+
+    --background: #faf5ef;
+    --foreground: #1a1210;
+    --card: #fffaf4;
+    --card-foreground: #1a1210;
+    --popover: #fffaf4;
+    --popover-foreground: #1a1210;
+    --primary: #1a1210;
+    --primary-foreground: #faf5ef;
+    --secondary: #f3ece3;
+    --secondary-foreground: #1a1210;
+    --muted: #ede4d8;
+    --muted-foreground: #9a8e84;
+    --accent: #f3ece3;
+    --accent-foreground: #1a1210;
+    --destructive: #dc2626;
+    --destructive-foreground: #faf5ef;
+    --border: #ede4d8;
+    --input: #ede4d8;
+    --ring: #c8956c;
+    --radius: 0.625rem;
+
+    --sidebar: #faf5ef;
+    --sidebar-foreground: #1a1210;
+    --sidebar-primary: #1a1210;
+    --sidebar-primary-foreground: #faf5ef;
+    --sidebar-accent: #f3ece3;
+    --sidebar-accent-foreground: #1a1210;
+    --sidebar-border: #ede4d8;
+    --sidebar-ring: #c8956c;
   }
 
   html {
@@ -29,11 +59,9 @@
   }
 
   body {
+    @apply bg-background text-foreground font-sans;
     margin: 0;
     min-width: 320px;
-    background: var(--color-cream);
-    color: var(--color-espresso);
-    font-family: 'DM Sans', system-ui, -apple-system, BlinkMacSystemFont, "Helvetica Neue", Helvetica, Arial, "Microsoft YaHei", sans-serif;
   }
 
   a {
@@ -45,6 +73,7 @@
   }
 
   * {
+    @apply border-border;
     box-sizing: border-box;
     letter-spacing: 0;
   }
