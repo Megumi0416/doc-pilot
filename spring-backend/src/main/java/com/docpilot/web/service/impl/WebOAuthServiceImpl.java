@@ -24,6 +24,7 @@ import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDateTime;
 import java.util.concurrent.TimeUnit;
 
 @Service
@@ -96,7 +97,11 @@ public class WebOAuthServiceImpl implements WebOAuthService {
             binding.setNickname(supabaseUser.getNickname());
             binding.setAvatarUrl(supabaseUser.getAvatarUrl());
             binding.setRawUserMeta(serializeUserMetadata(supabaseUser));
-            userOAuthProviderMapper.insert(binding);
+            LocalDateTime now = LocalDateTime.now();
+            binding.setCreateTime(now);
+            binding.setUpdateTime(now);
+            binding.setIsDeleted(0);
+            userOAuthProviderMapper.insertOAuthProvider(binding);
         }
 
         return issueLoginTokens(userAccount);
@@ -123,7 +128,8 @@ public class WebOAuthServiceImpl implements WebOAuthService {
         binding.setNickname(supabaseUser.getNickname());
         binding.setAvatarUrl(supabaseUser.getAvatarUrl());
         binding.setRawUserMeta(serializeUserMetadata(supabaseUser));
-        userOAuthProviderMapper.updateById(binding);
+        binding.setUpdateTime(LocalDateTime.now());
+        userOAuthProviderMapper.updateOAuthBinding(binding);
     }
 
     private String serializeUserMetadata(SupabaseUser supabaseUser) {
