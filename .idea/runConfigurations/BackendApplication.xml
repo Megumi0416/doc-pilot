@@ -1,7 +1,7 @@
 <component name="ProjectRunConfigurationManager">
   <configuration default="false" name="BackendApplication" type="SpringBootApplicationConfigurationType" factoryName="Spring Boot" nameIsGenerated="true">
     <option name="FRAME_DEACTIVATION_UPDATE_POLICY" value="UpdateClassesAndResources" />
-    <module name="admin-backend" />
+    <module name="spring-backend" />
     <option name="SPRING_BOOT_MAIN_CLASS" value="com.docpilot.BackendApplication" />
     <extension name="coverage">
       <pattern>
