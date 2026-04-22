@@ -6,6 +6,19 @@ const oauthApi = getWebOauthPublic()
 
 export type OAuthProvider = 'github' | 'google'
 
+function normalizeOAuthError(error: unknown, provider: OAuthProvider) {
+  const fallbackMessage = provider === 'google' ? 'Google 登录发起失败' : 'GitHub 登录发起失败'
+  const message = error instanceof Error ? error.message : fallbackMessage
+
+  if (message.includes('provider is not enabled')) {
+    return provider === 'google'
+      ? 'Supabase 尚未启用 Google Provider，请先在 Dashboard 完成配置'
+      : 'Supabase 尚未启用 GitHub Provider，请先在 Dashboard 完成配置'
+  }
+
+  return message
+}
+
 export async function startOAuthLogin(provider: OAuthProvider) {
   const supabase = getSupabaseClient()
   const { error } = await supabase.auth.signInWithOAuth({
@@ -16,7 +29,7 @@ export async function startOAuthLogin(provider: OAuthProvider) {
   })
 
   if (error) {
-    throw new Error(error.message)
+    throw new Error(normalizeOAuthError(error, provider))
   }
 }
 

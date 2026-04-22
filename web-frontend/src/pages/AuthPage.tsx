@@ -53,17 +53,22 @@ function GithubIcon() {
 }
 
 function OAuthButtons() {
-  const [isGithubLoading, setIsGithubLoading] = useState(false)
+  const [pendingProvider, setPendingProvider] = useState<'github' | 'google' | null>(null)
   const [oauthMessage, setOauthMessage] = useState('')
 
-  async function handleGithubLogin() {
-    setIsGithubLoading(true)
+  async function handleOAuth(provider: 'github' | 'google') {
+    setPendingProvider(provider)
     setOauthMessage('')
     try {
-      await startOAuthLogin('github')
+      await startOAuthLogin(provider)
     } catch (error) {
-      setOauthMessage(resolveErrorMessage(error, 'GitHub 登录发起失败'))
-      setIsGithubLoading(false)
+      setOauthMessage(
+        resolveErrorMessage(
+          error,
+          provider === 'google' ? 'Google 登录发起失败' : 'GitHub 登录发起失败',
+        ),
+      )
+      setPendingProvider(null)
     }
   }
 
@@ -72,21 +77,21 @@ function OAuthButtons() {
       <div className="grid gap-3 sm:grid-cols-2">
         <button
           type="button"
-          disabled
-          className="inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-espresso/10 bg-linen text-sm font-semibold text-soft-brown opacity-70"
+          onClick={() => void handleOAuth('google')}
+          disabled={pendingProvider !== null}
+          className="inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-espresso/10 bg-white text-sm font-semibold text-espresso transition hover:border-caramel hover:bg-caramel/5 disabled:cursor-not-allowed disabled:opacity-60"
         >
           <GoogleIcon />
-          使用 Google 登录
-          <span className="text-[11px] font-medium text-warm-gray">即将推出</span>
+          {pendingProvider === 'google' ? '跳转中...' : '使用 Google 登录'}
         </button>
         <button
           type="button"
-          onClick={() => void handleGithubLogin()}
-          disabled={isGithubLoading}
+          onClick={() => void handleOAuth('github')}
+          disabled={pendingProvider !== null}
           className="inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-espresso/10 bg-white text-sm font-semibold text-espresso transition hover:border-caramel hover:bg-caramel/5 disabled:cursor-not-allowed disabled:opacity-60"
         >
           <GithubIcon />
-          {isGithubLoading ? '跳转中...' : '使用 GitHub 登录'}
+          {pendingProvider === 'github' ? '跳转中...' : '使用 GitHub 登录'}
         </button>
       </div>
 
