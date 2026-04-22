@@ -159,7 +159,7 @@ export function LandingPage() {
             <div className="absolute left-8 top-10 h-40 w-40 rounded-full bg-[radial-gradient(circle,_rgba(34,197,255,0.22),_transparent_70%)] blur-3xl" />
             <div className="absolute right-4 top-1/3 h-52 w-52 rounded-full bg-[radial-gradient(circle,_rgba(11,87,240,0.18),_transparent_68%)] blur-3xl" />
 
-            <div className="relative z-10 rounded-[36px] border border-white/80 bg-white/75 p-3 shadow-[0_40px_120px_-45px_rgba(10,23,49,0.45)] backdrop-blur">
+            <div className="relative z-10 rounded-[36px] border border-white/80 bg-white/75 p-3 shadow-[0_40px_120px_-45px_rgba(10,23,49,0.45)] backdrop-blur transition-all duration-500 will-change-transform hover:z-30 hover:-translate-y-1 hover:scale-[1.03] hover:shadow-[0_50px_140px_-48px_rgba(10,23,49,0.55)]">
               <div className="absolute left-7 top-6 inline-flex items-center gap-2 rounded-full border border-espresso/8 bg-white/85 px-3 py-1 text-xs font-medium text-walnut shadow-[0_12px_30px_-24px_rgba(17,24,39,0.7)]">
                 <span className="h-2 w-2 rounded-full bg-[#0b57f0]" />
                 工作区总览
@@ -171,7 +171,7 @@ export function LandingPage() {
               />
             </div>
 
-            <div className="relative z-20 ml-auto -mt-14 w-[82%] max-w-[420px] rounded-[32px] border border-white/80 bg-white/90 p-3 shadow-[0_28px_80px_-40px_rgba(17,25,40,0.5)] backdrop-blur md:-mt-24 md:rotate-[4deg]">
+            <div className="relative z-20 ml-auto -mt-14 w-[82%] max-w-[420px] rounded-[32px] border border-white/80 bg-white/90 p-3 shadow-[0_28px_80px_-40px_rgba(17,25,40,0.5)] backdrop-blur transition-all duration-500 will-change-transform hover:z-30 hover:-translate-y-1 hover:scale-[1.04] hover:shadow-[0_40px_110px_-42px_rgba(17,25,40,0.58)] md:-mt-24 md:rotate-[4deg]">
               <div className="absolute left-5 top-5 inline-flex items-center gap-2 rounded-full bg-[#fff3f1] px-3 py-1 text-xs font-medium text-[#b45c39]">
                 <span className="h-2 w-2 rounded-full bg-[#ff9c73]" />
                 AI 解析进度
