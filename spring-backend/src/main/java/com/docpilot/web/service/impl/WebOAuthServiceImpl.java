@@ -1,10 +1,14 @@
 package com.docpilot.web.service.impl;
 
+import cn.hutool.core.util.StrUtil;
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.docpilot.common.BusinessException;
 import com.docpilot.common.ResultCode;
 import com.docpilot.web.mapper.UserAccountMapper;
 import com.docpilot.web.mapper.UserOAuthProviderMapper;
 import com.docpilot.web.model.dto.OAuthLoginDTO;
+import com.docpilot.web.model.entity.UserAccount;
+import com.docpilot.web.model.entity.UserOAuthProvider;
 import com.docpilot.web.model.vo.WebLoginVO;
 import com.docpilot.web.security.SupabaseJwtVerifier;
 import com.docpilot.web.security.SupabaseUser;
@@ -27,10 +31,52 @@ public class WebOAuthServiceImpl implements WebOAuthService {
     @Transactional
     public WebLoginVO oauthLogin(OAuthLoginDTO loginDTO) {
         SupabaseUser supabaseUser = supabaseJwtVerifier.verify(loginDTO.getSupabaseAccessToken());
+        UserAccount userAccount = null;
         if (supabaseUser == null) {
             throw new BusinessException(ResultCode.UNAUTHORIZED, "OAuth认证失败");
         }
+        if (!StrUtil.equals(loginDTO.getProvider(), supabaseUser.getProvider())) {
+            throw new BusinessException(ResultCode.PARAM_ERROR, "OAuth提供商不匹配");
+        }
+
+        UserOAuthProvider binding = userOAuthProviderMapper.selectOne(
+            new LambdaQueryWrapper<UserOAuthProvider>()
+                .eq(UserOAuthProvider::getProvider, supabaseUser.getProvider())
+                .eq(UserOAuthProvider::getProviderUid, supabaseUser.getProviderUid())
+                .eq(UserOAuthProvider::getIsDeleted, 0)
+        );
+
+        if (binding != null) {
+            userAccount = userAccountMapper.selectById(binding.getUserId());
+            if (userAccount == null || Integer.valueOf(1).equals(userAccount.getIsDeleted())) {
+                throw new BusinessException(ResultCode.NOT_FOUND, "用户账号不存在");
+            }
+            if (!Integer.valueOf(1).equals(userAccount.getStatus())) {
+                throw new BusinessException(ResultCode.ACCOUNT_LOCKED, "账户已被禁用");
+            }
+        } else if (StrUtil.isNotBlank(supabaseUser.getEmail())) {
+            userAccount = userAccountMapper.selectOne(
+                new LambdaQueryWrapper<UserAccount>()
+                    .eq(UserAccount::getEmail, supabaseUser.getEmail())
+                    .eq(UserAccount::getIsDeleted, 0)
+            );
+        }
+
+        if (userAccount == null) {
+            userAccount = new UserAccount();
+            userAccount.setUsername(resolveInitialUsername(supabaseUser));
+            userAccount.setPassword(null);
+            userAccount.setNickname(StrUtil.blankToDefault(supabaseUser.getNickname(), supabaseUser.getProviderUid()));
+            userAccount.setEmail(supabaseUser.getEmail());
+            userAccount.setAvatar(supabaseUser.getAvatarUrl());
+            userAccount.setStatus(1);
+            userAccountMapper.insert(userAccount);
+        }
 
         throw new BusinessException(ResultCode.INTERNAL_SERVER_ERROR, "OAuth登录功能尚未完成");
+    }
+
+    private String resolveInitialUsername(SupabaseUser supabaseUser) {
+        return StrUtil.blankToDefault(supabaseUser.getProviderUid(), "oauth_user");
     }
 }
