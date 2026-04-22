@@ -67,6 +67,9 @@ public class WebOAuthServiceImpl implements WebOAuthService {
                     .eq(UserAccount::getEmail, supabaseUser.getEmail())
                     .eq(UserAccount::getIsDeleted, 0)
             );
+            if (userAccount != null && !Integer.valueOf(1).equals(userAccount.getStatus())) {
+                throw new BusinessException(ResultCode.ACCOUNT_LOCKED, "账户已被禁用");
+            }
         }
 
         if (userAccount == null) {
@@ -96,7 +99,19 @@ public class WebOAuthServiceImpl implements WebOAuthService {
     }
 
     private String resolveInitialUsername(SupabaseUser supabaseUser) {
-        return StrUtil.blankToDefault(supabaseUser.getProviderUid(), "oauth_user");
+        String baseUsername = StrUtil.blankToDefault(supabaseUser.getProviderUid(), "oauth_user");
+        String candidate = baseUsername;
+        int suffix = 1;
+
+        while (userAccountMapper.selectCount(
+            new LambdaQueryWrapper<UserAccount>()
+                .eq(UserAccount::getUsername, candidate)
+                .eq(UserAccount::getIsDeleted, 0)
+        ) > 0) {
+            candidate = baseUsername + "_" + suffix++;
+        }
+
+        return candidate;
     }
 
     private WebLoginVO issueLoginTokens(UserAccount userAccount) {
