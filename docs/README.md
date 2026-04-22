@@ -75,6 +75,7 @@
 - [DESIGN_FILE_CENTER_AND_TASK_SCHEDULER.md](./DESIGN_FILE_CENTER_AND_TASK_SCHEDULER.md) — 文件中心+调度中心：回收站、孤儿文件检测、定时任务、执行日志
 - [DESIGN_WEB_LOGIN_REGISTER_BACKEND.md](./DESIGN_WEB_LOGIN_REGISTER_BACKEND.md) — 前台登录注册后端方案：接口边界、数据迁移、JWT 隔离、前台鉴权链路与实施顺序
 - [DESIGN_BACKEND_INFRA_COMMON_EXTRACTION.md](./DESIGN_BACKEND_INFRA_COMMON_EXTRACTION.md) — 后端基础设施抽取分析：评估 admin 配置/工具中哪些应迁移到 infra 或 common
+- [DESIGN_SUPABASE_OAUTH_INTEGRATION.md](./DESIGN_SUPABASE_OAUTH_INTEGRATION.md) — Supabase OAuth 集成方案：GitHub/Google 第三方登录、Supabase 做中转代理、用户数据自管、无密码账户策略
 
 ---
 
