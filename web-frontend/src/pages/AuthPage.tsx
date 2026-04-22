@@ -3,6 +3,7 @@ import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom'
 import { AxiosError } from 'axios'
 import { getWebAuthPublic } from '@/api/generated/web-auth-public/web-auth-public'
 import { hasAuthSession, saveAuthSession } from '@/utils/auth-session'
+import { startOAuthLogin } from '@/utils/oauth'
 
 const authApi = getWebAuthPublic()
 
@@ -20,6 +21,90 @@ function resolveErrorMessage(error: unknown, fallback: string) {
   return fallback
 }
 
+function GoogleIcon() {
+  return (
+    <svg viewBox="0 0 24 24" className="h-4 w-4" aria-hidden="true">
+      <path
+        fill="#4285F4"
+        d="M21.6 12.23c0-.68-.06-1.34-.17-1.97H12v3.73h5.39a4.62 4.62 0 0 1-2 3.03v2.51h3.24c1.9-1.75 2.97-4.34 2.97-7.3Z"
+      />
+      <path
+        fill="#34A853"
+        d="M12 22c2.7 0 4.96-.9 6.61-2.45l-3.24-2.51c-.9.6-2.05.95-3.37.95-2.6 0-4.81-1.75-5.6-4.11H3.05v2.58A9.99 9.99 0 0 0 12 22Z"
+      />
+      <path
+        fill="#FBBC05"
+        d="M6.4 13.88A6.01 6.01 0 0 1 6.09 12c0-.65.11-1.27.31-1.88V7.54H3.05A9.99 9.99 0 0 0 2 12c0 1.61.39 3.14 1.05 4.46l3.35-2.58Z"
+      />
+      <path
+        fill="#EA4335"
+        d="M12 6.01c1.47 0 2.79.5 3.83 1.49l2.87-2.87C16.95 2.98 14.69 2 12 2A9.99 9.99 0 0 0 3.05 7.54l3.35 2.58c.79-2.36 3-4.11 5.6-4.11Z"
+      />
+    </svg>
+  )
+}
+
+function GithubIcon() {
+  return (
+    <svg viewBox="0 0 24 24" className="h-4 w-4" fill="currentColor" aria-hidden="true">
+      <path d="M12 .5a12 12 0 0 0-3.79 23.39c.6.11.82-.26.82-.58v-2.04c-3.34.73-4.04-1.42-4.04-1.42-.55-1.38-1.33-1.75-1.33-1.75-1.09-.74.09-.72.09-.72 1.2.08 1.83 1.22 1.83 1.22 1.08 1.82 2.82 1.3 3.5.99.11-.77.42-1.3.76-1.6-2.67-.3-5.48-1.31-5.48-5.86 0-1.29.47-2.34 1.22-3.17-.12-.3-.53-1.52.12-3.16 0 0 1-.31 3.3 1.21a11.6 11.6 0 0 1 6 0c2.3-1.52 3.3-1.21 3.3-1.21.65 1.64.24 2.86.12 3.16.76.83 1.22 1.88 1.22 3.17 0 4.56-2.81 5.56-5.49 5.85.43.37.82 1.1.82 2.22v3.29c0 .32.22.69.83.58A12 12 0 0 0 12 .5Z" />
+    </svg>
+  )
+}
+
+function OAuthButtons() {
+  const [isGithubLoading, setIsGithubLoading] = useState(false)
+  const [oauthMessage, setOauthMessage] = useState('')
+
+  async function handleGithubLogin() {
+    setIsGithubLoading(true)
+    setOauthMessage('')
+    try {
+      await startOAuthLogin('github')
+    } catch (error) {
+      setOauthMessage(resolveErrorMessage(error, 'GitHub 登录发起失败'))
+      setIsGithubLoading(false)
+    }
+  }
+
+  return (
+    <div className="mt-6">
+      <div className="grid gap-3 sm:grid-cols-2">
+        <button
+          type="button"
+          disabled
+          className="inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-espresso/10 bg-linen text-sm font-semibold text-soft-brown opacity-70"
+        >
+          <GoogleIcon />
+          使用 Google 登录
+          <span className="text-[11px] font-medium text-warm-gray">即将推出</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => void handleGithubLogin()}
+          disabled={isGithubLoading}
+          className="inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-espresso/10 bg-white text-sm font-semibold text-espresso transition hover:border-caramel hover:bg-caramel/5 disabled:cursor-not-allowed disabled:opacity-60"
+        >
+          <GithubIcon />
+          {isGithubLoading ? '跳转中...' : '使用 GitHub 登录'}
+        </button>
+      </div>
+
+      <div className="mt-4 flex items-center gap-3 text-xs text-warm-gray">
+        <div className="h-px flex-1 bg-espresso/10" />
+        <span>或使用账号密码</span>
+        <div className="h-px flex-1 bg-espresso/10" />
+      </div>
+
+      {oauthMessage && (
+        <div className="mt-4 rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+          {oauthMessage}
+        </div>
+      )}
+    </div>
+  )
+}
+
 /* ------------------------------------------------------------------ */
 /*  Login Form                                                         */
 /* ------------------------------------------------------------------ */
@@ -27,9 +112,11 @@ function resolveErrorMessage(error: unknown, fallback: string) {
 function LoginForm({
   onSwitchTab,
   expired,
+  oauthError,
 }: {
   onSwitchTab: () => void
   expired: boolean
+  oauthError?: string
 }) {
   const navigate = useNavigate()
   const [form, setForm] = useState({ username: '', password: '', captchaCode: '' })
@@ -115,6 +202,14 @@ function LoginForm({
           {message}
         </div>
       )}
+
+      {oauthError && (
+        <div className="mt-5 rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+          {oauthError}
+        </div>
+      )}
+
+      <OAuthButtons />
 
       <form className="mt-6 flex flex-1 flex-col gap-5" onSubmit={handleSubmit}>
         <label className="block">
@@ -456,6 +551,7 @@ export function AuthPage() {
   const [isAnimating, setIsAnimating] = useState(false)
   const contentRef = useRef<HTMLDivElement>(null)
   const expired = searchParams.get('expired') === '1'
+  const oauthError = searchParams.get('oauth_error') ?? ''
 
   if (hasAuthSession()) {
     return <Navigate to="/workspace" replace />
@@ -474,6 +570,7 @@ export function AuthPage() {
       newParams.delete('tab')
     }
     newParams.delete('expired')
+    newParams.delete('oauth_error')
     setSearchParams(newParams, { replace: true })
 
     // Animate out, swap, animate in
@@ -613,6 +710,7 @@ export function AuthPage() {
                 <LoginForm
                   onSwitchTab={() => switchTab('register')}
                   expired={expired}
+                  oauthError={oauthError}
                 />
               ) : (
                 <RegisterForm onSwitchTab={() => switchTab('login')} />

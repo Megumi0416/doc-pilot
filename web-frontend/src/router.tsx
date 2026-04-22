@@ -2,6 +2,7 @@ import { Navigate, Outlet, createBrowserRouter } from 'react-router-dom'
 import { hasAuthSession } from './utils/auth-session'
 import { LandingPage } from './pages/LandingPage'
 import { AuthPage } from './pages/AuthPage'
+import { OAuthCallbackPage } from './pages/OAuthCallbackPage'
 import { WorkspaceHomePage } from './pages/WorkspaceHomePage'
 import { ProfilePage } from './pages/ProfilePage'
 import { WorkspaceLayout } from './components/workspace/WorkspaceLayout'
@@ -22,6 +23,10 @@ export const router = createBrowserRouter([
   {
     path: '/auth',
     element: <AuthPage />,
+  },
+  {
+    path: '/auth/callback',
+    element: <OAuthCallbackPage />,
   },
   {
     path: '/login',
