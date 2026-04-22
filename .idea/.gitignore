@@ -1,6 +1,7 @@
 # 只共享模块定义与运行配置，其余 IDEA 配置保持本地
 /*
 !/.gitignore
+!/misc.xml
 !/modules.xml
 !/*.iml
 !/runConfigurations/
