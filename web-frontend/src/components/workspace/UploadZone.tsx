@@ -32,7 +32,7 @@ export function UploadZone() {
     <div className="w-full">
       <div className="mb-10">
         <h1 className="font-display text-4xl font-bold text-foreground">智能解析</h1>
-        <p className="mt-3 text-lg text-muted-foreground">让文档和网页内容为AI所用</p>
+        <p className="mt-3 text-lg text-muted-foreground">上传您的文档，向 agent 提问任何要求</p>
       </div>
 
       <div
