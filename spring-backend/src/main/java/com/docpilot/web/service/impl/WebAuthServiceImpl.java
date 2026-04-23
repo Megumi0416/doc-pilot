@@ -13,6 +13,7 @@ import com.docpilot.web.mapper.UserLoginLogMapper;
 import com.docpilot.web.model.dto.WebLoginDTO;
 import com.docpilot.web.model.dto.WebRefreshTokenDTO;
 import com.docpilot.web.model.dto.WebRegisterDTO;
+import com.docpilot.web.model.dto.WebUserProfileUpdateDTO;
 import com.docpilot.web.model.entity.UserAccount;
 import com.docpilot.web.model.entity.UserLoginLog;
 import com.docpilot.web.model.vo.WebCaptchaVO;
@@ -32,6 +33,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDateTime;
 import java.util.concurrent.TimeUnit;
 
 @Slf4j
@@ -107,10 +109,10 @@ public class WebAuthServiceImpl implements WebAuthService {
         checkAccountLocked(username);
 
         if (!CaptchaUtil.verify(
-            loginDTO.getCaptchaKey(),
-            loginDTO.getCaptchaCode(),
-            WEB_CAPTCHA_KEY_PREFIX,
-            redisTemplate
+                loginDTO.getCaptchaKey(),
+                loginDTO.getCaptchaCode(),
+                WEB_CAPTCHA_KEY_PREFIX,
+                redisTemplate
         )) {
             recordLoginLog(null, username, "failed", ip, userAgent, "验证码错误");
             incrementLoginFailCount(username);
@@ -118,9 +120,9 @@ public class WebAuthServiceImpl implements WebAuthService {
         }
 
         UserAccount userAccount = userAccountMapper.selectOne(
-            new LambdaQueryWrapper<UserAccount>()
-                .eq(UserAccount::getUsername, username)
-                .eq(UserAccount::getIsDeleted, 0)
+                new LambdaQueryWrapper<UserAccount>()
+                        .eq(UserAccount::getUsername, username)
+                        .eq(UserAccount::getIsDeleted, 0)
         );
         if (userAccount == null || !passwordEncoder.matches(loginDTO.getPassword(), userAccount.getPassword())) {
             recordLoginLog(null, username, "failed", ip, userAgent, "用户名或密码错误");
@@ -203,6 +205,44 @@ public class WebAuthServiceImpl implements WebAuthService {
         return userVO;
     }
 
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void updateCurrentUser(WebUserProfileUpdateDTO webUserProfileUpdateDTO) {
+        Long userId = WebSecurityUtils.getCurrentUserId();
+        if (userId == null) {
+            throw new BusinessException(ResultCode.UNAUTHORIZED, "未登录");
+        }
+
+        UserAccount user = userAccountMapper.selectById(userId);
+        if(user == null){
+            throw new BusinessException(ResultCode.UNAUTHORIZED,"用户不存在");
+        }
+
+        String nickname = webUserProfileUpdateDTO.getNickname() == null ? null : webUserProfileUpdateDTO.getNickname().trim();
+        String email = webUserProfileUpdateDTO.getEmail() == null ? null : webUserProfileUpdateDTO.getEmail().trim();
+        String phone = webUserProfileUpdateDTO.getPhone() == null ? null : webUserProfileUpdateDTO.getPhone().trim();
+        String avatar = webUserProfileUpdateDTO.getAvatar() == null ? null : webUserProfileUpdateDTO.getAvatar().trim();
+
+        if (webUserProfileUpdateDTO.getEmail() == null){
+            UserAccount existUser = userAccountMapper.selectOne(
+                    new LambdaQueryWrapper<UserAccount>()
+                            .eq(UserAccount::getEmail, email)
+                            .ne(UserAccount::getId, userId)
+                            .last("limit 1")
+            );
+            if (existUser != null) {
+                throw new BusinessException(ResultCode.PARAM_ERROR, "邮箱已被占用");
+            }
+        }
+        user.setNickname(nickname);
+        user.setEmail(email);
+        user.setPhone(phone);
+        user.setAvatar(avatar);
+        user.setUpdateTime(LocalDateTime.now());
+
+        userAccountMapper.updateById(user);
+    }
+
     private void validateRegisterDTO(WebRegisterDTO registerDTO) {
         if (!StrUtil.equals(registerDTO.getPassword(), registerDTO.getConfirmPassword())) {
             throw new BusinessException(ResultCode.PARAM_ERROR, "两次输入的密码不一致");
@@ -250,8 +290,8 @@ public class WebAuthServiceImpl implements WebAuthService {
         Object failCount = redisTemplate.opsForValue().get(RedisKeys.WEB_LOGIN_FAIL.key(username));
         if (failCount != null && Integer.parseInt(failCount.toString()) >= DEFAULT_MAX_LOGIN_FAIL_COUNT) {
             throw new BusinessException(
-                ResultCode.ACCOUNT_LOCKED,
-                "登录失败次数过多，账户已被锁定" + DEFAULT_LOCK_DURATION_MINUTES + "分钟"
+                    ResultCode.ACCOUNT_LOCKED,
+                    "登录失败次数过多，账户已被锁定" + DEFAULT_LOCK_DURATION_MINUTES + "分钟"
             );
         }
     }
@@ -270,10 +310,10 @@ public class WebAuthServiceImpl implements WebAuthService {
 
     private void storeRefreshToken(Long userId, String refreshToken) {
         redisTemplate.opsForValue().set(
-            RedisKeys.WEB_USER_REFRESH_TOKEN.key(userId.toString()),
-            refreshToken,
-            webJwtTokenProvider.getRefreshTokenExpirationMillis(),
-            TimeUnit.MILLISECONDS
+                RedisKeys.WEB_USER_REFRESH_TOKEN.key(userId.toString()),
+                refreshToken,
+                webJwtTokenProvider.getRefreshTokenExpirationMillis(),
+                TimeUnit.MILLISECONDS
         );
     }
 
