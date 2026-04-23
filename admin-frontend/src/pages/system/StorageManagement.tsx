@@ -13,12 +13,11 @@ import { Separator } from '@/components/ui/separator'
 import { useToast } from '@/hooks/use-toast'
 import { Upload, RefreshCw, Trash2, Eye, FolderOpen, FileText, Image, Copy, ExternalLink } from 'lucide-react'
 import { getFiles } from '@/api/generated/files/files'
-import type { BucketFileVO } from '@/api/generated/model'
+import type { AdminFile } from '@/api/generated/model'
 import { AXIOS_INSTANCE } from '@/api/custom-instance'
 import { TableSkeleton } from '@/components/skeletons'
 
-// 后端 BucketFileVO 含 url 字段，但 generated 类型未更新，扩展补齐
-type FileVO = BucketFileVO & { url?: string }
+type FileVO = AdminFile
 
 const filesApi = getFiles()
 
@@ -66,9 +65,9 @@ export default function StorageManagement() {
   const fetchFiles = useCallback(async () => {
     setLoading(true)
     try {
-      const res = await filesApi.listFiles({ prefix: prefix || undefined })
+      const res = await filesApi.listFiles({ pageNum: 1, pageSize: 200, keyword: prefix || undefined, status: 'active' })
       if (res.code === 200 && res.data) {
-        setFiles(res.data as FileVO[])
+        setFiles(res.data.records || [])
       }
     } catch {
       toast({ title: '获取文件列表失败', variant: 'destructive' })
@@ -89,7 +88,7 @@ export default function StorageManagement() {
       formData.append('file', file)
       const res = await AXIOS_INSTANCE.post('/api/admin/files/upload', formData, {
         headers: { 'Content-Type': 'multipart/form-data' },
-        params: { directory: prefix || undefined },
+        params: { category: 'general' },
       })
       if (res.data?.code === 200) {
         toast({ title: '上传成功' })
@@ -106,10 +105,10 @@ export default function StorageManagement() {
   }
 
   const handleDelete = async () => {
-    if (!deleteTarget?.objectName) return
+    if (!deleteTarget?.id) return
     setDeleting(true)
     try {
-      const res = await filesApi.deleteFile({ objectName: deleteTarget.objectName })
+      const res = await filesApi.deleteFilePermanently(deleteTarget.id)
       if (res.code === 200) {
         toast({ title: '删除成功' })
         setDeleteTarget(null)
@@ -195,7 +194,7 @@ export default function StorageManagement() {
                     <TableCell className="py-2.5 font-medium">{f.fileName}</TableCell>
                     <TableCell className="py-2.5 font-mono text-xs text-muted-foreground truncate max-w-xs" title={f.objectName}>{f.objectName}</TableCell>
                     <TableCell className="text-center py-2.5 text-sm">{formatSize(f.size)}</TableCell>
-                    <TableCell className="text-center py-2.5 text-sm">{f.lastModified?.replace('T', ' ').substring(0, 19) || '-'}</TableCell>
+                    <TableCell className="text-center py-2.5 text-sm">{formatDateTime(f.updateTime || f.createTime)}</TableCell>
                     <TableCell className="text-center py-2.5">
                       <div className="flex justify-center gap-1">
                         <Button variant="ghost" size="icon" className="h-7 w-7" title="查看详情" onClick={() => openDetail(f)}>
@@ -285,7 +284,7 @@ export default function StorageManagement() {
                 )}
 
                 <span className="text-muted-foreground whitespace-nowrap">修改时间</span>
-                <span>{detailFile.lastModified?.replace('T', ' ').substring(0, 19) || '-'}</span>
+                <span>{formatDateTime(detailFile.updateTime || detailFile.createTime)}</span>
               </div>
 
               {/* 操作按钮 */}
@@ -324,4 +323,8 @@ export default function StorageManagement() {
       </Dialog>
     </div>
   )
+}
+
+function formatDateTime(value?: string): string {
+  return value?.replace('T', ' ').substring(0, 19) || '-'
 }
