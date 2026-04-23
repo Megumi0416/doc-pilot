@@ -1,16 +1,14 @@
 package com.docpilot.web.controller;
 
 import com.docpilot.common.R;
+import com.docpilot.web.model.dto.WebUserProfileUpdateDTO;
 import com.docpilot.web.model.vo.WebUserVO;
 import com.docpilot.web.service.WebAuthService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestHeader;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.*;
 
 @RestController
 @RequestMapping("/api/v1/auth")
@@ -31,5 +29,12 @@ public class WebAuthController {
     @Operation(operationId = "getCurrentWebUser", summary = "获取当前前台用户信息")
     public R<WebUserVO> getCurrentUser() {
         return R.ok(webAuthService.getCurrentUser());
+    }
+
+    @PutMapping("/me")
+    @Operation(operationId = "updateCurrentWebUser", summary = "修改当前前台用户基本信息")
+    public R updateCurrentUser(@RequestBody @Valid WebUserProfileUpdateDTO webUserProfileUpdateDTO){
+        webAuthService.updateCurrentUser(webUserProfileUpdateDTO);
+        return R.ok();
     }
 }
