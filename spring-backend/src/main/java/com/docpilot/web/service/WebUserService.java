@@ -1,6 +1,6 @@
 package com.docpilot.web.service;
 
-import com.docpilot.web.model.entity.UserAccount;
+import com.docpilot.domain.user.model.entity.UserAccount;
 import com.docpilot.web.security.WebUserPrincipal;
 
 public interface WebUserService {

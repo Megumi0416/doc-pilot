@@ -1,7 +1,7 @@
-package com.docpilot.web.mapper;
+package com.docpilot.domain.user.mapper;
 
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
-import com.docpilot.web.model.entity.UserLoginLog;
+import com.docpilot.domain.user.model.entity.UserLoginLog;
 import org.apache.ibatis.annotations.Mapper;
 
 @Mapper

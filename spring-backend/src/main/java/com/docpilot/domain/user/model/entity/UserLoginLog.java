@@ -1,4 +1,4 @@
-package com.docpilot.web.model.entity;
+package com.docpilot.domain.user.model.entity;
 
 import com.baomidou.mybatisplus.annotation.TableName;
 import com.docpilot.common.BaseEntity;

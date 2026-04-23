@@ -1,6 +1,6 @@
 package com.docpilot.web.security;
 
-import com.docpilot.web.model.entity.UserAccount;
+import com.docpilot.domain.user.model.entity.UserAccount;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.userdetails.UserDetails;
 
