@@ -440,3 +440,35 @@ INSERT INTO "public"."admin_user_permission_override" ("id","user_id","permissio
 INSERT INTO "public"."admin_user_role" ("id","user_id","role_id","is_deleted","create_time","update_time") VALUES (1,3,1,1,'2026-03-22 15:12:19','2026-03-22 15:23:22'),(2,3,2,1,'2026-03-22 15:16:08','2026-03-22 15:23:22'),(3,3,2,1,'2026-03-22 15:23:22','2026-03-22 15:53:40'),(6,3,2,1,'2026-03-22 15:53:40','2026-03-22 15:54:12'),(7,3,1,1,'2026-03-22 15:53:40','2026-03-22 15:54:12'),(8,3,2,0,'2026-03-22 15:54:12','2026-03-22 15:54:12'),(4,4,3,1,'2026-03-22 15:37:06','2026-03-22 15:37:06'),(5,4,4,1,'2026-03-22 15:37:06','2026-03-22 15:37:06'),(9,4,2,1,'2026-03-23 10:40:27','2026-03-23 10:40:27'),(10,4,2,1,'2026-03-23 10:41:46','2026-03-23 10:41:46'),(11,4,3,1,'2026-03-23 10:41:46','2026-03-23 10:41:46'),(12,4,4,1,'2026-03-23 10:41:46','2026-03-23 10:41:46'),(13,4,2,1,'2026-03-23 10:53:36','2026-03-23 10:53:36'),(14,4,2,1,'2026-03-23 10:53:45','2026-03-23 10:53:45'),(15,4,3,1,'2026-03-23 10:53:45','2026-03-23 10:53:45'),(16,4,2,1,'2026-03-23 10:53:54','2026-03-23 10:53:54'),(17,4,3,1,'2026-03-23 10:53:54','2026-03-23 10:53:54'),(18,4,4,1,'2026-03-23 10:53:54','2026-03-23 10:53:54'),(19,4,2,0,'2026-03-23 10:54:02','2026-03-23 10:54:02'),(20,5,2,1,'2026-03-26 10:12:02','2026-03-26 10:12:02'),(21,5,4,0,'2026-03-26 14:42:59','2026-03-26 14:42:59') ON CONFLICT("id") DO UPDATE SET "user_id" = EXCLUDED."user_id","role_id" = EXCLUDED."role_id","is_deleted" = EXCLUDED."is_deleted","create_time" = EXCLUDED."create_time","update_time" = EXCLUDED."update_time";
 -- public.flyway_schema_history DML
 INSERT INTO "public"."flyway_schema_history" ("installed_rank","version","description","type","script","checksum","installed_by","installed_on","execution_time","success") VALUES (1,'1','init schema','SQL','V1__init_schema.sql',-1869100329,'postgres','2026-03-19 13:31:04',609,true),(2,'2','add update time to admin login log','SQL','V2__add_update_time_to_admin_login_log.sql',2086555764,'postgres','2026-03-20 17:42:59',122,true),(3,'3','rbac extension','SQL','V3__rbac_extension.sql',1219101571,'postgres','2026-03-20 20:27:54',158,true),(4,'4','init permissions','SQL','V4__init_permissions.sql',-312775466,'postgres','2026-03-20 20:27:54',79,true),(5,'5','add missing update time','SQL','V5__add_missing_update_time.sql',-454840408,'postgres','2026-03-21 12:33:48',62,true),(6,'6','fix group key and indexes','SQL','V6__fix_group_key_and_indexes.sql',791531670,'postgres','2026-03-22 13:54:07',198,true),(7,'7','init menus','SQL','V7__init_menus.sql',893320532,'postgres','2026-03-23 09:50:19',93,true),(8,'8','add update time to log tables','SQL','V8__add_update_time_to_log_tables.sql',-1267859690,'postgres','2026-03-23 15:45:41',131,true),(9,'9','add publisher to admin notice','SQL','V9__add_publisher_to_admin_notice.sql',601830686,'postgres','2026-03-24 15:41:41',57,true),(10,'10','add system config','SQL','V10__add_system_config.sql',-625112604,'postgres','2026-03-25 01:20:01',95,true),(11,'11','remove session timeout config','SQL','V11__remove_session_timeout_config.sql',-621573718,'postgres','2026-03-25 01:32:28',36,true),(12,'12','file center and task scheduler','SQL','V12__file_center_and_task_scheduler.sql',-1617468385,'postgres','2026-03-25 14:34:54',180,true) ON CONFLICT("installed_rank") DO UPDATE SET "version" = EXCLUDED."version","description" = EXCLUDED."description","type" = EXCLUDED."type","script" = EXCLUDED."script","checksum" = EXCLUDED."checksum","installed_by" = EXCLUDED."installed_by","installed_on" = EXCLUDED."installed_on","execution_time" = EXCLUDED."execution_time","success" = EXCLUDED."success";
+
+-- Sync serial sequences after importing rows with explicit ids.
+DO $$
+DECLARE
+    rec RECORD;
+    max_id BIGINT;
+BEGIN
+    FOR rec IN
+        SELECT
+            table_schema,
+            table_name,
+            column_name,
+            pg_get_serial_sequence(format('%I.%I', table_schema, table_name), column_name) AS sequence_name
+        FROM information_schema.columns
+        WHERE table_schema = 'public'
+          AND column_name = 'id'
+          AND column_default LIKE 'nextval(%'
+    LOOP
+        IF rec.sequence_name IS NULL THEN
+            CONTINUE;
+        END IF;
+
+        EXECUTE format('SELECT MAX(%I) FROM %I.%I', rec.column_name, rec.table_schema, rec.table_name)
+            INTO max_id;
+
+        IF max_id IS NULL THEN
+            EXECUTE format('SELECT setval(%L::regclass, 1, false)', rec.sequence_name);
+        ELSE
+            EXECUTE format('SELECT setval(%L::regclass, %s, true)', rec.sequence_name, max_id);
+        END IF;
+    END LOOP;
+END $$;
