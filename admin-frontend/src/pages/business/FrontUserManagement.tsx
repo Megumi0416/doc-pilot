@@ -14,6 +14,7 @@ import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from '@/components/ui/select'
 import { Switch } from '@/components/ui/switch'
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import { useToast } from '@/hooks/use-toast'
 import { TableSkeleton } from '@/components/skeletons'
 import { getFrontUsers } from '@/api/generated/front-users/front-users'
@@ -311,6 +312,7 @@ export default function FrontUserManagement() {
               <TableHeader>
                 <TableRow className="bg-muted/50">
                   <TableHead className="w-14 text-center h-10">ID</TableHead>
+                  <TableHead className="w-16 text-center">头像</TableHead>
                   <TableHead className="text-center">用户名</TableHead>
                   <TableHead className="text-center">昵称</TableHead>
                   <TableHead className="text-center">邮箱</TableHead>
@@ -323,12 +325,17 @@ export default function FrontUserManagement() {
               </TableHeader>
               <TableBody>
                 {loading ? (
-                  <TableRow><TableCell colSpan={9} className="p-0"><TableSkeleton rows={5} cols={9} /></TableCell></TableRow>
+                  <TableRow><TableCell colSpan={10} className="p-0"><TableSkeleton rows={5} cols={10} /></TableCell></TableRow>
                 ) : users.length === 0 ? (
-                  <TableRow><TableCell colSpan={9} className="text-center py-12 text-muted-foreground">暂无数据</TableCell></TableRow>
+                  <TableRow><TableCell colSpan={10} className="text-center py-12 text-muted-foreground">暂无数据</TableCell></TableRow>
                 ) : users.map((user, i) => (
                   <TableRow key={user.id} className={i % 2 === 0 ? 'bg-background' : 'bg-muted/20'}>
                     <TableCell className="text-center font-mono text-sm py-3">{user.id}</TableCell>
+                    <TableCell className="py-3">
+                      <div className="flex justify-center">
+                        <UserAvatar user={user} />
+                      </div>
+                    </TableCell>
                     <TableCell className="text-center font-medium py-3">{user.username}</TableCell>
                     <TableCell className="text-center py-3">{user.nickname || '-'}</TableCell>
                     <TableCell className="text-center py-3">{user.email || '-'}</TableCell>
@@ -427,6 +434,13 @@ export default function FrontUserManagement() {
             <div className="py-8 text-center text-muted-foreground">加载中...</div>
           ) : detail ? (
             <div className="space-y-5 py-2">
+              <div className="flex items-center gap-3 rounded-lg border bg-muted/20 p-3">
+                <UserAvatar user={detail} className="size-12" />
+                <div>
+                  <div className="font-medium">{detail.nickname || detail.username || '-'}</div>
+                  <div className="text-sm text-muted-foreground">{detail.username || '-'}</div>
+                </div>
+              </div>
               <div className="grid grid-cols-2 gap-3 text-sm">
                 <InfoItem label="用户名" value={detail.username} />
                 <InfoItem label="昵称" value={detail.nickname} />
@@ -495,6 +509,16 @@ export default function FrontUserManagement() {
         </DialogContent>
       </Dialog>
     </div>
+  )
+}
+
+function UserAvatar({ user, className = 'size-8' }: { user: FrontUserVO; className?: string }) {
+  const displayName = user.nickname || user.username || 'U'
+  return (
+    <Avatar className={className}>
+      <AvatarImage src={user.avatar || ''} alt={displayName} />
+      <AvatarFallback className="text-xs">{displayName.slice(0, 2).toUpperCase()}</AvatarFallback>
+    </Avatar>
   )
 }
 
