@@ -6,6 +6,7 @@ import Axios, {
 import { clearAuthSession, getAuthSession, saveAuthSession } from '@/utils/auth-session'
 
 const WEB_REFRESH_TOKEN_URL = '/api/v1/public/auth/refresh'
+const REFRESHABLE_STATUS = new Set([401, 403])
 
 export const AXIOS_INSTANCE = Axios.create({
   baseURL: '',
@@ -50,17 +51,26 @@ function redirectToExpiredAuth() {
   }
 }
 
+function isWebProtectedApi(url?: string) {
+  return Boolean(url?.startsWith('/api/v1/') && !url.startsWith('/api/v1/public/'))
+}
+
 AXIOS_INSTANCE.interceptors.response.use(
   (response) => response,
   async (error: AxiosError) => {
     const originalRequest = error.config as InternalAxiosRequestConfig & { _retry?: boolean }
+    const status = error.response?.status
 
-    if (error.response?.status !== 401) {
+    if (!status || !REFRESHABLE_STATUS.has(status)) {
       return Promise.reject(error)
     }
 
     if (originalRequest.url === WEB_REFRESH_TOKEN_URL) {
       redirectToExpiredAuth()
+      return Promise.reject(error)
+    }
+
+    if (!isWebProtectedApi(originalRequest.url)) {
       return Promise.reject(error)
     }
 

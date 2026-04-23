@@ -2,7 +2,11 @@ package com.docpilot.infra.security;
 
 import com.docpilot.admin.security.JwtAuthenticationFilter;
 import com.docpilot.admin.security.PermissionAuthorizationFilter;
+import com.docpilot.common.R;
+import com.docpilot.common.ResultCode;
 import com.docpilot.web.security.WebJwtAuthenticationFilter;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -24,6 +28,7 @@ public class SecurityConfig {
     private final JwtAuthenticationFilter jwtAuthenticationFilter;
     private final PermissionAuthorizationFilter permissionAuthorizationFilter;
     private final WebJwtAuthenticationFilter webJwtAuthenticationFilter;
+    private final ObjectMapper objectMapper;
 
     @Bean
     public AuthenticationManager authenticationManager(AuthenticationConfiguration authConfig) throws Exception {
@@ -73,6 +78,11 @@ public class SecurityConfig {
                 .requestMatchers(SecurityPathConstants.WEB_PUBLIC_PATHS).permitAll()
                 .requestMatchers(SecurityPathConstants.WEB_AUTH_PUBLIC_PATHS).permitAll()
                 .anyRequest().authenticated())
+            .exceptionHandling(exception -> exception
+                .authenticationEntryPoint((request, response, authException) ->
+                    writeJsonError(response, HttpServletResponse.SC_UNAUTHORIZED, ResultCode.UNAUTHORIZED, "未登录或登录已过期"))
+                .accessDeniedHandler((request, response, accessDeniedException) ->
+                    writeJsonError(response, HttpServletResponse.SC_FORBIDDEN, ResultCode.FORBIDDEN, "无权限访问")))
             .addFilterBefore(webJwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class)
             .cors(cors -> {});
         return http.build();
@@ -89,5 +99,14 @@ public class SecurityConfig {
                 .anyRequest().denyAll())
             .cors(cors -> {});
         return http.build();
+    }
+
+    private void writeJsonError(HttpServletResponse response,
+                                int status,
+                                ResultCode resultCode,
+                                String message) throws java.io.IOException {
+        response.setStatus(status);
+        response.setContentType("application/json;charset=UTF-8");
+        response.getWriter().write(objectMapper.writeValueAsString(R.error(resultCode, message)));
     }
 }
