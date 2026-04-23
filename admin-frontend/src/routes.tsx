@@ -15,6 +15,7 @@ import FileCenter from "@/pages/system/FileCenter"
 import TaskCenter from "@/pages/system/TaskCenter"
 import OnlineUsers from "@/pages/monitor/OnlineUsers"
 import SystemSettings from "@/pages/system/SystemSettings"
+import FrontUserManagement from "@/pages/business/FrontUserManagement"
 
 export interface RouteConfig {
   path: string
@@ -44,5 +45,6 @@ export const appRoutes: RouteConfig[] = [
   { path: "/system/tasks", title: "调度中心", icon: "Clock", element: <TaskCenter /> },
   { path: "/monitor/online", title: "在线用户", icon: "Monitor", element: <OnlineUsers /> },
   { path: "/system/settings", title: "系统设置", icon: "Settings", element: <SystemSettings /> },
+  { path: "/business/front-users", title: "前台用户", icon: "Users", element: <FrontUserManagement /> },
   { path: "/profile", title: "个人中心", icon: "User", element: <Profile /> },
 ]
