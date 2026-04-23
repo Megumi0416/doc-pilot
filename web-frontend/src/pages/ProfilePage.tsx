@@ -1,4 +1,4 @@
-import { type FormEvent, useEffect, useState } from 'react'
+import { type ChangeEvent, type FormEvent, useEffect, useRef, useState } from 'react'
 import { useOutletContext } from 'react-router-dom'
 import {
   UserIcon,
@@ -10,9 +10,11 @@ import {
   ImageIcon,
   Loader2Icon,
   SaveIcon,
+  UploadCloudIcon,
   XIcon,
 } from 'lucide-react'
 import { getWebAuth } from '@/api/generated/web-auth/web-auth'
+import { getWebFiles } from '@/api/generated/web-files/web-files'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
@@ -21,6 +23,7 @@ import { Separator } from '@/components/ui/separator'
 import type { WebUserProfileUpdateDTO, WebUserVO } from '@/api/generated/model'
 
 const webAuthApi = getWebAuth()
+const webFilesApi = getWebFiles()
 
 interface WorkspaceContext {
   user?: WebUserVO
@@ -79,9 +82,11 @@ export function ProfilePage() {
   const { user, onUserChange } = useOutletContext<WorkspaceContext>()
   const [isEditing, setIsEditing] = useState(false)
   const [isSaving, setIsSaving] = useState(false)
+  const [isUploadingAvatar, setIsUploadingAvatar] = useState(false)
   const [form, setForm] = useState<ProfileFormState>(() => createFormState(user))
   const [formError, setFormError] = useState<string | null>(null)
   const [successMessage, setSuccessMessage] = useState<string | null>(null)
+  const avatarInputRef = useRef<HTMLInputElement | null>(null)
 
   useEffect(() => {
     if (!isEditing) {
@@ -112,6 +117,38 @@ export function ProfilePage() {
     setForm(createFormState(user))
     setIsEditing(false)
     setFormError(null)
+  }
+
+  async function handleAvatarUpload(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0]
+    event.target.value = ''
+
+    if (!file) {
+      return
+    }
+
+    if (!file.type.startsWith('image/')) {
+      setFormError('请选择图片文件作为头像')
+      return
+    }
+
+    setIsUploadingAvatar(true)
+    setFormError(null)
+    setSuccessMessage(null)
+
+    try {
+      const response = await webFilesApi.uploadWebAvatar(file)
+      if (response.code !== 200 || !response.data?.url) {
+        throw new Error(response.message || '头像上传失败，请稍后重试')
+      }
+
+      updateFormField('avatar', response.data.url)
+      setSuccessMessage('头像已上传，保存资料后生效')
+    } catch (error) {
+      setFormError(error instanceof Error ? error.message : '头像上传失败，请稍后重试')
+    } finally {
+      setIsUploadingAvatar(false)
+    }
   }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -253,12 +290,46 @@ export function ProfilePage() {
 
                 <label className="flex flex-col gap-2 text-sm font-medium text-foreground">
                   头像地址
-                  <Input
-                    value={form.avatar}
-                    maxLength={255}
-                    placeholder="https://example.com/avatar.png"
-                    onChange={(event) => updateFormField('avatar', event.target.value)}
-                  />
+                  <div className="flex flex-col gap-3 rounded-xl border border-border bg-background p-4 sm:flex-row sm:items-center">
+                    <Avatar className="size-16 ring-2 ring-border">
+                      <AvatarImage src={form.avatar} alt={displayName} />
+                      <AvatarFallback className="bg-primary text-lg font-bold text-primary-foreground">
+                        {userInitial}
+                      </AvatarFallback>
+                    </Avatar>
+                    <div className="min-w-0 flex-1">
+                      <Input
+                        value={form.avatar}
+                        maxLength={255}
+                        placeholder="https://example.com/avatar.png"
+                        onChange={(event) => updateFormField('avatar', event.target.value)}
+                      />
+                      <p className="mt-2 text-xs font-normal text-muted-foreground">
+                        支持 jpg/png/gif/webp，上传成功后点击保存资料才会正式生效
+                      </p>
+                    </div>
+                    <input
+                      ref={avatarInputRef}
+                      type="file"
+                      accept="image/jpeg,image/png,image/gif,image/webp"
+                      className="hidden"
+                      onChange={(event) => void handleAvatarUpload(event)}
+                    />
+                    <Button
+                      type="button"
+                      variant="outline"
+                      className="shrink-0 gap-1.5"
+                      disabled={isUploadingAvatar || isSaving}
+                      onClick={() => avatarInputRef.current?.click()}
+                    >
+                      {isUploadingAvatar ? (
+                        <Loader2Icon className="size-4 animate-spin" />
+                      ) : (
+                        <UploadCloudIcon className="size-4" />
+                      )}
+                      {isUploadingAvatar ? '上传中...' : '上传头像'}
+                    </Button>
+                  </div>
                 </label>
               </div>
 
