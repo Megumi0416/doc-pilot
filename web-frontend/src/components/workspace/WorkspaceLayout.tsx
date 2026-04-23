@@ -42,6 +42,11 @@ export function WorkspaceLayout() {
   const [user, setUser] = useState<WebUserVO | undefined>(session?.user)
   const [isLoggingOut, setIsLoggingOut] = useState(false)
 
+  function handleUserChange(nextUser: WebUserVO) {
+    setUser(nextUser)
+    updateSessionUser(nextUser)
+  }
+
   useEffect(() => {
     let active = true
 
@@ -89,7 +94,7 @@ export function WorkspaceLayout() {
         />
         <SidebarInset>
           <InsetHeader />
-          <Outlet context={{ user }} />
+          <Outlet context={{ user, onUserChange: handleUserChange }} />
         </SidebarInset>
       </SidebarProvider>
     </TooltipProvider>

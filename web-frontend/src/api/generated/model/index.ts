@@ -7,6 +7,8 @@
  */
 
 export * from './oAuthLoginDTO';
+export * from './r';
+export * from './rData';
 export * from './rString';
 export * from './rVoid';
 export * from './rVoidData';
@@ -18,4 +20,5 @@ export * from './webLoginDTO';
 export * from './webLoginVO';
 export * from './webRefreshTokenDTO';
 export * from './webRegisterDTO';
+export * from './webUserProfileUpdateDTO';
 export * from './webUserVO';

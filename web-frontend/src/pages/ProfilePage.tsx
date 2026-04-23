@@ -1,3 +1,4 @@
+import { type FormEvent, useEffect, useState } from 'react'
 import { useOutletContext } from 'react-router-dom'
 import {
   UserIcon,
@@ -6,15 +7,31 @@ import {
   ShieldIcon,
   CalendarIcon,
   EditIcon,
+  ImageIcon,
+  Loader2Icon,
+  SaveIcon,
+  XIcon,
 } from 'lucide-react'
+import { getWebAuth } from '@/api/generated/web-auth/web-auth'
 import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import { Badge } from '@/components/ui/badge'
 import { Separator } from '@/components/ui/separator'
-import type { WebUserVO } from '@/api/generated/model'
+import type { WebUserProfileUpdateDTO, WebUserVO } from '@/api/generated/model'
+
+const webAuthApi = getWebAuth()
 
 interface WorkspaceContext {
   user?: WebUserVO
+  onUserChange: (user: WebUserVO) => void
+}
+
+interface ProfileFormState {
+  nickname: string
+  email: string
+  phone: string
+  avatar: string
 }
 
 function InfoRow({
@@ -41,11 +58,105 @@ function InfoRow({
   )
 }
 
+function createFormState(user?: WebUserVO): ProfileFormState {
+  return {
+    nickname: user?.nickname ?? '',
+    email: user?.email ?? '',
+    phone: user?.phone ?? '',
+    avatar: user?.avatar ?? '',
+  }
+}
+
+function isValidEmail(email: string) {
+  if (!email) {
+    return true
+  }
+
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)
+}
+
 export function ProfilePage() {
-  const { user } = useOutletContext<WorkspaceContext>()
+  const { user, onUserChange } = useOutletContext<WorkspaceContext>()
+  const [isEditing, setIsEditing] = useState(false)
+  const [isSaving, setIsSaving] = useState(false)
+  const [form, setForm] = useState<ProfileFormState>(() => createFormState(user))
+  const [formError, setFormError] = useState<string | null>(null)
+  const [successMessage, setSuccessMessage] = useState<string | null>(null)
+
+  useEffect(() => {
+    if (!isEditing) {
+      setForm(createFormState(user))
+    }
+  }, [isEditing, user])
 
   const userInitial = user?.nickname?.charAt(0) ?? user?.username?.charAt(0) ?? 'U'
   const displayName = user?.nickname ?? user?.username ?? '用户'
+
+  function updateFormField(field: keyof ProfileFormState, value: string) {
+    setForm((current) => ({
+      ...current,
+      [field]: value,
+    }))
+    setFormError(null)
+    setSuccessMessage(null)
+  }
+
+  function startEditing() {
+    setForm(createFormState(user))
+    setIsEditing(true)
+    setFormError(null)
+    setSuccessMessage(null)
+  }
+
+  function cancelEditing() {
+    setForm(createFormState(user))
+    setIsEditing(false)
+    setFormError(null)
+  }
+
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+
+    const payload: WebUserProfileUpdateDTO = {
+      nickname: form.nickname.trim(),
+      email: form.email.trim(),
+      phone: form.phone.trim(),
+      avatar: form.avatar.trim(),
+    }
+
+    if (!isValidEmail(payload.email ?? '')) {
+      setFormError('请输入正确的邮箱地址')
+      return
+    }
+
+    setIsSaving(true)
+    setFormError(null)
+    setSuccessMessage(null)
+
+    try {
+      const response = await webAuthApi.updateCurrentWebUser(payload)
+      if (response.code !== 200) {
+        throw new Error(response.message || '保存失败，请稍后重试')
+      }
+
+      const currentUserResponse = await webAuthApi.getCurrentWebUser()
+      const nextUser =
+        currentUserResponse.code === 200 && currentUserResponse.data
+          ? currentUserResponse.data
+          : {
+              ...user,
+              ...payload,
+            }
+
+      onUserChange(nextUser)
+      setIsEditing(false)
+      setSuccessMessage('资料已更新')
+    } catch (error) {
+      setFormError(error instanceof Error ? error.message : '保存失败，请稍后重试')
+    } finally {
+      setIsSaving(false)
+    }
+  }
 
   return (
     <div className="flex flex-1 flex-col overflow-auto">
@@ -78,24 +189,120 @@ export function ProfilePage() {
                   {user?.email ?? '暂无邮箱'}
                 </p>
               </div>
-              <Button variant="outline" size="sm" className="shrink-0 gap-1.5">
-                <EditIcon className="size-3.5" />
-                编辑资料
-              </Button>
+              {!isEditing && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="shrink-0 gap-1.5"
+                  onClick={startEditing}
+                >
+                  <EditIcon className="size-3.5" />
+                  编辑资料
+                </Button>
+              )}
             </div>
           </div>
 
-          <div className="px-8 py-2">
-            <h3 className="mb-1 mt-4 text-sm font-semibold text-foreground">基本信息</h3>
+          {successMessage && !isEditing && (
+            <div className="mx-8 mt-6 rounded-xl border border-ring/20 bg-ring/5 px-4 py-3 text-sm text-ring">
+              {successMessage}
+            </div>
+          )}
 
-            <InfoRow icon={UserIcon} label="用户名" value={user?.username} />
-            <Separator />
-            <InfoRow icon={UserIcon} label="昵称" value={user?.nickname} />
-            <Separator />
-            <InfoRow icon={MailIcon} label="邮箱" value={user?.email} />
-            <Separator />
-            <InfoRow icon={PhoneIcon} label="手机号" value={user?.phone} />
-          </div>
+          {isEditing ? (
+            <form onSubmit={(event) => void handleSubmit(event)} className="px-8 py-6">
+              <div className="mb-6">
+                <h3 className="text-sm font-semibold text-foreground">编辑基本信息</h3>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  修改后会同步更新当前登录会话中的用户资料
+                </p>
+              </div>
+
+              <div className="flex flex-col gap-5">
+                <label className="flex flex-col gap-2 text-sm font-medium text-foreground">
+                  昵称
+                  <Input
+                    value={form.nickname}
+                    maxLength={50}
+                    placeholder="请输入昵称"
+                    onChange={(event) => updateFormField('nickname', event.target.value)}
+                  />
+                </label>
+
+                <label className="flex flex-col gap-2 text-sm font-medium text-foreground">
+                  邮箱
+                  <Input
+                    type="email"
+                    value={form.email}
+                    maxLength={100}
+                    placeholder="name@example.com"
+                    aria-invalid={formError?.includes('邮箱') || undefined}
+                    onChange={(event) => updateFormField('email', event.target.value)}
+                  />
+                </label>
+
+                <label className="flex flex-col gap-2 text-sm font-medium text-foreground">
+                  手机号
+                  <Input
+                    value={form.phone}
+                    maxLength={20}
+                    placeholder="请输入手机号"
+                    onChange={(event) => updateFormField('phone', event.target.value)}
+                  />
+                </label>
+
+                <label className="flex flex-col gap-2 text-sm font-medium text-foreground">
+                  头像地址
+                  <Input
+                    value={form.avatar}
+                    maxLength={255}
+                    placeholder="https://example.com/avatar.png"
+                    onChange={(event) => updateFormField('avatar', event.target.value)}
+                  />
+                </label>
+              </div>
+
+              {formError && (
+                <p className="mt-4 rounded-xl border border-destructive/20 bg-destructive/10 px-4 py-3 text-sm text-destructive">
+                  {formError}
+                </p>
+              )}
+
+              <div className="mt-6 flex flex-wrap items-center justify-end gap-3">
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={cancelEditing}
+                  disabled={isSaving}
+                >
+                  <XIcon className="size-4" />
+                  取消
+                </Button>
+                <Button type="submit" disabled={isSaving}>
+                  {isSaving ? (
+                    <Loader2Icon className="size-4 animate-spin" />
+                  ) : (
+                    <SaveIcon className="size-4" />
+                  )}
+                  {isSaving ? '保存中...' : '保存修改'}
+                </Button>
+              </div>
+            </form>
+          ) : (
+            <div className="px-8 py-2">
+              <h3 className="mb-1 mt-4 text-sm font-semibold text-foreground">基本信息</h3>
+
+              <InfoRow icon={UserIcon} label="用户名" value={user?.username} />
+              <Separator />
+              <InfoRow icon={UserIcon} label="昵称" value={user?.nickname} />
+              <Separator />
+              <InfoRow icon={MailIcon} label="邮箱" value={user?.email} />
+              <Separator />
+              <InfoRow icon={PhoneIcon} label="手机号" value={user?.phone} />
+              <Separator />
+              <InfoRow icon={ImageIcon} label="头像地址" value={user?.avatar} />
+            </div>
+          )}
 
           <div className="px-8 pb-6 pt-2">
             <h3 className="mb-1 mt-4 text-sm font-semibold text-foreground">账户安全</h3>
