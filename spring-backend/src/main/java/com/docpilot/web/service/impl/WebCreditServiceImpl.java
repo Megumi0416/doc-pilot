@@ -21,12 +21,22 @@ import com.docpilot.web.service.WebCreditService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.BeanUtils;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDateTime;
 import java.util.List;
 
 @Service
 @RequiredArgsConstructor
 public class WebCreditServiceImpl implements WebCreditService {
+
+    private static final String CDK_STATUS_UNUSED = "unused";
+    private static final String CDK_STATUS_USED = "used";
+    private static final String CDK_STATUS_REVOKED = "revoked";
+    private static final String TX_TYPE_RECHARGE = "recharge";
+    private static final String TX_SOURCE_CDK = "cdk";
+    private static final String CDK_PREFIX = "DP";
+    private static final String CDK_ALLOWED_CHARS = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
 
     private final UserCreditMapper userCreditMapper;
     private final CreditTransactionMapper creditTransactionMapper;
@@ -40,8 +50,58 @@ public class WebCreditServiceImpl implements WebCreditService {
     }
 
     @Override
+    @Transactional(rollbackFor = Exception.class)
     public ActivateCdkResultVO activateCdk(ActivateCdkDTO activateCdkDTO) {
-        throw new UnsupportedOperationException("CDK激活能力尚未实现");
+        Long userId = requireCurrentUserId();
+        String normalizedCode = normalizeCdkCode(activateCdkDTO.getCode());
+
+        CdkCode cdkCode = cdkCodeMapper.selectOne(
+            new LambdaQueryWrapper<CdkCode>()
+                .eq(CdkCode::getCode, normalizedCode)
+                .eq(CdkCode::getIsDeleted, 0)
+                .last("limit 1")
+        );
+        validateCdkForActivation(cdkCode);
+
+        CdkCode updateTarget = new CdkCode();
+        updateTarget.setId(cdkCode.getId());
+        updateTarget.setStatus(CDK_STATUS_USED);
+        updateTarget.setUsedBy(userId);
+        updateTarget.setUsedTime(LocalDateTime.now());
+        int updatedRows = cdkCodeMapper.update(
+            updateTarget,
+            new LambdaQueryWrapper<CdkCode>()
+                .eq(CdkCode::getId, cdkCode.getId())
+                .eq(CdkCode::getStatus, CDK_STATUS_UNUSED)
+                .eq(CdkCode::getIsDeleted, 0)
+        );
+        if (updatedRows == 0) {
+            CdkCode latest = cdkCodeMapper.selectById(cdkCode.getId());
+            validateCdkForActivation(latest);
+            throw new BusinessException(ResultCode.PARAM_ERROR, "该激活码暂时不可用，请稍后重试");
+        }
+
+        UserCredit userCredit = getOrCreateUserCredit(userId);
+        long beforeBalance = defaultLong(userCredit.getBalance());
+        long credits = defaultLong(cdkCode.getCredits());
+        long afterBalance = beforeBalance + credits;
+
+        userCredit.setBalance(afterBalance);
+        userCredit.setTotalEarned(defaultLong(userCredit.getTotalEarned()) + credits);
+        userCreditMapper.updateById(userCredit);
+
+        CreditTransaction creditTransaction = new CreditTransaction();
+        creditTransaction.setUserId(userId);
+        creditTransaction.setType(TX_TYPE_RECHARGE);
+        creditTransaction.setAmount(credits);
+        creditTransaction.setBalanceBefore(beforeBalance);
+        creditTransaction.setBalanceAfter(afterBalance);
+        creditTransaction.setSource(TX_SOURCE_CDK);
+        creditTransaction.setReferenceId(normalizedCode);
+        creditTransaction.setDescription("CDK充值");
+        creditTransactionMapper.insert(creditTransaction);
+
+        return toActivateResultVO(credits, userCredit);
     }
 
     @Override
@@ -112,6 +172,48 @@ public class WebCreditServiceImpl implements WebCreditService {
         CreditTransactionVO vo = new CreditTransactionVO();
         BeanUtils.copyProperties(creditTransaction, vo);
         return vo;
+    }
+
+    private ActivateCdkResultVO toActivateResultVO(Long creditedAmount, UserCredit userCredit) {
+        ActivateCdkResultVO vo = new ActivateCdkResultVO();
+        vo.setCreditedAmount(defaultLong(creditedAmount));
+        vo.setBalance(defaultLong(userCredit.getBalance()));
+        vo.setTotalEarned(defaultLong(userCredit.getTotalEarned()));
+        vo.setTotalSpent(defaultLong(userCredit.getTotalSpent()));
+        return vo;
+    }
+
+    private void validateCdkForActivation(CdkCode cdkCode) {
+        if (cdkCode == null) {
+            throw new BusinessException(ResultCode.PARAM_ERROR, "无效的激活码");
+        }
+        if (StrUtil.equals(CDK_STATUS_USED, cdkCode.getStatus())) {
+            throw new BusinessException(ResultCode.PARAM_ERROR, "该激活码已被使用");
+        }
+        if (StrUtil.equals(CDK_STATUS_REVOKED, cdkCode.getStatus())) {
+            throw new BusinessException(ResultCode.PARAM_ERROR, "该激活码已失效");
+        }
+        if (!StrUtil.equals(CDK_STATUS_UNUSED, cdkCode.getStatus())) {
+            throw new BusinessException(ResultCode.PARAM_ERROR, "无效的激活码");
+        }
+    }
+
+    private String normalizeCdkCode(String rawCode) {
+        String compactCode = StrUtil.trimToEmpty(rawCode)
+            .replace(" ", "")
+            .replace("-", "")
+            .toUpperCase();
+        if (!compactCode.startsWith(CDK_PREFIX) || compactCode.length() != 14) {
+            throw new BusinessException(ResultCode.PARAM_ERROR, "无效的激活码");
+        }
+
+        String body = compactCode.substring(2);
+        for (char c : body.toCharArray()) {
+            if (CDK_ALLOWED_CHARS.indexOf(c) < 0) {
+                throw new BusinessException(ResultCode.PARAM_ERROR, "无效的激活码");
+            }
+        }
+        return CDK_PREFIX + "-" + body.substring(0, 4) + "-" + body.substring(4, 8) + "-" + body.substring(8, 12);
     }
 
     private long defaultLong(Long value) {
