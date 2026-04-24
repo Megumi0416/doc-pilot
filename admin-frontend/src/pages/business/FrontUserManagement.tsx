@@ -316,19 +316,17 @@ export default function FrontUserManagement() {
             <Table className="table-fixed">
               <TableHeader>
                 <TableRow className="bg-muted/50">
-                  <TableHead className="hidden w-14 text-center h-10 xl:table-cell">ID</TableHead>
-                  <TableHead className="hidden w-16 text-center 2xl:table-cell">头像</TableHead>
-                  <TableHead className="w-[9rem] text-center xl:hidden">用户</TableHead>
-                  <TableHead className="hidden w-[9rem] text-center xl:table-cell">用户名</TableHead>
-                  <TableHead className="hidden w-[8rem] text-center xl:table-cell">昵称</TableHead>
-                  <TableHead className="w-[10rem] text-center xl:hidden">联系方式</TableHead>
-                  <TableHead className="hidden w-[10rem] text-center xl:table-cell">邮箱</TableHead>
+                  <TableHead className="hidden w-14 text-center h-10 2xl:table-cell">ID</TableHead>
+                  <TableHead className="w-[9rem] text-center 2xl:hidden">用户</TableHead>
+                  <TableHead className="hidden w-[8rem] text-center 2xl:table-cell">用户名</TableHead>
+                  <TableHead className="hidden w-[7rem] text-center 2xl:table-cell">昵称</TableHead>
+                  <TableHead className="w-[9rem] text-center 2xl:hidden">联系方式</TableHead>
+                  <TableHead className="hidden w-[9rem] text-center 2xl:table-cell">邮箱</TableHead>
                   <TableHead className="hidden w-[8.5rem] text-center 2xl:table-cell">手机号</TableHead>
-                  <TableHead className="w-[7.5rem] text-center xl:w-[9rem] 2xl:w-[10rem]">第三方绑定</TableHead>
+                  <TableHead className="w-[7rem] text-center 2xl:w-[9rem]">第三方绑定</TableHead>
                   <TableHead className="w-24 text-center">积分余额</TableHead>
                   <TableHead className="w-20 text-center">状态</TableHead>
-                  <TableHead className="hidden w-[9rem] text-center 2xl:table-cell">最后登录</TableHead>
-                  <TableHead className="w-[9.5rem] text-center xl:w-40 2xl:w-44">操作</TableHead>
+                  <TableHead className="w-[11rem] text-center 2xl:w-48">操作</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -338,13 +336,8 @@ export default function FrontUserManagement() {
                   <TableRow><TableCell colSpan={11} className="text-center py-12 text-muted-foreground">暂无数据</TableCell></TableRow>
                 ) : users.map((user, i) => (
                   <TableRow key={user.id} className={i % 2 === 0 ? 'bg-background' : 'bg-muted/20'}>
-                    <TableCell className="hidden py-3 text-center font-mono text-sm xl:table-cell">{user.id}</TableCell>
-                    <TableCell className="hidden py-3 2xl:table-cell">
-                      <div className="flex justify-center">
-                        <UserAvatar user={user} />
-                      </div>
-                    </TableCell>
-                    <TableCell className="py-3 xl:hidden">
+                    <TableCell className="hidden py-3 text-center font-mono text-sm 2xl:table-cell">{user.id}</TableCell>
+                    <TableCell className="py-3 2xl:hidden">
                       <div className="space-y-0.5 text-center">
                         <div className="truncate font-medium" title={user.username || '-'}>
                           {user.username || '-'}
@@ -354,17 +347,17 @@ export default function FrontUserManagement() {
                         </div>
                       </div>
                     </TableCell>
-                    <TableCell className="hidden py-3 text-center font-medium xl:table-cell">
+                    <TableCell className="hidden py-3 text-center font-medium 2xl:table-cell">
                       <div className="mx-auto truncate" title={user.username || '-'}>
                         {user.username || '-'}
                       </div>
                     </TableCell>
-                    <TableCell className="hidden py-3 text-center xl:table-cell">
+                    <TableCell className="hidden py-3 text-center 2xl:table-cell">
                       <div className="mx-auto truncate" title={user.nickname || '-'}>
                         {user.nickname || '-'}
                       </div>
                     </TableCell>
-                    <TableCell className="py-3 xl:hidden">
+                    <TableCell className="py-3 2xl:hidden">
                       <div className="space-y-0.5 text-center">
                         <div className="truncate" title={user.email || user.phone || '-'}>
                           {user.email || user.phone || '-'}
@@ -376,7 +369,7 @@ export default function FrontUserManagement() {
                         ) : null}
                       </div>
                     </TableCell>
-                    <TableCell className="hidden py-3 text-center xl:table-cell">
+                    <TableCell className="hidden py-3 text-center 2xl:table-cell">
                       <div className="mx-auto truncate" title={user.email || '-'}>
                         {user.email || '-'}
                       </div>
@@ -387,7 +380,7 @@ export default function FrontUserManagement() {
                       </div>
                     </TableCell>
                     <TableCell className="text-center py-3">
-                      <div className="mx-auto flex max-w-[9rem] flex-wrap justify-center gap-1 xl:max-w-[10rem]">
+                      <div className="mx-auto flex max-w-[8rem] flex-wrap justify-center gap-1 2xl:max-w-[9rem]">
                         {(user.oauthProviders || []).length > 0 ? user.oauthProviders?.map((provider) => (
                           <Badge key={provider} variant="secondary" className="text-xs">{provider}</Badge>
                         )) : <span className="text-muted-foreground">未绑定</span>}
@@ -406,16 +399,15 @@ export default function FrontUserManagement() {
                     <TableCell className="text-center py-3">
                       {user.status === 1 ? <Badge className="bg-emerald-500 text-xs">正常</Badge> : <Badge variant="destructive" className="text-xs">禁用</Badge>}
                     </TableCell>
-                    <TableCell className="hidden py-3 text-center 2xl:table-cell">{formatTime(user.lastLoginTime)}</TableCell>
                     <TableCell className="text-center py-3">
-                      <div className="flex justify-center gap-0.5 xl:gap-1">
-                        <Button variant="ghost" size="icon" className="h-7 w-7 xl:h-8 xl:w-8" title="详情" onClick={() => user.id && openDetailDialog(user.id)}><Eye className="h-3 w-3 xl:h-3.5 xl:w-3.5" /></Button>
-                        <Button variant="ghost" size="icon" className="h-7 w-7 xl:h-8 xl:w-8" title="编辑" onClick={() => user.id && openEditDialog(user.id)}><Pencil className="h-3 w-3 xl:h-3.5 xl:w-3.5" /></Button>
-                        <Button variant="ghost" size="icon" className="h-7 w-7 xl:h-8 xl:w-8" title="重置密码" onClick={() => openPasswordDialog(user)}><KeyRound className="h-3 w-3 xl:h-3.5 xl:w-3.5" /></Button>
-                        <Button variant="ghost" size="icon" className="h-7 w-7 xl:h-8 xl:w-8" title={user.status === 1 ? '禁用' : '启用'} onClick={() => handleToggleStatus(user)}>
-                          {user.status === 1 ? <ShieldOff className="h-3 w-3 xl:h-3.5 xl:w-3.5" /> : <ShieldCheck className="h-3 w-3 xl:h-3.5 xl:w-3.5" />}
+                      <div className="mx-auto grid w-fit grid-cols-3 gap-0.5 2xl:flex 2xl:justify-center 2xl:gap-1">
+                        <Button variant="ghost" size="icon" className="h-7 w-7 2xl:h-8 2xl:w-8" title="详情" onClick={() => user.id && openDetailDialog(user.id)}><Eye className="h-3 w-3 2xl:h-3.5 2xl:w-3.5" /></Button>
+                        <Button variant="ghost" size="icon" className="h-7 w-7 2xl:h-8 2xl:w-8" title="编辑" onClick={() => user.id && openEditDialog(user.id)}><Pencil className="h-3 w-3 2xl:h-3.5 2xl:w-3.5" /></Button>
+                        <Button variant="ghost" size="icon" className="h-7 w-7 2xl:h-8 2xl:w-8" title="重置密码" onClick={() => openPasswordDialog(user)}><KeyRound className="h-3 w-3 2xl:h-3.5 2xl:w-3.5" /></Button>
+                        <Button variant="ghost" size="icon" className="h-7 w-7 2xl:h-8 2xl:w-8" title={user.status === 1 ? '禁用' : '启用'} onClick={() => handleToggleStatus(user)}>
+                          {user.status === 1 ? <ShieldOff className="h-3 w-3 2xl:h-3.5 2xl:w-3.5" /> : <ShieldCheck className="h-3 w-3 2xl:h-3.5 2xl:w-3.5" />}
                         </Button>
-                        <Button variant="ghost" size="icon" className="h-7 w-7 xl:h-8 xl:w-8" title="删除" onClick={() => { setDeletingUser(user); setDeleteOpen(true) }}><Trash2 className="h-3 w-3 text-destructive xl:h-3.5 xl:w-3.5" /></Button>
+                        <Button variant="ghost" size="icon" className="h-7 w-7 2xl:h-8 2xl:w-8" title="删除" onClick={() => { setDeletingUser(user); setDeleteOpen(true) }}><Trash2 className="h-3 w-3 text-destructive 2xl:h-3.5 2xl:w-3.5" /></Button>
                       </div>
                     </TableCell>
                   </TableRow>
