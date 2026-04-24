@@ -17,6 +17,7 @@ import OnlineUsers from "@/pages/monitor/OnlineUsers"
 import SystemSettings from "@/pages/system/SystemSettings"
 import FrontUserManagement from "@/pages/business/FrontUserManagement"
 import CreditCdkManagement from "@/pages/business/CreditCdkManagement"
+import CreditTransactions from "@/pages/business/CreditTransactions"
 
 export interface RouteConfig {
   path: string
@@ -48,5 +49,6 @@ export const appRoutes: RouteConfig[] = [
   { path: "/system/settings", title: "系统设置", icon: "Settings", element: <SystemSettings /> },
   { path: "/business/front-users", title: "前台用户", icon: "Users", element: <FrontUserManagement /> },
   { path: "/business/credit", title: "CDK管理", icon: "Ticket", element: <CreditCdkManagement /> },
+  { path: "/business/credit-transactions", title: "积分流水", icon: "ArrowLeftRight", element: <CreditTransactions /> },
   { path: "/profile", title: "个人中心", icon: "User", element: <Profile /> },
 ]
