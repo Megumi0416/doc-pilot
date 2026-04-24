@@ -213,22 +213,22 @@ Mapper 扫描无需额外配置，`@Mapper` 注解 + Spring Boot 自动扫描即
 | 方法 | 路径 | operationId | 说明 |
 |------|------|-------------|------|
 | POST | `/generate` | `generateCdkCodes` | 批量生成 CDK |
-| GET | `/` | `listCdkCodes` | CDK 列表（分页、筛选） |
-| GET | `/{id}` | `getCdkDetail` | CDK 详情 |
-| PATCH | `/{id}/revoke` | `revokeCdkCode` | 作废单个 CDK |
-| PATCH | `/batch-revoke` | `batchRevokeCdkCodes` | 批量作废 CDK |
+| GET | `/list` | `listCdkCodes` | CDK 列表（分页、筛选） |
+| GET | `/detail` | `getCdkDetail` | CDK 详情（`?id=xxx`） |
+| POST | `/revoke` | `revokeCdkCode` | 作废单个 CDK |
+| POST | `/batch-revoke` | `batchRevokeCdkCodes` | 批量作废 CDK |
 
 **积分流水** — 路径前缀：`/api/admin/credit-center/transactions`
 
 | 方法 | 路径 | operationId | 说明 |
 |------|------|-------------|------|
-| GET | `/` | `listCreditTransactions` | 积分流水列表（分页，支持按用户/类型/来源筛选） |
+| GET | `/list` | `listCreditTransactions` | 积分流水列表（分页，支持按用户/类型/来源筛选） |
 
 **用户积分操作** — 路径前缀：`/api/admin/credit-center/users`
 
 | 方法 | 路径 | operationId | 说明 |
 |------|------|-------------|------|
-| POST | `/{userId}/adjust` | `adjustUserCredit` | 管理员手动调整用户积分 |
+| POST | `/adjust` | `adjustUserCredit` | 管理员手动调整用户积分 |
 
 **积分流水列表接口参数：**
 
@@ -326,6 +326,10 @@ public class GenerateCdkDTO {
 @Data
 @Schema(description = "管理员调整积分请求")
 public class AdjustCreditDTO {
+
+    @NotNull
+    @Schema(description = "目标用户ID", example = "1")
+    private Long userId;
 
     @NotNull
     @Schema(description = "调整数量（正数增加，负数扣减）", example = "100")
