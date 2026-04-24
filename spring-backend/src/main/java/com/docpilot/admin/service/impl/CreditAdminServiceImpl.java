@@ -49,7 +49,9 @@ public class CreditAdminServiceImpl implements CreditAdminService {
     private static final String CDK_STATUS_REVOKED = "revoked";
     private static final String CDK_PREFIX = "DP";
     private static final String CDK_ALLOWED_CHARS = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
+    private static final String TX_TYPE_ADJUST = "adjust";
     private static final String TX_TYPE_REFUND = "refund";
+    private static final String TX_SOURCE_ADMIN = "admin";
     private static final String TX_SOURCE_CDK = "cdk";
     private static final DateTimeFormatter BATCH_TIME_FORMATTER = DateTimeFormatter.ofPattern("yyyyMMddHHmmss");
     private static final SecureRandom SECURE_RANDOM = new SecureRandom();
@@ -215,8 +217,47 @@ public class CreditAdminServiceImpl implements CreditAdminService {
     }
 
     @Override
+    @Transactional(rollbackFor = Exception.class)
+    @OperationLog(module = "积分中心", type = OperationType.UPDATE, description = "调整用户积分")
     public void adjustUserCredit(AdjustCreditDTO dto) {
-        throw new UnsupportedOperationException("管理员调整积分功能尚未实现");
+        Long adminUserId = requireCurrentAdminUserId();
+        UserAccount user = userAccountMapper.selectOne(
+            new LambdaQueryWrapper<UserAccount>()
+                .eq(UserAccount::getId, dto.getUserId())
+                .eq(UserAccount::getIsDeleted, 0)
+                .last("limit 1")
+        );
+        if (user == null) {
+            throw new BusinessException(ResultCode.NOT_FOUND, "前台用户不存在");
+        }
+        if (dto.getAmount() == null || dto.getAmount() == 0) {
+            throw new BusinessException(ResultCode.PARAM_ERROR, "调整数量不能为0");
+        }
+
+        UserCredit userCredit = getOrCreateUserCredit(dto.getUserId());
+        long beforeBalance = defaultLong(userCredit.getBalance());
+        long amount = dto.getAmount();
+        long afterBalance = beforeBalance + amount;
+        if (afterBalance < 0) {
+            throw new BusinessException(ResultCode.PARAM_ERROR, "用户积分余额不足");
+        }
+
+        userCredit.setBalance(afterBalance);
+        if (amount > 0) {
+            userCredit.setTotalEarned(defaultLong(userCredit.getTotalEarned()) + amount);
+        }
+        userCreditMapper.updateById(userCredit);
+
+        CreditTransaction transaction = new CreditTransaction();
+        transaction.setUserId(dto.getUserId());
+        transaction.setType(TX_TYPE_ADJUST);
+        transaction.setAmount(amount);
+        transaction.setBalanceBefore(beforeBalance);
+        transaction.setBalanceAfter(afterBalance);
+        transaction.setSource(TX_SOURCE_ADMIN);
+        transaction.setDescription(dto.getReason().trim());
+        transaction.setOperatorId(adminUserId);
+        creditTransactionMapper.insert(transaction);
     }
 
     private CdkCode getExistingCdk(Long id) {
