@@ -3,15 +3,18 @@ package com.docpilot.admin.service.impl;
 import cn.hutool.core.util.StrUtil;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.docpilot.admin.annotation.OperationLog;
 import com.docpilot.admin.mapper.AdminUserMapper;
 import com.docpilot.admin.model.dto.AdjustCreditDTO;
 import com.docpilot.admin.model.dto.GenerateCdkDTO;
 import com.docpilot.admin.model.entity.AdminUser;
+import com.docpilot.admin.model.enums.OperationType;
 import com.docpilot.admin.model.vo.CdkCodeVO;
 import com.docpilot.admin.model.vo.CdkDetailVO;
 import com.docpilot.admin.model.vo.CdkGenerateResultVO;
 import com.docpilot.admin.model.vo.CreditTransactionAdminVO;
 import com.docpilot.admin.service.CreditAdminService;
+import com.docpilot.admin.util.SecurityUtils;
 import com.docpilot.common.BusinessException;
 import com.docpilot.common.ResultCode;
 import com.docpilot.domain.credit.mapper.CdkCodeMapper;
@@ -24,18 +27,30 @@ import com.docpilot.domain.user.mapper.UserAccountMapper;
 import com.docpilot.domain.user.model.entity.UserAccount;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
+import java.security.SecureRandom;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-import java.util.Set;
 import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
 public class CreditAdminServiceImpl implements CreditAdminService {
+
+    private static final String CDK_STATUS_UNUSED = "unused";
+    private static final String CDK_STATUS_USED = "used";
+    private static final String CDK_STATUS_REVOKED = "revoked";
+    private static final String CDK_PREFIX = "DP";
+    private static final String CDK_ALLOWED_CHARS = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
+    private static final DateTimeFormatter BATCH_TIME_FORMATTER = DateTimeFormatter.ofPattern("yyyyMMddHHmmss");
+    private static final SecureRandom SECURE_RANDOM = new SecureRandom();
 
     private final CdkCodeMapper cdkCodeMapper;
     private final CreditTransactionMapper creditTransactionMapper;
@@ -44,8 +59,33 @@ public class CreditAdminServiceImpl implements CreditAdminService {
     private final AdminUserMapper adminUserMapper;
 
     @Override
+    @Transactional(rollbackFor = Exception.class)
+    @OperationLog(module = "积分中心", type = OperationType.CREATE, description = "生成CDK")
     public CdkGenerateResultVO generateCdkCodes(GenerateCdkDTO dto) {
-        throw new UnsupportedOperationException("CDK生成功能尚未实现");
+        Long adminUserId = requireCurrentAdminUserId();
+        String batchNo = buildBatchNo();
+        String remark = normalize(dto.getRemark());
+
+        List<String> codes = new ArrayList<>(dto.getCount());
+        for (int i = 0; i < dto.getCount(); i++) {
+            String code = generateUniqueCdkCode();
+            CdkCode cdkCode = new CdkCode();
+            cdkCode.setCode(code);
+            cdkCode.setCredits(dto.getCredits());
+            cdkCode.setStatus(CDK_STATUS_UNUSED);
+            cdkCode.setBatchNo(batchNo);
+            cdkCode.setCreatedBy(adminUserId);
+            cdkCode.setRemark(remark);
+            cdkCodeMapper.insert(cdkCode);
+            codes.add(code);
+        }
+
+        CdkGenerateResultVO vo = new CdkGenerateResultVO();
+        vo.setBatchNo(batchNo);
+        vo.setCount(dto.getCount());
+        vo.setCredits(dto.getCredits());
+        vo.setCodes(codes);
+        return vo;
     }
 
     @Override
@@ -180,6 +220,14 @@ public class CreditAdminServiceImpl implements CreditAdminService {
         return cdkCode;
     }
 
+    private Long requireCurrentAdminUserId() {
+        Long adminUserId = SecurityUtils.getCurrentUserId();
+        if (adminUserId == null) {
+            throw new BusinessException(ResultCode.UNAUTHORIZED, "未登录");
+        }
+        return adminUserId;
+    }
+
     private Map<Long, UserAccount> loadUserMap(List<Long> userIds) {
         List<Long> validIds = userIds.stream().filter(Objects::nonNull).distinct().toList();
         if (validIds.isEmpty()) {
@@ -263,6 +311,34 @@ public class CreditAdminServiceImpl implements CreditAdminService {
             return code;
         }
         return code.substring(0, 5) + "**-****-**" + code.substring(code.length() - 2);
+    }
+
+    private String buildBatchNo() {
+        return "B" + LocalDateTime.now().format(BATCH_TIME_FORMATTER);
+    }
+
+    private String generateUniqueCdkCode() {
+        for (int i = 0; i < 10; i++) {
+            String code = buildRandomCdkCode();
+            Long count = cdkCodeMapper.selectCount(
+                new LambdaQueryWrapper<CdkCode>()
+                    .eq(CdkCode::getCode, code)
+                    .eq(CdkCode::getIsDeleted, 0)
+            );
+            if (count == null || count == 0) {
+                return code;
+            }
+        }
+        throw new BusinessException(ResultCode.INTERNAL_SERVER_ERROR, "CDK生成失败，请稍后重试");
+    }
+
+    private String buildRandomCdkCode() {
+        StringBuilder body = new StringBuilder(12);
+        for (int i = 0; i < 12; i++) {
+            int index = SECURE_RANDOM.nextInt(CDK_ALLOWED_CHARS.length());
+            body.append(CDK_ALLOWED_CHARS.charAt(index));
+        }
+        return CDK_PREFIX + "-" + body.substring(0, 4) + "-" + body.substring(4, 8) + "-" + body.substring(8, 12);
     }
 
     private String normalize(String value) {
