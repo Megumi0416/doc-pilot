@@ -21,6 +21,8 @@ export interface FrontUserVO {
   oauthProviders?: string[];
   /** 第三方绑定数量 */
   oauthBindingCount?: number;
+  /** 用户积分余额 */
+  creditBalance?: number;
   /** 最后登录时间 */
   lastLoginTime?: string;
   /** 创建时间 */
