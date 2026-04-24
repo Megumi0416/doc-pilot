@@ -264,7 +264,7 @@ export default function FrontUserManagement() {
   const totalPages = Math.max(1, Math.ceil(total / pageSize))
 
   return (
-    <div className="space-y-6 max-w-7xl mx-auto">
+    <div className="mx-auto max-w-[1400px] space-y-6">
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-3xl font-bold tracking-tight">前台用户</h1>
@@ -309,21 +309,21 @@ export default function FrontUserManagement() {
           </div>
         </CardHeader>
         <CardContent className="p-0">
-          <div className="border rounded-lg overflow-hidden mx-4 mb-4">
-            <Table>
+          <div className="mx-4 mb-4 overflow-hidden rounded-lg border">
+            <Table className="table-fixed">
               <TableHeader>
                 <TableRow className="bg-muted/50">
                   <TableHead className="w-14 text-center h-10">ID</TableHead>
-                  <TableHead className="w-16 text-center">头像</TableHead>
-                  <TableHead className="text-center">用户名</TableHead>
-                  <TableHead className="text-center">昵称</TableHead>
-                  <TableHead className="text-center">邮箱</TableHead>
-                  <TableHead className="text-center">手机号</TableHead>
-                  <TableHead className="text-center">第三方绑定</TableHead>
-                  <TableHead className="text-center">积分余额</TableHead>
+                  <TableHead className="hidden w-16 text-center min-[1700px]:table-cell">头像</TableHead>
+                  <TableHead className="w-[9rem] text-center">用户名</TableHead>
+                  <TableHead className="w-[8rem] text-center">昵称</TableHead>
+                  <TableHead className="w-[10.5rem] text-center">邮箱</TableHead>
+                  <TableHead className="hidden w-[8.5rem] text-center min-[1450px]:table-cell">手机号</TableHead>
+                  <TableHead className="w-[10.5rem] text-center">第三方绑定</TableHead>
+                  <TableHead className="w-[5.5rem] text-center">积分余额</TableHead>
                   <TableHead className="w-20 text-center">状态</TableHead>
-                  <TableHead className="text-center">最后登录</TableHead>
-                  <TableHead className="w-48 text-center">操作</TableHead>
+                  <TableHead className="hidden w-[9rem] text-center min-[1700px]:table-cell">最后登录</TableHead>
+                  <TableHead className="w-40 text-center">操作</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -334,17 +334,33 @@ export default function FrontUserManagement() {
                 ) : users.map((user, i) => (
                   <TableRow key={user.id} className={i % 2 === 0 ? 'bg-background' : 'bg-muted/20'}>
                     <TableCell className="text-center font-mono text-sm py-3">{user.id}</TableCell>
-                    <TableCell className="py-3">
+                    <TableCell className="hidden py-3 min-[1700px]:table-cell">
                       <div className="flex justify-center">
                         <UserAvatar user={user} />
                       </div>
                     </TableCell>
-                    <TableCell className="text-center font-medium py-3">{user.username}</TableCell>
-                    <TableCell className="text-center py-3">{user.nickname || '-'}</TableCell>
-                    <TableCell className="text-center py-3">{user.email || '-'}</TableCell>
-                    <TableCell className="text-center py-3">{user.phone || '-'}</TableCell>
+                    <TableCell className="py-3 text-center font-medium">
+                      <div className="mx-auto truncate" title={user.username || '-'}>
+                        {user.username || '-'}
+                      </div>
+                    </TableCell>
+                    <TableCell className="py-3 text-center">
+                      <div className="mx-auto truncate" title={user.nickname || '-'}>
+                        {user.nickname || '-'}
+                      </div>
+                    </TableCell>
+                    <TableCell className="py-3 text-center">
+                      <div className="mx-auto truncate" title={user.email || '-'}>
+                        {user.email || '-'}
+                      </div>
+                    </TableCell>
+                    <TableCell className="hidden py-3 text-center min-[1450px]:table-cell">
+                      <div className="mx-auto truncate" title={user.phone || '-'}>
+                        {user.phone || '-'}
+                      </div>
+                    </TableCell>
                     <TableCell className="text-center py-3">
-                      <div className="flex flex-wrap justify-center gap-1">
+                      <div className="mx-auto flex max-w-[10rem] flex-wrap justify-center gap-1">
                         {(user.oauthProviders || []).length > 0 ? user.oauthProviders?.map((provider) => (
                           <Badge key={provider} variant="secondary" className="text-xs">{provider}</Badge>
                         )) : <span className="text-muted-foreground">未绑定</span>}
@@ -363,9 +379,9 @@ export default function FrontUserManagement() {
                     <TableCell className="text-center py-3">
                       {user.status === 1 ? <Badge className="bg-emerald-500 text-xs">正常</Badge> : <Badge variant="destructive" className="text-xs">禁用</Badge>}
                     </TableCell>
-                    <TableCell className="text-center py-3">{formatTime(user.lastLoginTime)}</TableCell>
+                    <TableCell className="hidden py-3 text-center min-[1700px]:table-cell">{formatTime(user.lastLoginTime)}</TableCell>
                     <TableCell className="text-center py-3">
-                      <div className="flex justify-center gap-1">
+                      <div className="flex justify-center gap-0.5 xl:gap-1">
                         <Button variant="ghost" size="icon" className="h-8 w-8" title="详情" onClick={() => user.id && openDetailDialog(user.id)}><Eye className="w-3.5 h-3.5" /></Button>
                         <Button variant="ghost" size="icon" className="h-8 w-8" title="编辑" onClick={() => user.id && openEditDialog(user.id)}><Pencil className="w-3.5 h-3.5" /></Button>
                         <Button variant="ghost" size="icon" className="h-8 w-8" title="重置密码" onClick={() => openPasswordDialog(user)}><KeyRound className="w-3.5 h-3.5" /></Button>
@@ -382,9 +398,9 @@ export default function FrontUserManagement() {
           </div>
 
           {total > 0 && (
-            <div className="flex items-center justify-between px-4 pb-4">
+            <div className="flex flex-col gap-3 px-4 pb-4 sm:flex-row sm:items-center sm:justify-between">
               <div className="text-sm text-muted-foreground">共 {total} 条，第 {current}/{totalPages} 页</div>
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2 sm:justify-end">
                 <Select value={String(pageSize)} onValueChange={(v) => { setPageSize(Number(v)); setCurrent(1) }}>
                   <SelectTrigger className="w-28 h-8"><SelectValue /></SelectTrigger>
                   <SelectContent>
