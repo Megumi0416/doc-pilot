@@ -4,6 +4,7 @@
 
 - `admin` 后台管理端接口
 - `web` 业务端接口
+- `domain` 跨端共享的核心业务模型
 - `common` 公共协议与异常
 - `infra` 基础设施与安全路径约定
 
@@ -45,6 +46,7 @@ src/main/java/com/docpilot/
 ├── BackendApplication.java
 ├── admin/
 ├── common/
+├── domain/
 ├── infra/
 └── web/
 ```
@@ -53,6 +55,7 @@ src/main/java/com/docpilot/
 
 - `BackendApplication` 是唯一的真实根启动类，负责扫描整个 `com.docpilot`
 - `admin` 和 `web` 是两个业务边界，不是两个独立服务
+- `domain` 放被 admin/web 同时使用的核心业务模型（实体 + Mapper）
 - `common` 只放真正通用的协议与异常
 - `infra` 放基础设施，不放业务模型
 
@@ -60,18 +63,20 @@ src/main/java/com/docpilot/
 
 推荐依赖方向必须保持如下：
 
-- `admin -> common / infra`
-- `web -> common / infra`
-- `common` 不依赖 `admin`、`web`
+- `admin -> domain / common / infra`
+- `web -> domain / common / infra`
+- `domain -> common`（仅继承 `BaseEntity` 等基类）
+- `common` 不依赖 `admin`、`web`、`domain`
 - `infra` 不依赖具体业务模块
 
 禁止：
 
 - `web` 依赖 `admin`
 - `admin` 依赖 `web`
-- 将后台专属 DTO/VO/权限模型抽到 `common`
+- `domain` 依赖 `admin` 或 `web`
+- 将后台专属 DTO/VO/权限模型抽到 `common` 或 `domain`
 
-如果未来出现“订单”“平台用户”“文章”等真正被 `admin` 和 `web` 同时使用的核心业务模型，**优先新增 `domain/` 包**，不要塞进 `common/`。
+如果未来出现”订单””文章”等真正被 `admin` 和 `web` 同时使用的核心业务模型，**放入 `domain/` 包**（已有 `domain/user/` 和 `domain/credit/` 作为范例），不要塞进 `common/`。
 
 ## 目录说明
 
@@ -301,6 +306,61 @@ admin/
 - 只放无状态工具
 - 如工具已具备跨 admin/web 复用价值或属于存储/网络/序列化等基础设施，应优先迁往 `common` 或 `infra`
 - 禁止直接操作数据库
+
+## domain 包结构
+
+`domain` 放被 `admin` 和 `web` 同时使用的核心业务模型。每个业务领域一个子包，内部包含实体和 Mapper。
+
+```text
+domain/
+├── user/
+│   ├── model/
+│   │   └── entity/
+│   │       ├── UserAccount.java
+│   │       ├── UserLoginLog.java
+│   │       └── UserOAuthProvider.java
+│   └── mapper/
+│       ├── UserAccountMapper.java
+│       ├── UserLoginLogMapper.java
+│       └── UserOAuthProviderMapper.java
+└── credit/
+    ├── model/
+    │   └── entity/
+    │       ├── UserCredit.java
+    │       ├── CreditTransaction.java
+    │       └── CdkCode.java
+    └── mapper/
+        ├── UserCreditMapper.java
+        ├── CreditTransactionMapper.java
+        └── CdkCodeMapper.java
+```
+
+### 什么放 domain
+
+- 被 admin 和 web 两端同时使用的**实体**和**Mapper**
+- 典型场景：前台用户（admin 管理 + web 登录）、积分（admin 生成 CDK + web 激活）
+
+### 什么不放 domain
+
+- DTO / VO：属于各端的接口契约，放在各自的 `admin/model/` 或 `web/model/` 下
+- Service：业务逻辑属于各端，admin 和 web 各自实现
+- Controller：接口属于各端
+- 仅被单端使用的实体（如 `AdminUser`、`AdminRole`）：继续放在 `admin/model/entity/`
+
+### 规范
+
+- 每个业务领域一个子包（如 `domain/user/`、`domain/credit/`），不要把所有实体平铺在 `domain/` 根下
+- 实体继承 `com.docpilot.common.BaseEntity`
+- Mapper 标注 `@Mapper` 注解，Spring Boot 自动扫描即可覆盖
+- `type-aliases-package` 已配置通配符 `com.docpilot.domain.**.model.entity`，新增 domain 子包无需修改配置
+- domain 层只放纯数据访问（实体 + Mapper），不放业务逻辑、不放 Service
+
+### 新增 domain 子包流程
+
+1. 创建 `domain/{领域名}/model/entity/` 和 `domain/{领域名}/mapper/`
+2. 实体继承 `BaseEntity`，Mapper 继承 `BaseMapper<T>` 并标注 `@Mapper`
+3. 无需修改 `application.yml`（通配符已覆盖）
+4. admin/web 各自的 Service 注入 domain Mapper 使用
 
 ## web 包结构
 
@@ -548,11 +608,12 @@ Redis Key 前缀统一定义在 `common/redis/RedisKeys`，后台当前使用其
 
 ### 共享业务模型怎么处理
 
-如果未来 admin 与 web 需要共享“订单”“平台用户”“文章”等核心业务对象：
+当 admin 与 web 需要共享核心业务对象（如用户、积分、订单、文章）时：
 
-- 优先新增 `domain/`
-- 不要放进 `common/`
-- 更不要放在 `admin/` 或 `web/` 里再跨边界引用
+- 实体 + Mapper 放 `domain/{领域名}/`（已落地，当前有 `domain/user/` 和 `domain/credit/`）
+- DTO / VO / Service / Controller 仍放各自的 `admin/` 或 `web/` 下
+- 不要放进 `common/`（common 只放技术协议）
+- 不要放在 `admin/` 或 `web/` 里再跨边界引用
 
 ## Git 提交规范
 
