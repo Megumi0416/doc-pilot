@@ -12,6 +12,7 @@ module.exports = {
       prettier: true,
       baseUrl: '',
       override: {
+        header: false,
         mutator: {
           path: './src/api/custom-instance.ts',
           name: 'customInstance',
