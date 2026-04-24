@@ -5,6 +5,7 @@ import { AuthPage } from './pages/AuthPage'
 import { OAuthCallbackPage } from './pages/OAuthCallbackPage'
 import { WorkspaceHomePage } from './pages/WorkspaceHomePage'
 import { ProfilePage } from './pages/ProfilePage'
+import { RechargePage } from './pages/RechargePage'
 import { WorkspaceLayout } from './components/workspace/WorkspaceLayout'
 
 function ProtectedRoute() {
@@ -45,6 +46,7 @@ export const router = createBrowserRouter([
         children: [
           { index: true, element: <WorkspaceHomePage /> },
           { path: 'profile', element: <ProfilePage /> },
+          { path: 'recharge', element: <RechargePage /> },
         ],
       },
     ],
