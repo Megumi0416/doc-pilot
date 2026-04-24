@@ -14,6 +14,8 @@ import com.docpilot.admin.model.vo.FrontUserVO;
 import com.docpilot.admin.service.FrontUserAdminService;
 import com.docpilot.common.BusinessException;
 import com.docpilot.common.ResultCode;
+import com.docpilot.domain.credit.mapper.UserCreditMapper;
+import com.docpilot.domain.credit.model.entity.UserCredit;
 import com.docpilot.domain.user.mapper.UserAccountMapper;
 import com.docpilot.domain.user.mapper.UserOAuthProviderMapper;
 import com.docpilot.domain.user.model.entity.UserAccount;
@@ -38,6 +40,7 @@ public class FrontUserAdminServiceImpl implements FrontUserAdminService {
 
     private final UserAccountMapper userAccountMapper;
     private final UserOAuthProviderMapper userOAuthProviderMapper;
+    private final UserCreditMapper userCreditMapper;
     private final PasswordEncoder passwordEncoder;
 
     @Override
@@ -84,15 +87,19 @@ public class FrontUserAdminServiceImpl implements FrontUserAdminService {
         Map<Long, List<UserOAuthProvider>> bindings = loadBindings(userPage.getRecords().stream()
             .map(UserAccount::getId)
             .toList());
-        return toFrontUserPage(userPage, bindings);
+        Map<Long, UserCredit> creditMap = loadCredits(userPage.getRecords().stream()
+            .map(UserAccount::getId)
+            .toList());
+        return toFrontUserPage(userPage, bindings, creditMap);
     }
 
     @Override
     public FrontUserDetailVO getFrontUserDetail(Long id) {
         UserAccount user = getExistingUser(id);
         List<UserOAuthProvider> bindings = loadBindings(List.of(id)).getOrDefault(id, Collections.emptyList());
+        UserCredit userCredit = loadCredits(List.of(id)).get(id);
         FrontUserDetailVO vo = new FrontUserDetailVO();
-        fillFrontUserVO(vo, user, bindings);
+        fillFrontUserVO(vo, user, bindings, userCredit);
         vo.setOauthBindings(bindings.stream().map(this::toBindingVO).toList());
         return vo;
     }
@@ -126,7 +133,7 @@ public class FrontUserAdminServiceImpl implements FrontUserAdminService {
         user.setAvatar(normalize(dto.getAvatar()));
         user.setStatus(normalizeStatus(dto.getStatus()));
         userAccountMapper.insert(user);
-        return toFrontUserVO(user, Collections.emptyList());
+        return toFrontUserVO(user, Collections.emptyList(), null);
     }
 
     @Override
@@ -152,7 +159,8 @@ public class FrontUserAdminServiceImpl implements FrontUserAdminService {
         }
         userAccountMapper.updateById(user);
         List<UserOAuthProvider> bindings = loadBindings(List.of(id)).getOrDefault(id, Collections.emptyList());
-        return toFrontUserVO(user, bindings);
+        UserCredit userCredit = loadCredits(List.of(id)).get(id);
+        return toFrontUserVO(user, bindings, userCredit);
     }
 
     @Override
@@ -260,21 +268,51 @@ public class FrontUserAdminServiceImpl implements FrontUserAdminService {
         );
     }
 
-    private Page<FrontUserVO> toFrontUserPage(Page<UserAccount> userPage, Map<Long, List<UserOAuthProvider>> bindings) {
+    private Map<Long, UserCredit> loadCredits(List<Long> userIds) {
+        List<Long> validIds = userIds.stream().filter(Objects::nonNull).distinct().toList();
+        if (validIds.isEmpty()) {
+            return Collections.emptyMap();
+        }
+        return userCreditMapper.selectList(
+            new LambdaQueryWrapper<UserCredit>()
+                .in(UserCredit::getUserId, validIds)
+                .eq(UserCredit::getIsDeleted, 0)
+        ).stream().collect(Collectors.toMap(
+            UserCredit::getUserId,
+            credit -> credit,
+            (left, right) -> left,
+            LinkedHashMap::new
+        ));
+    }
+
+    private Page<FrontUserVO> toFrontUserPage(
+        Page<UserAccount> userPage,
+        Map<Long, List<UserOAuthProvider>> bindings,
+        Map<Long, UserCredit> creditMap
+    ) {
         Page<FrontUserVO> voPage = new Page<>(userPage.getCurrent(), userPage.getSize(), userPage.getTotal());
         voPage.setRecords(userPage.getRecords().stream()
-            .map(user -> toFrontUserVO(user, bindings.getOrDefault(user.getId(), Collections.emptyList())))
+            .map(user -> toFrontUserVO(
+                user,
+                bindings.getOrDefault(user.getId(), Collections.emptyList()),
+                creditMap.get(user.getId())
+            ))
             .toList());
         return voPage;
     }
 
-    private FrontUserVO toFrontUserVO(UserAccount user, List<UserOAuthProvider> bindings) {
+    private FrontUserVO toFrontUserVO(UserAccount user, List<UserOAuthProvider> bindings, UserCredit userCredit) {
         FrontUserVO vo = new FrontUserVO();
-        fillFrontUserVO(vo, user, bindings);
+        fillFrontUserVO(vo, user, bindings, userCredit);
         return vo;
     }
 
-    private void fillFrontUserVO(FrontUserVO vo, UserAccount user, List<UserOAuthProvider> bindings) {
+    private void fillFrontUserVO(
+        FrontUserVO vo,
+        UserAccount user,
+        List<UserOAuthProvider> bindings,
+        UserCredit userCredit
+    ) {
         BeanUtils.copyProperties(user, vo);
         List<String> providers = bindings.stream()
             .map(UserOAuthProvider::getProvider)
@@ -283,6 +321,7 @@ public class FrontUserAdminServiceImpl implements FrontUserAdminService {
             .toList();
         vo.setOauthProviders(providers);
         vo.setOauthBindingCount(bindings.size());
+        vo.setCreditBalance(userCredit == null || userCredit.getBalance() == null ? 0L : userCredit.getBalance());
     }
 
     private FrontUserOAuthBindingVO toBindingVO(UserOAuthProvider binding) {
