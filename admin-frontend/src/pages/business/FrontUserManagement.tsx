@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import {
   Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
 } from '@/components/ui/table'
@@ -19,7 +20,7 @@ import { useToast } from '@/hooks/use-toast'
 import { TableSkeleton } from '@/components/skeletons'
 import { getFrontUsers } from '@/api/generated/front-users/front-users'
 import type { FrontUserDetailVO, FrontUserVO } from '@/api/generated/model'
-import { Eye, KeyRound, Pencil, Plus, RefreshCw, Search, ShieldCheck, ShieldOff, Trash2 } from 'lucide-react'
+import { ArrowUpRight, Eye, KeyRound, Pencil, Plus, RefreshCw, Search, ShieldCheck, ShieldOff, Trash2 } from 'lucide-react'
 
 const frontUsersApi = getFrontUsers()
 
@@ -44,6 +45,7 @@ const initialFormData: FormData = {
 }
 
 export default function FrontUserManagement() {
+  const navigate = useNavigate()
   const { toast } = useToast()
   const [users, setUsers] = useState<FrontUserVO[]>([])
   const [loading, setLoading] = useState(false)
@@ -318,6 +320,7 @@ export default function FrontUserManagement() {
                   <TableHead className="text-center">邮箱</TableHead>
                   <TableHead className="text-center">手机号</TableHead>
                   <TableHead className="text-center">第三方绑定</TableHead>
+                  <TableHead className="text-center">积分余额</TableHead>
                   <TableHead className="w-20 text-center">状态</TableHead>
                   <TableHead className="text-center">最后登录</TableHead>
                   <TableHead className="w-48 text-center">操作</TableHead>
@@ -325,9 +328,9 @@ export default function FrontUserManagement() {
               </TableHeader>
               <TableBody>
                 {loading ? (
-                  <TableRow><TableCell colSpan={10} className="p-0"><TableSkeleton rows={5} cols={10} /></TableCell></TableRow>
+                  <TableRow><TableCell colSpan={11} className="p-0"><TableSkeleton rows={5} cols={11} /></TableCell></TableRow>
                 ) : users.length === 0 ? (
-                  <TableRow><TableCell colSpan={10} className="text-center py-12 text-muted-foreground">暂无数据</TableCell></TableRow>
+                  <TableRow><TableCell colSpan={11} className="text-center py-12 text-muted-foreground">暂无数据</TableCell></TableRow>
                 ) : users.map((user, i) => (
                   <TableRow key={user.id} className={i % 2 === 0 ? 'bg-background' : 'bg-muted/20'}>
                     <TableCell className="text-center font-mono text-sm py-3">{user.id}</TableCell>
@@ -346,6 +349,16 @@ export default function FrontUserManagement() {
                           <Badge key={provider} variant="secondary" className="text-xs">{provider}</Badge>
                         )) : <span className="text-muted-foreground">未绑定</span>}
                       </div>
+                    </TableCell>
+                    <TableCell className="text-center py-3">
+                      <button
+                        type="button"
+                        className="inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-sm font-medium text-foreground transition-colors hover:bg-muted"
+                        onClick={() => user.id && navigate(`/business/credit-transactions?userId=${user.id}`)}
+                      >
+                        <span>{user.creditBalance ?? 0}</span>
+                        <ArrowUpRight className="h-3.5 w-3.5 text-muted-foreground" />
+                      </button>
                     </TableCell>
                     <TableCell className="text-center py-3">
                       {user.status === 1 ? <Badge className="bg-emerald-500 text-xs">正常</Badge> : <Badge variant="destructive" className="text-xs">禁用</Badge>}
