@@ -219,6 +219,9 @@ spring-backend/src/main/java/com/docpilot/
 - Controller/DTO/VO 字段完整标注 `@Schema`
 - `admin` 后台 Controller 方法必须添加稳定的 `operationId`，`web` 业务端按需添加
 - admin 与 web 的接口按边界归类
+- **仅允许 GET 和 POST 两种 HTTP 方法**，禁止 PUT / PATCH / DELETE
+- **严禁使用路径参数（`@PathVariable`）**，所有参数通过 `@RequestParam`（GET）或 `@RequestBody`（POST）传递
+- 详细规范见 `spring-backend/AGENTS.md` 中的"Controller 接口开发规范"章节
 
 ### 后端 OpenAPI 注解要点
 

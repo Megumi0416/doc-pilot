@@ -477,6 +477,72 @@ admin 的自定义过滤器虽然是 Spring Bean，但**禁止作为全局 servl
 - `com.docpilot.common.BusinessException`
 - `com.docpilot.common.PageResult`
 
+## Controller 接口开发规范
+
+### HTTP 方法
+
+全站（admin + web）仅允许使用以下两种 HTTP 方法：
+
+- `GET` — 查询类操作（列表、详情、导出等）
+- `POST` — 写入类操作（创建、更新、删除、状态变更、批量操作等）
+
+禁止使用 `PUT`、`PATCH`、`DELETE` 等其他方法。
+
+### 路径参数
+
+**严禁在 URL 路径中使用路径变量（`@PathVariable`）**。所有参数一律通过 `@RequestParam`（GET）或 `@RequestBody`（POST）传递。
+
+禁止：
+
+```java
+// 禁止 — 路径参数
+@GetMapping("/{id}")
+public R<UserVO> getDetail(@PathVariable("id") Long id)
+
+// 禁止 — 正则路径参数
+@GetMapping("/{id:\\d+}/oauth-bindings")
+public R<List<OAuthBindingVO>> listBindings(@PathVariable("id") Long id)
+
+// 禁止 — PUT/PATCH/DELETE
+@PutMapping("/{id}")
+@PatchMapping("/{id}/status")
+@DeleteMapping("/{id}")
+```
+
+正确：
+
+```java
+// 查询详情 — GET + RequestParam
+@GetMapping("/detail")
+public R<UserVO> getDetail(@RequestParam("id") Long id)
+
+// 查询子资源 — GET + RequestParam
+@GetMapping("/oauth-bindings")
+public R<List<OAuthBindingVO>> listBindings(@RequestParam("userId") Long userId)
+
+// 创建 — POST + RequestBody
+@PostMapping("/create")
+public R<UserVO> create(@RequestBody @Valid CreateUserDTO dto)
+
+// 更新 — POST + RequestBody（DTO 中包含 id）
+@PostMapping("/update")
+public R<UserVO> update(@RequestBody @Valid UpdateUserDTO dto)
+
+// 删除 — POST + RequestBody 或 RequestParam
+@PostMapping("/delete")
+public R<Void> delete(@RequestParam("id") Long id)
+
+// 批量删除 — POST + RequestBody
+@PostMapping("/batch-delete")
+public R<Void> batchDelete(@RequestBody List<Long> ids)
+
+// 状态变更 — POST + RequestBody
+@PostMapping("/update-status")
+public R<Void> updateStatus(@RequestBody @Valid UpdateStatusDTO dto)
+```
+
+> 说明：现有代码中仍存在使用 `@PathVariable`、`PUT`、`PATCH`、`DELETE` 的旧接口，后续新增接口必须遵守本规范，旧接口在重构时逐步迁移。
+
 ## admin 端开发观念（保留并继续执行）
 
 ### MVC 分层原则
