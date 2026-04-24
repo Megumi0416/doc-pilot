@@ -264,8 +264,8 @@ export default function FrontUserManagement() {
   const totalPages = Math.max(1, Math.ceil(total / pageSize))
 
   return (
-    <div className="mx-auto max-w-[1400px] space-y-6">
-      <div className="flex items-center justify-between">
+    <div className="mx-auto max-w-7xl space-y-6">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <div>
           <h1 className="text-3xl font-bold tracking-tight">前台用户</h1>
           <p className="text-muted-foreground mt-1">管理面向外部用户的账号，并查看第三方账号绑定</p>
@@ -275,10 +275,13 @@ export default function FrontUserManagement() {
 
       <Card>
         <CardHeader className="pb-4">
-          <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-            <CardTitle className="text-lg">用户列表</CardTitle>
-            <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-              <div className="relative w-full sm:w-64">
+          <div className="flex flex-col gap-4 xl:flex-row xl:items-start xl:justify-between">
+            <div>
+              <CardTitle className="text-lg">用户列表</CardTitle>
+              <p className="mt-1 text-sm text-muted-foreground">紧凑布局下会自动收起头像、最后登录等低优先级字段。</p>
+            </div>
+            <div className="grid min-w-0 gap-3 md:grid-cols-2 xl:grid-cols-[minmax(0,16rem)_11rem_8rem_auto]">
+              <div className="relative min-w-0">
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
                 <Input
                   placeholder="搜索用户名/昵称/邮箱/手机号"
@@ -292,17 +295,17 @@ export default function FrontUserManagement() {
                 placeholder="绑定来源，如 github"
                 value={providerFilter}
                 onChange={(e) => { setProviderFilter(e.target.value); setCurrent(1) }}
-                className="h-9 sm:w-44"
+                className="h-9 w-full"
               />
               <Select value={statusFilter} onValueChange={(v) => { setStatusFilter(v); setCurrent(1) }}>
-                <SelectTrigger className="h-9 sm:w-32"><SelectValue /></SelectTrigger>
+                <SelectTrigger className="h-9 w-full"><SelectValue /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value="all">全部状态</SelectItem>
                   <SelectItem value="1">正常</SelectItem>
                   <SelectItem value="0">禁用</SelectItem>
                 </SelectContent>
               </Select>
-              <Button variant="outline" size="sm" onClick={fetchUsers} disabled={loading}>
+              <Button variant="outline" size="sm" onClick={fetchUsers} disabled={loading} className="w-full xl:w-auto">
                 <RefreshCw className={`w-4 h-4 mr-1.5 ${loading ? 'animate-spin' : ''}`} />刷新
               </Button>
             </div>
@@ -313,17 +316,19 @@ export default function FrontUserManagement() {
             <Table className="table-fixed">
               <TableHeader>
                 <TableRow className="bg-muted/50">
-                  <TableHead className="w-14 text-center h-10">ID</TableHead>
-                  <TableHead className="hidden w-16 text-center min-[1700px]:table-cell">头像</TableHead>
-                  <TableHead className="w-[9rem] text-center">用户名</TableHead>
-                  <TableHead className="w-[8rem] text-center">昵称</TableHead>
-                  <TableHead className="w-[10.5rem] text-center">邮箱</TableHead>
-                  <TableHead className="hidden w-[8.5rem] text-center min-[1450px]:table-cell">手机号</TableHead>
-                  <TableHead className="w-[10.5rem] text-center">第三方绑定</TableHead>
-                  <TableHead className="w-[5.5rem] text-center">积分余额</TableHead>
+                  <TableHead className="hidden w-14 text-center h-10 xl:table-cell">ID</TableHead>
+                  <TableHead className="hidden w-16 text-center 2xl:table-cell">头像</TableHead>
+                  <TableHead className="w-[9rem] text-center xl:hidden">用户</TableHead>
+                  <TableHead className="hidden w-[9rem] text-center xl:table-cell">用户名</TableHead>
+                  <TableHead className="hidden w-[8rem] text-center xl:table-cell">昵称</TableHead>
+                  <TableHead className="w-[10rem] text-center xl:hidden">联系方式</TableHead>
+                  <TableHead className="hidden w-[10rem] text-center xl:table-cell">邮箱</TableHead>
+                  <TableHead className="hidden w-[8.5rem] text-center 2xl:table-cell">手机号</TableHead>
+                  <TableHead className="w-[7.5rem] text-center xl:w-[9rem] 2xl:w-[10rem]">第三方绑定</TableHead>
+                  <TableHead className="w-24 text-center">积分余额</TableHead>
                   <TableHead className="w-20 text-center">状态</TableHead>
-                  <TableHead className="hidden w-[9rem] text-center min-[1700px]:table-cell">最后登录</TableHead>
-                  <TableHead className="w-40 text-center">操作</TableHead>
+                  <TableHead className="hidden w-[9rem] text-center 2xl:table-cell">最后登录</TableHead>
+                  <TableHead className="w-[9.5rem] text-center xl:w-40 2xl:w-44">操作</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -333,34 +338,56 @@ export default function FrontUserManagement() {
                   <TableRow><TableCell colSpan={11} className="text-center py-12 text-muted-foreground">暂无数据</TableCell></TableRow>
                 ) : users.map((user, i) => (
                   <TableRow key={user.id} className={i % 2 === 0 ? 'bg-background' : 'bg-muted/20'}>
-                    <TableCell className="text-center font-mono text-sm py-3">{user.id}</TableCell>
-                    <TableCell className="hidden py-3 min-[1700px]:table-cell">
+                    <TableCell className="hidden py-3 text-center font-mono text-sm xl:table-cell">{user.id}</TableCell>
+                    <TableCell className="hidden py-3 2xl:table-cell">
                       <div className="flex justify-center">
                         <UserAvatar user={user} />
                       </div>
                     </TableCell>
-                    <TableCell className="py-3 text-center font-medium">
+                    <TableCell className="py-3 xl:hidden">
+                      <div className="space-y-0.5 text-center">
+                        <div className="truncate font-medium" title={user.username || '-'}>
+                          {user.username || '-'}
+                        </div>
+                        <div className="truncate text-xs text-muted-foreground" title={user.nickname || '-'}>
+                          {user.nickname || '-'}
+                        </div>
+                      </div>
+                    </TableCell>
+                    <TableCell className="hidden py-3 text-center font-medium xl:table-cell">
                       <div className="mx-auto truncate" title={user.username || '-'}>
                         {user.username || '-'}
                       </div>
                     </TableCell>
-                    <TableCell className="py-3 text-center">
+                    <TableCell className="hidden py-3 text-center xl:table-cell">
                       <div className="mx-auto truncate" title={user.nickname || '-'}>
                         {user.nickname || '-'}
                       </div>
                     </TableCell>
-                    <TableCell className="py-3 text-center">
+                    <TableCell className="py-3 xl:hidden">
+                      <div className="space-y-0.5 text-center">
+                        <div className="truncate" title={user.email || user.phone || '-'}>
+                          {user.email || user.phone || '-'}
+                        </div>
+                        {user.email && user.phone ? (
+                          <div className="truncate text-xs text-muted-foreground" title={user.phone}>
+                            {user.phone}
+                          </div>
+                        ) : null}
+                      </div>
+                    </TableCell>
+                    <TableCell className="hidden py-3 text-center xl:table-cell">
                       <div className="mx-auto truncate" title={user.email || '-'}>
                         {user.email || '-'}
                       </div>
                     </TableCell>
-                    <TableCell className="hidden py-3 text-center min-[1450px]:table-cell">
+                    <TableCell className="hidden py-3 text-center 2xl:table-cell">
                       <div className="mx-auto truncate" title={user.phone || '-'}>
                         {user.phone || '-'}
                       </div>
                     </TableCell>
                     <TableCell className="text-center py-3">
-                      <div className="mx-auto flex max-w-[10rem] flex-wrap justify-center gap-1">
+                      <div className="mx-auto flex max-w-[9rem] flex-wrap justify-center gap-1 xl:max-w-[10rem]">
                         {(user.oauthProviders || []).length > 0 ? user.oauthProviders?.map((provider) => (
                           <Badge key={provider} variant="secondary" className="text-xs">{provider}</Badge>
                         )) : <span className="text-muted-foreground">未绑定</span>}
@@ -379,16 +406,16 @@ export default function FrontUserManagement() {
                     <TableCell className="text-center py-3">
                       {user.status === 1 ? <Badge className="bg-emerald-500 text-xs">正常</Badge> : <Badge variant="destructive" className="text-xs">禁用</Badge>}
                     </TableCell>
-                    <TableCell className="hidden py-3 text-center min-[1700px]:table-cell">{formatTime(user.lastLoginTime)}</TableCell>
+                    <TableCell className="hidden py-3 text-center 2xl:table-cell">{formatTime(user.lastLoginTime)}</TableCell>
                     <TableCell className="text-center py-3">
                       <div className="flex justify-center gap-0.5 xl:gap-1">
-                        <Button variant="ghost" size="icon" className="h-8 w-8" title="详情" onClick={() => user.id && openDetailDialog(user.id)}><Eye className="w-3.5 h-3.5" /></Button>
-                        <Button variant="ghost" size="icon" className="h-8 w-8" title="编辑" onClick={() => user.id && openEditDialog(user.id)}><Pencil className="w-3.5 h-3.5" /></Button>
-                        <Button variant="ghost" size="icon" className="h-8 w-8" title="重置密码" onClick={() => openPasswordDialog(user)}><KeyRound className="w-3.5 h-3.5" /></Button>
-                        <Button variant="ghost" size="icon" className="h-8 w-8" title={user.status === 1 ? '禁用' : '启用'} onClick={() => handleToggleStatus(user)}>
-                          {user.status === 1 ? <ShieldOff className="w-3.5 h-3.5" /> : <ShieldCheck className="w-3.5 h-3.5" />}
+                        <Button variant="ghost" size="icon" className="h-7 w-7 xl:h-8 xl:w-8" title="详情" onClick={() => user.id && openDetailDialog(user.id)}><Eye className="h-3 w-3 xl:h-3.5 xl:w-3.5" /></Button>
+                        <Button variant="ghost" size="icon" className="h-7 w-7 xl:h-8 xl:w-8" title="编辑" onClick={() => user.id && openEditDialog(user.id)}><Pencil className="h-3 w-3 xl:h-3.5 xl:w-3.5" /></Button>
+                        <Button variant="ghost" size="icon" className="h-7 w-7 xl:h-8 xl:w-8" title="重置密码" onClick={() => openPasswordDialog(user)}><KeyRound className="h-3 w-3 xl:h-3.5 xl:w-3.5" /></Button>
+                        <Button variant="ghost" size="icon" className="h-7 w-7 xl:h-8 xl:w-8" title={user.status === 1 ? '禁用' : '启用'} onClick={() => handleToggleStatus(user)}>
+                          {user.status === 1 ? <ShieldOff className="h-3 w-3 xl:h-3.5 xl:w-3.5" /> : <ShieldCheck className="h-3 w-3 xl:h-3.5 xl:w-3.5" />}
                         </Button>
-                        <Button variant="ghost" size="icon" className="h-8 w-8" title="删除" onClick={() => { setDeletingUser(user); setDeleteOpen(true) }}><Trash2 className="w-3.5 h-3.5 text-destructive" /></Button>
+                        <Button variant="ghost" size="icon" className="h-7 w-7 xl:h-8 xl:w-8" title="删除" onClick={() => { setDeletingUser(user); setDeleteOpen(true) }}><Trash2 className="h-3 w-3 text-destructive xl:h-3.5 xl:w-3.5" /></Button>
                       </div>
                     </TableCell>
                   </TableRow>
