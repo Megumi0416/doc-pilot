@@ -278,7 +278,7 @@ export default function FrontUserManagement() {
           <div className="flex flex-col gap-4 xl:flex-row xl:items-start xl:justify-between">
             <div>
               <CardTitle className="text-lg">用户列表</CardTitle>
-              <p className="mt-1 text-sm text-muted-foreground">紧凑布局下会自动收起头像、最后登录等低优先级字段。</p>
+              <p className="mt-1 text-sm text-muted-foreground">紧凑布局下会自动收起头像、最后登录等低优先级字段，宽屏时恢复完整信息。</p>
             </div>
             <div className="grid min-w-0 gap-3 md:grid-cols-2 xl:grid-cols-[minmax(0,16rem)_11rem_8rem_auto]">
               <div className="relative min-w-0">
@@ -317,16 +317,17 @@ export default function FrontUserManagement() {
               <TableHeader>
                 <TableRow className="bg-muted/50">
                   <TableHead className="hidden w-14 text-center h-10 2xl:table-cell">ID</TableHead>
+                  <TableHead className="hidden w-16 text-center 2xl:table-cell">头像</TableHead>
                   <TableHead className="w-[9rem] text-center 2xl:hidden">用户</TableHead>
-                  <TableHead className="hidden w-[8rem] text-center 2xl:table-cell">用户名</TableHead>
+                  <TableHead className="hidden w-[7.5rem] text-center 2xl:table-cell">用户名</TableHead>
                   <TableHead className="hidden w-[7rem] text-center 2xl:table-cell">昵称</TableHead>
                   <TableHead className="w-[9rem] text-center 2xl:hidden">联系方式</TableHead>
-                  <TableHead className="hidden w-[9rem] text-center 2xl:table-cell">邮箱</TableHead>
+                  <TableHead className="hidden w-[8.5rem] text-center 2xl:table-cell">邮箱</TableHead>
                   <TableHead className="hidden w-[8.5rem] text-center 2xl:table-cell">手机号</TableHead>
-                  <TableHead className="w-[7rem] text-center 2xl:w-[9rem]">第三方绑定</TableHead>
+                  <TableHead className="w-[6.5rem] text-center 2xl:w-[8rem]">第三方绑定</TableHead>
                   <TableHead className="w-24 text-center">积分余额</TableHead>
                   <TableHead className="w-20 text-center">状态</TableHead>
-                  <TableHead className="w-[11rem] text-center 2xl:w-48">操作</TableHead>
+                  <TableHead className="w-[11rem] text-center 2xl:w-[11.5rem]">操作</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -337,6 +338,11 @@ export default function FrontUserManagement() {
                 ) : users.map((user, i) => (
                   <TableRow key={user.id} className={i % 2 === 0 ? 'bg-background' : 'bg-muted/20'}>
                     <TableCell className="hidden py-3 text-center font-mono text-sm 2xl:table-cell">{user.id}</TableCell>
+                    <TableCell className="hidden py-3 2xl:table-cell">
+                      <div className="flex justify-center">
+                        <UserAvatar user={user} />
+                      </div>
+                    </TableCell>
                     <TableCell className="py-3 2xl:hidden">
                       <div className="space-y-0.5 text-center">
                         <div className="truncate font-medium" title={user.username || '-'}>
@@ -400,14 +406,14 @@ export default function FrontUserManagement() {
                       {user.status === 1 ? <Badge className="bg-emerald-500 text-xs">正常</Badge> : <Badge variant="destructive" className="text-xs">禁用</Badge>}
                     </TableCell>
                     <TableCell className="text-center py-3">
-                      <div className="mx-auto grid w-fit grid-cols-3 gap-0.5 2xl:flex 2xl:justify-center 2xl:gap-1">
-                        <Button variant="ghost" size="icon" className="h-7 w-7 2xl:h-8 2xl:w-8" title="详情" onClick={() => user.id && openDetailDialog(user.id)}><Eye className="h-3 w-3 2xl:h-3.5 2xl:w-3.5" /></Button>
-                        <Button variant="ghost" size="icon" className="h-7 w-7 2xl:h-8 2xl:w-8" title="编辑" onClick={() => user.id && openEditDialog(user.id)}><Pencil className="h-3 w-3 2xl:h-3.5 2xl:w-3.5" /></Button>
-                        <Button variant="ghost" size="icon" className="h-7 w-7 2xl:h-8 2xl:w-8" title="重置密码" onClick={() => openPasswordDialog(user)}><KeyRound className="h-3 w-3 2xl:h-3.5 2xl:w-3.5" /></Button>
-                        <Button variant="ghost" size="icon" className="h-7 w-7 2xl:h-8 2xl:w-8" title={user.status === 1 ? '禁用' : '启用'} onClick={() => handleToggleStatus(user)}>
+                      <div className="mx-auto grid w-fit grid-cols-6 place-items-center gap-0.5 2xl:flex 2xl:justify-center 2xl:gap-1">
+                        <Button variant="ghost" size="icon" className="col-span-2 h-7 w-7 2xl:h-8 2xl:w-8" title="详情" onClick={() => user.id && openDetailDialog(user.id)}><Eye className="h-3 w-3 2xl:h-3.5 2xl:w-3.5" /></Button>
+                        <Button variant="ghost" size="icon" className="col-span-2 h-7 w-7 2xl:h-8 2xl:w-8" title="编辑" onClick={() => user.id && openEditDialog(user.id)}><Pencil className="h-3 w-3 2xl:h-3.5 2xl:w-3.5" /></Button>
+                        <Button variant="ghost" size="icon" className="col-span-2 h-7 w-7 2xl:h-8 2xl:w-8" title="重置密码" onClick={() => openPasswordDialog(user)}><KeyRound className="h-3 w-3 2xl:h-3.5 2xl:w-3.5" /></Button>
+                        <Button variant="ghost" size="icon" className="col-span-2 col-start-2 h-7 w-7 2xl:h-8 2xl:w-8" title={user.status === 1 ? '禁用' : '启用'} onClick={() => handleToggleStatus(user)}>
                           {user.status === 1 ? <ShieldOff className="h-3 w-3 2xl:h-3.5 2xl:w-3.5" /> : <ShieldCheck className="h-3 w-3 2xl:h-3.5 2xl:w-3.5" />}
                         </Button>
-                        <Button variant="ghost" size="icon" className="h-7 w-7 2xl:h-8 2xl:w-8" title="删除" onClick={() => { setDeletingUser(user); setDeleteOpen(true) }}><Trash2 className="h-3 w-3 text-destructive 2xl:h-3.5 2xl:w-3.5" /></Button>
+                        <Button variant="ghost" size="icon" className="col-span-2 h-7 w-7 2xl:h-8 2xl:w-8" title="删除" onClick={() => { setDeletingUser(user); setDeleteOpen(true) }}><Trash2 className="h-3 w-3 text-destructive 2xl:h-3.5 2xl:w-3.5" /></Button>
                       </div>
                     </TableCell>
                   </TableRow>
