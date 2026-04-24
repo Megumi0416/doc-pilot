@@ -16,6 +16,7 @@ import TaskCenter from "@/pages/system/TaskCenter"
 import OnlineUsers from "@/pages/monitor/OnlineUsers"
 import SystemSettings from "@/pages/system/SystemSettings"
 import FrontUserManagement from "@/pages/business/FrontUserManagement"
+import CreditCdkManagement from "@/pages/business/CreditCdkManagement"
 
 export interface RouteConfig {
   path: string
@@ -46,5 +47,6 @@ export const appRoutes: RouteConfig[] = [
   { path: "/monitor/online", title: "在线用户", icon: "Monitor", element: <OnlineUsers /> },
   { path: "/system/settings", title: "系统设置", icon: "Settings", element: <SystemSettings /> },
   { path: "/business/front-users", title: "前台用户", icon: "Users", element: <FrontUserManagement /> },
+  { path: "/business/credit", title: "CDK管理", icon: "Ticket", element: <CreditCdkManagement /> },
   { path: "/profile", title: "个人中心", icon: "User", element: <Profile /> },
 ]
