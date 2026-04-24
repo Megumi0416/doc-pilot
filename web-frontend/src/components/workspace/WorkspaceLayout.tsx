@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react'
 import { Outlet, useNavigate } from 'react-router-dom'
 import { MenuIcon, PanelLeftIcon } from 'lucide-react'
 import { getWebAuth } from '@/api/generated/web-auth/web-auth'
-import type { WebUserVO } from '@/api/generated/model'
+import { getWebCredit } from '@/api/generated/web-credit/web-credit'
+import type { CreditBalanceVO, WebUserVO } from '@/api/generated/model'
 import { clearAuthSession, getAuthSession, updateSessionUser } from '@/utils/auth-session'
 import { SidebarProvider, SidebarInset, useSidebar } from '@/components/ui/sidebar'
 import { TooltipProvider } from '@/components/ui/tooltip'
@@ -10,6 +11,7 @@ import { WorkspaceSidebar } from './WorkspaceSidebar'
 import logoSrc from '@/assets/logo.png'
 
 const webAuthApi = getWebAuth()
+const webCreditApi = getWebCredit()
 
 function InsetHeader() {
   const { toggleSidebar, isMobile, state } = useSidebar()
@@ -41,30 +43,53 @@ export function WorkspaceLayout() {
   const session = getAuthSession()
   const [user, setUser] = useState<WebUserVO | undefined>(session?.user)
   const [isLoggingOut, setIsLoggingOut] = useState(false)
+  const [credit, setCredit] = useState<CreditBalanceVO | undefined>()
+  const [isCreditLoading, setIsCreditLoading] = useState(false)
 
   function handleUserChange(nextUser: WebUserVO) {
     setUser(nextUser)
     updateSessionUser(nextUser)
   }
 
+  async function refreshCreditBalance() {
+    setIsCreditLoading(true)
+    try {
+      const response = await webCreditApi.getCreditBalance()
+      if (response.code === 200 && response.data) {
+        setCredit(response.data)
+      }
+    } catch {
+      // Ignore
+    } finally {
+      setIsCreditLoading(false)
+    }
+  }
+
   useEffect(() => {
     let active = true
 
-    async function loadCurrentUser() {
+    async function loadWorkspaceData() {
       try {
-        const response = await webAuthApi.getCurrentWebUser()
+        const [userResponse, creditResponse] = await Promise.all([
+          webAuthApi.getCurrentWebUser(),
+          webCreditApi.getCreditBalance(),
+        ])
         if (!active) return
 
-        if (response.code === 200 && response.data) {
-          setUser(response.data)
-          updateSessionUser(response.data)
+        if (userResponse.code === 200 && userResponse.data) {
+          setUser(userResponse.data)
+          updateSessionUser(userResponse.data)
+        }
+
+        if (creditResponse.code === 200 && creditResponse.data) {
+          setCredit(creditResponse.data)
         }
       } catch {
         if (!active) return
       }
     }
 
-    void loadCurrentUser()
+    void loadWorkspaceData()
 
     return () => {
       active = false
@@ -91,10 +116,21 @@ export function WorkspaceLayout() {
           user={user}
           onLogout={() => void handleLogout()}
           isLoggingOut={isLoggingOut}
+          creditBalance={credit?.balance}
+          isCreditLoading={isCreditLoading}
+          onRefreshCredit={() => void refreshCreditBalance()}
         />
         <SidebarInset>
           <InsetHeader />
-          <Outlet context={{ user, onUserChange: handleUserChange }} />
+          <Outlet
+            context={{
+              user,
+              onUserChange: handleUserChange,
+              credit,
+              onCreditChange: setCredit,
+              refreshCreditBalance: () => void refreshCreditBalance(),
+            }}
+          />
         </SidebarInset>
       </SidebarProvider>
     </TooltipProvider>
