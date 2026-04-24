@@ -49,6 +49,8 @@ public class CreditAdminServiceImpl implements CreditAdminService {
     private static final String CDK_STATUS_REVOKED = "revoked";
     private static final String CDK_PREFIX = "DP";
     private static final String CDK_ALLOWED_CHARS = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
+    private static final String TX_TYPE_REFUND = "refund";
+    private static final String TX_SOURCE_CDK = "cdk";
     private static final DateTimeFormatter BATCH_TIME_FORMATTER = DateTimeFormatter.ofPattern("yyyyMMddHHmmss");
     private static final SecureRandom SECURE_RANDOM = new SecureRandom();
 
@@ -131,13 +133,23 @@ public class CreditAdminServiceImpl implements CreditAdminService {
     }
 
     @Override
+    @Transactional(rollbackFor = Exception.class)
+    @OperationLog(module = "积分中心", type = OperationType.UPDATE, description = "作废CDK")
     public void revokeCdkCode(Long id) {
-        throw new UnsupportedOperationException("CDK作废功能尚未实现");
+        revokeSingleCdk(id, requireCurrentAdminUserId());
     }
 
     @Override
+    @Transactional(rollbackFor = Exception.class)
+    @OperationLog(module = "积分中心", type = OperationType.UPDATE, description = "批量作废CDK")
     public void batchRevokeCdkCodes(List<Long> ids) {
-        throw new UnsupportedOperationException("CDK批量作废功能尚未实现");
+        if (ids == null || ids.isEmpty()) {
+            throw new BusinessException(ResultCode.PARAM_ERROR, "CDK ID列表不能为空");
+        }
+        Long adminUserId = requireCurrentAdminUserId();
+        for (Long id : ids.stream().filter(Objects::nonNull).distinct().toList()) {
+            revokeSingleCdk(id, adminUserId);
+        }
     }
 
     @Override
@@ -226,6 +238,30 @@ public class CreditAdminServiceImpl implements CreditAdminService {
             throw new BusinessException(ResultCode.UNAUTHORIZED, "未登录");
         }
         return adminUserId;
+    }
+
+    private UserCredit findUserCredit(Long userId) {
+        return userCreditMapper.selectOne(
+            new LambdaQueryWrapper<UserCredit>()
+                .eq(UserCredit::getUserId, userId)
+                .eq(UserCredit::getIsDeleted, 0)
+                .last("limit 1")
+        );
+    }
+
+    private UserCredit getOrCreateUserCredit(Long userId) {
+        UserCredit userCredit = findUserCredit(userId);
+        if (userCredit != null) {
+            return userCredit;
+        }
+
+        UserCredit newUserCredit = new UserCredit();
+        newUserCredit.setUserId(userId);
+        newUserCredit.setBalance(0L);
+        newUserCredit.setTotalEarned(0L);
+        newUserCredit.setTotalSpent(0L);
+        userCreditMapper.insert(newUserCredit);
+        return newUserCredit;
     }
 
     private Map<Long, UserAccount> loadUserMap(List<Long> userIds) {
@@ -339,6 +375,50 @@ public class CreditAdminServiceImpl implements CreditAdminService {
             body.append(CDK_ALLOWED_CHARS.charAt(index));
         }
         return CDK_PREFIX + "-" + body.substring(0, 4) + "-" + body.substring(4, 8) + "-" + body.substring(8, 12);
+    }
+
+    private void revokeSingleCdk(Long id, Long adminUserId) {
+        CdkCode cdkCode = getExistingCdk(id);
+        if (StrUtil.equals(CDK_STATUS_REVOKED, cdkCode.getStatus())) {
+            return;
+        }
+        if (StrUtil.equals(CDK_STATUS_UNUSED, cdkCode.getStatus())) {
+            cdkCode.setStatus(CDK_STATUS_REVOKED);
+            cdkCodeMapper.updateById(cdkCode);
+            return;
+        }
+        if (!StrUtil.equals(CDK_STATUS_USED, cdkCode.getStatus())) {
+            throw new BusinessException(ResultCode.PARAM_ERROR, "CDK状态异常，无法作废");
+        }
+        if (cdkCode.getUsedBy() == null) {
+            throw new BusinessException(ResultCode.PARAM_ERROR, "已使用CDK缺少使用者信息");
+        }
+
+        UserCredit userCredit = getOrCreateUserCredit(cdkCode.getUsedBy());
+        long beforeBalance = defaultLong(userCredit.getBalance());
+        long deductAmount = Math.min(beforeBalance, defaultLong(cdkCode.getCredits()));
+        long afterBalance = beforeBalance - deductAmount;
+        userCredit.setBalance(afterBalance);
+        userCreditMapper.updateById(userCredit);
+
+        CreditTransaction transaction = new CreditTransaction();
+        transaction.setUserId(cdkCode.getUsedBy());
+        transaction.setType(TX_TYPE_REFUND);
+        transaction.setAmount(-deductAmount);
+        transaction.setBalanceBefore(beforeBalance);
+        transaction.setBalanceAfter(afterBalance);
+        transaction.setSource(TX_SOURCE_CDK);
+        transaction.setReferenceId(cdkCode.getCode());
+        transaction.setDescription("CDK作废扣回");
+        transaction.setOperatorId(adminUserId);
+        creditTransactionMapper.insert(transaction);
+
+        cdkCode.setStatus(CDK_STATUS_REVOKED);
+        cdkCodeMapper.updateById(cdkCode);
+    }
+
+    private long defaultLong(Long value) {
+        return value == null ? 0L : value;
     }
 
     private String normalize(String value) {
