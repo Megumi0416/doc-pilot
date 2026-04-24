@@ -16,6 +16,7 @@ public enum RedisKeys {
     WEB_TOKEN_BLACKLIST("web:token:blacklist", "前台Token黑名单"),
     WEB_LOGIN_FAIL("web:login:fail", "前台登录失败计数"),
     WEB_USER_REFRESH_TOKEN("web:user:refresh_token", "前台用户当前有效的Refresh Token"),
+    WEB_USER_CREDIT("web:user:credit", "前台用户积分余额缓存"),
     WEB_ONLINE_SESSION("web:online:session", "前台用户在线会话");
 
     private final String prefix;
