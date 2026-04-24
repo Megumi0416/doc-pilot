@@ -10,6 +10,8 @@ import {
   ArrowRightIcon,
   UserIcon,
   ChevronsUpDownIcon,
+  SparklesIcon,
+  RefreshCwIcon,
 } from 'lucide-react'
 import {
   Sidebar,
@@ -43,9 +45,27 @@ interface WorkspaceSidebarProps {
   user?: WebUserVO
   onLogout: () => void
   isLoggingOut: boolean
+  creditBalance?: number | null
+  isCreditLoading?: boolean
+  onRefreshCredit?: () => void
 }
 
-export function WorkspaceSidebar({ user, onLogout, isLoggingOut }: WorkspaceSidebarProps) {
+function formatCreditBalance(value?: number | null) {
+  if (value == null) {
+    return '--'
+  }
+
+  return new Intl.NumberFormat('zh-CN').format(value)
+}
+
+export function WorkspaceSidebar({
+  user,
+  onLogout,
+  isLoggingOut,
+  creditBalance,
+  isCreditLoading = false,
+  onRefreshCredit,
+}: WorkspaceSidebarProps) {
   const navigate = useNavigate()
   const location = useLocation()
   const { toggleSidebar } = useSidebar()
@@ -57,6 +77,7 @@ export function WorkspaceSidebar({ user, onLogout, isLoggingOut }: WorkspaceSide
     (user?.username && user.username !== displayName ? `@${user.username}` : '当前登录账号')
   const menuSubtitle =
     user?.email?.trim() || (user?.username ? `@${user.username}` : '当前登录账号')
+  const formattedCreditBalance = formatCreditBalance(creditBalance)
 
   const isActive = (path: string) => location.pathname === path
 
@@ -153,6 +174,38 @@ export function WorkspaceSidebar({ user, onLogout, isLoggingOut }: WorkspaceSide
       </SidebarContent>
 
       <SidebarFooter className="p-3">
+        <div className="mb-2 rounded-2xl border border-amber-200/70 bg-gradient-to-br from-amber-50 via-white to-orange-50 px-3 py-3 shadow-sm">
+          <div className="flex items-center justify-between gap-3">
+            <div className="min-w-0">
+              <p className="flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-[0.24em] text-amber-700">
+                <SparklesIcon className="size-3.5" />
+                积分余额
+              </p>
+              <p className="mt-1 text-lg font-semibold text-slate-900">
+                {isCreditLoading ? '刷新中...' : `${formattedCreditBalance} 积分`}
+              </p>
+            </div>
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={onRefreshCredit}
+                disabled={!onRefreshCredit || isCreditLoading}
+                className="flex size-8 items-center justify-center rounded-full border border-amber-200 bg-white/80 text-amber-700 transition-colors hover:bg-amber-100 disabled:cursor-not-allowed disabled:opacity-50"
+                aria-label="刷新积分"
+              >
+                <RefreshCwIcon className={`size-3.5 ${isCreditLoading ? 'animate-spin' : ''}`} />
+              </button>
+              <button
+                type="button"
+                onClick={() => navigate('/workspace/recharge')}
+                className="rounded-full bg-slate-900 px-3 py-1.5 text-xs font-medium text-white transition-colors hover:bg-slate-800"
+              >
+                + 充值
+              </button>
+            </div>
+          </div>
+        </div>
+
         <Popover>
           <PopoverTrigger asChild>
             <button className="flex w-full items-center gap-2 rounded-xl border border-border bg-card px-3 py-2.5 text-left shadow-sm transition-colors hover:bg-accent">
