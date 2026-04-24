@@ -37,6 +37,9 @@ public class FrontUserVO {
     @Schema(description = "第三方绑定数量")
     private Integer oauthBindingCount;
 
+    @Schema(description = "用户积分余额")
+    private Long creditBalance;
+
     @Schema(description = "最后登录时间")
     private LocalDateTime lastLoginTime;
 
