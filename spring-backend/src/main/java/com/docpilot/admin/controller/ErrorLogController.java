@@ -24,12 +24,12 @@ public class ErrorLogController {
     @GetMapping
     @Operation(operationId = "listErrorLogs", summary = "异常日志列表", description = "分页查询系统异常日志")
     public R<Page<AdminErrorLog>> list(
-        @RequestParam(defaultValue = "1") Integer pageNum,
-        @RequestParam(defaultValue = "20") Integer pageSize,
-        @RequestParam(required = false) String keyword,
-        @RequestParam(required = false) String level,
-        @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime startTime,
-        @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime endTime
+        @RequestParam(value = "pageNum", defaultValue = "1") Integer pageNum,
+        @RequestParam(value = "pageSize", defaultValue = "20") Integer pageSize,
+        @RequestParam(value = "keyword", required = false) String keyword,
+        @RequestParam(value = "level", required = false) String level,
+        @RequestParam(value = "startTime", required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime startTime,
+        @RequestParam(value = "endTime", required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime endTime
     ) {
         Page<AdminErrorLog> page = new Page<>(pageNum, pageSize);
         LambdaQueryWrapper<AdminErrorLog> query = new LambdaQueryWrapper<>();
@@ -65,4 +65,3 @@ public class ErrorLogController {
         return R.ok(log);
     }
 }
-

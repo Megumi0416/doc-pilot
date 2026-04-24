@@ -24,11 +24,11 @@ public class NoticeController {
     @GetMapping
     @Operation(operationId = "listNotices", summary = "公告列表", description = "分页查询通知公告")
     public R<Page<AdminNotice>> list(
-        @RequestParam(defaultValue = "1") Integer pageNum,
-        @RequestParam(defaultValue = "10") Integer pageSize,
-        @RequestParam(required = false) String keyword,
-        @RequestParam(required = false) String type,
-        @RequestParam(required = false) String status
+        @RequestParam(value = "pageNum", defaultValue = "1") Integer pageNum,
+        @RequestParam(value = "pageSize", defaultValue = "10") Integer pageSize,
+        @RequestParam(value = "keyword", required = false) String keyword,
+        @RequestParam(value = "type", required = false) String type,
+        @RequestParam(value = "status", required = false) String status
     ) {
         return R.ok(noticeService.getPage(pageNum, pageSize, keyword, type, status));
     }
@@ -83,4 +83,3 @@ public class NoticeController {
         return R.ok();
     }
 }
-

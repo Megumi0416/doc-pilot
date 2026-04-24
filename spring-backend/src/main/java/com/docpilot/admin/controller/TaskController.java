@@ -57,10 +57,10 @@ public class TaskController {
     @GetMapping("/logs")
     @Operation(operationId = "listTaskLogs", summary = "任务执行日志", description = "分页查询任务执行日志")
     public R<Page<AdminTaskLog>> listLogs(
-        @RequestParam(defaultValue = "1") Integer pageNum,
-        @RequestParam(defaultValue = "20") Integer pageSize,
-        @RequestParam(required = false) String taskName,
-        @RequestParam(required = false) String status
+        @RequestParam(value = "pageNum", defaultValue = "1") Integer pageNum,
+        @RequestParam(value = "pageSize", defaultValue = "20") Integer pageSize,
+        @RequestParam(value = "taskName", required = false) String taskName,
+        @RequestParam(value = "status", required = false) String status
     ) {
         Page<AdminTaskLog> page = new Page<>(pageNum, pageSize);
         LambdaQueryWrapper<AdminTaskLog> query = new LambdaQueryWrapper<>();
@@ -76,4 +76,3 @@ public class TaskController {
         return R.ok(taskLogMapper.selectById(id));
     }
 }
-

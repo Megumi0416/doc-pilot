@@ -28,9 +28,9 @@ public class AdminUserController {
     @GetMapping
     @Operation(operationId = "listUsers", summary = "用户列表", description = "分页获取用户列表")
     public R<Page<AdminUserVO>> list(
-        @RequestParam(defaultValue = "1") Integer pageNum,
-        @RequestParam(defaultValue = "10") Integer pageSize,
-        @RequestParam(required = false) String keyword
+        @RequestParam(value = "pageNum", defaultValue = "1") Integer pageNum,
+        @RequestParam(value = "pageSize", defaultValue = "10") Integer pageSize,
+        @RequestParam(value = "keyword", required = false) String keyword
     ) {
         Page<AdminUser> page = adminUserService.getUserPage(pageNum, pageSize, keyword);
 
@@ -78,7 +78,7 @@ public class AdminUserController {
 
     @DeleteMapping
     @Operation(operationId = "deleteUsersBatch", summary = "批量删除用户", description = "批量删除用户")
-    public R<Void> deleteBatch(@RequestParam List<Long> ids) {
+    public R<Void> deleteBatch(@RequestParam("ids") List<Long> ids) {
         if (ids == null || ids.isEmpty()) {
             return R.error(ResultCode.PARAM_ERROR, "用户ID列表不能为空");
         }
@@ -104,4 +104,3 @@ public class AdminUserController {
         return vo;
     }
 }
-

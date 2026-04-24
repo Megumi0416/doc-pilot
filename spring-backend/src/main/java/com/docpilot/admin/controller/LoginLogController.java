@@ -24,12 +24,12 @@ public class LoginLogController {
     @GetMapping
     @Operation(operationId = "listLoginLogs", summary = "登录日志列表", description = "分页查询登录日志")
     public R<Page<AdminLoginLog>> list(
-        @RequestParam(defaultValue = "1") Integer pageNum,
-        @RequestParam(defaultValue = "20") Integer pageSize,
-        @RequestParam(required = false) String keyword,
-        @RequestParam(required = false) String status,
-        @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime startTime,
-        @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime endTime
+        @RequestParam(value = "pageNum", defaultValue = "1") Integer pageNum,
+        @RequestParam(value = "pageSize", defaultValue = "20") Integer pageSize,
+        @RequestParam(value = "keyword", required = false) String keyword,
+        @RequestParam(value = "status", required = false) String status,
+        @RequestParam(value = "startTime", required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime startTime,
+        @RequestParam(value = "endTime", required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime endTime
     ) {
         Page<AdminLoginLog> page = new Page<>(pageNum, pageSize);
         LambdaQueryWrapper<AdminLoginLog> query = new LambdaQueryWrapper<>();
@@ -61,4 +61,3 @@ public class LoginLogController {
         return R.ok(log);
     }
 }
-

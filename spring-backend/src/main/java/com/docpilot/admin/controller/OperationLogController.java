@@ -24,13 +24,13 @@ public class OperationLogController {
     @GetMapping
     @Operation(operationId = "listOperationLogs", summary = "操作日志列表", description = "分页查询操作审计日志")
     public R<Page<AdminOperationLog>> list(
-        @RequestParam(defaultValue = "1") Integer pageNum,
-        @RequestParam(defaultValue = "20") Integer pageSize,
-        @RequestParam(required = false) String keyword,
-        @RequestParam(required = false) String module,
-        @RequestParam(required = false) String type,
-        @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime startTime,
-        @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime endTime
+        @RequestParam(value = "pageNum", defaultValue = "1") Integer pageNum,
+        @RequestParam(value = "pageSize", defaultValue = "20") Integer pageSize,
+        @RequestParam(value = "keyword", required = false) String keyword,
+        @RequestParam(value = "module", required = false) String module,
+        @RequestParam(value = "type", required = false) String type,
+        @RequestParam(value = "startTime", required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime startTime,
+        @RequestParam(value = "endTime", required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime endTime
     ) {
         Page<AdminOperationLog> page = new Page<>(pageNum, pageSize);
         LambdaQueryWrapper<AdminOperationLog> query = new LambdaQueryWrapper<>();
@@ -65,4 +65,3 @@ public class OperationLogController {
         return R.ok(log);
     }
 }
-

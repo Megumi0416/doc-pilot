@@ -39,11 +39,11 @@ public class FrontUserController {
     @GetMapping
     @Operation(operationId = "listFrontUsers", summary = "前台用户列表", description = "分页获取前台用户列表")
     public R<Page<FrontUserVO>> listFrontUsers(
-        @RequestParam(defaultValue = "1") Integer pageNum,
-        @RequestParam(defaultValue = "10") Integer pageSize,
-        @RequestParam(required = false) String keyword,
-        @RequestParam(required = false) Integer status,
-        @RequestParam(required = false) String provider
+        @RequestParam(value = "pageNum", defaultValue = "1") Integer pageNum,
+        @RequestParam(value = "pageSize", defaultValue = "10") Integer pageSize,
+        @RequestParam(value = "keyword", required = false) String keyword,
+        @RequestParam(value = "status", required = false) Integer status,
+        @RequestParam(value = "provider", required = false) String provider
     ) {
         return R.ok(frontUserAdminService.listFrontUsers(pageNum, pageSize, keyword, status, provider));
     }
@@ -95,7 +95,7 @@ public class FrontUserController {
 
     @DeleteMapping
     @Operation(operationId = "deleteFrontUsersBatch", summary = "批量删除前台用户", description = "批量删除前台用户")
-    public R<Void> deleteFrontUsersBatch(@RequestParam List<Long> ids) {
+    public R<Void> deleteFrontUsersBatch(@RequestParam("ids") List<Long> ids) {
         if (ids == null || ids.isEmpty()) {
             return R.error(ResultCode.PARAM_ERROR, "用户ID列表不能为空");
         }

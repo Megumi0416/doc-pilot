@@ -43,7 +43,7 @@ public class StatisticsController {
     @GetMapping("/recent-logins")
     @Operation(operationId = "getStatRecentLogins", summary = "最近登录记录", description = "获取最近N条登录记录")
     public R<List<StatRecentLoginVO>> getRecentLogins(
-            @RequestParam(defaultValue = "10") Integer limit) {
+            @RequestParam(value = "limit", defaultValue = "10") Integer limit) {
         return R.ok(statisticsService.getRecentLogins(limit));
     }
 
@@ -53,4 +53,3 @@ public class StatisticsController {
         return R.ok(statisticsService.getErrorTrend());
     }
 }
-

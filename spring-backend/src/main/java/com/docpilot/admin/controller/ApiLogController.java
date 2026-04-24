@@ -20,12 +20,12 @@ public class ApiLogController {
     @GetMapping
     @Operation(operationId = "listApiLogs", summary = "API日志列表", description = "分页查询API请求日志，关联权限表展示API名称")
     public R<Page<AdminApiLog>> list(
-        @RequestParam(defaultValue = "1") Integer pageNum,
-        @RequestParam(defaultValue = "20") Integer pageSize,
-        @RequestParam(required = false) String keyword,
-        @RequestParam(required = false) String method,
-        @RequestParam(required = false) String startTime,
-        @RequestParam(required = false) String endTime
+        @RequestParam(value = "pageNum", defaultValue = "1") Integer pageNum,
+        @RequestParam(value = "pageSize", defaultValue = "20") Integer pageSize,
+        @RequestParam(value = "keyword", required = false) String keyword,
+        @RequestParam(value = "method", required = false) String method,
+        @RequestParam(value = "startTime", required = false) String startTime,
+        @RequestParam(value = "endTime", required = false) String endTime
     ) {
         Page<AdminApiLog> page = new Page<>(pageNum, pageSize);
         return R.ok(apiLogMapper.selectPageWithApiName(page, keyword, method, startTime, endTime));
@@ -41,4 +41,3 @@ public class ApiLogController {
         return R.ok(log);
     }
 }
-

@@ -32,7 +32,7 @@ public class AdminUserPermissionController {
 
     @GetMapping("/{id}/roles")
     @Operation(operationId = "getUserRoles", summary = "获取用户角色", description = "获取用户的角色列表")
-    public R<List<RoleBaseVO>> getUserRoles(@PathVariable Long id) {
+    public R<List<RoleBaseVO>> getUserRoles(@PathVariable("id") Long id) {
         AdminUser user = userMapper.selectById(id);
         if (user == null) {
             return R.error(ResultCode.NOT_FOUND, "用户不存在");
@@ -58,7 +58,7 @@ public class AdminUserPermissionController {
     @PostMapping("/{id}/roles")
     @Operation(operationId = "syncUserRoles", summary = "同步用户角色", description = "同步用户角色（全量替换，传入的为最终角色列表）")
     public R<Void> assignUserRoles(
-        @PathVariable Long id,
+        @PathVariable("id") Long id,
         @RequestBody @Valid AssignRolesDTO dto
     ) {
         AdminUser user = userMapper.selectById(id);
@@ -71,7 +71,7 @@ public class AdminUserPermissionController {
 
     @GetMapping("/{id}/menus")
     @Operation(operationId = "getUserMenuOverview", summary = "用户菜单总览", description = "获取用户所有菜单的完整视图（含来源、目录覆盖状态）")
-    public R<UserMenuOverviewVO> getUserMenuOverview(@PathVariable Long id) {
+    public R<UserMenuOverviewVO> getUserMenuOverview(@PathVariable("id") Long id) {
         AdminUser user = userMapper.selectById(id);
         if (user == null) {
             return R.error(ResultCode.NOT_FOUND, "用户不存在");
@@ -79,9 +79,9 @@ public class AdminUserPermissionController {
         return R.ok(menuService.getUserMenuOverview(id));
     }
 
-@GetMapping("/{id}/permissions")
+    @GetMapping("/{id}/permissions")
     @Operation(operationId = "getUserPermissions", summary = "用户权限总览", description = "获取用户所有权限的完整视图（含来源、覆盖状态、操作ID）")
-    public R<UserPermissionOverviewVO> getUserPermissions(@PathVariable Long id) {
+    public R<UserPermissionOverviewVO> getUserPermissions(@PathVariable("id") Long id) {
         AdminUser user = userMapper.selectById(id);
         if (user == null) {
             return R.error(ResultCode.NOT_FOUND, "用户不存在");
@@ -93,7 +93,7 @@ public class AdminUserPermissionController {
     @PutMapping("/{id}/permission-overrides")
     @Operation(operationId = "syncUserOverrides", summary = "同步用户权限覆盖", description = "同步用户权限覆盖（对比差异，批量增删改）")
     public R<Void> syncUserOverrides(
-        @PathVariable Long id,
+        @PathVariable("id") Long id,
         @RequestBody @Valid SyncUserOverridesDTO dto
     ) {
         AdminUser user = userMapper.selectById(id);
@@ -107,8 +107,8 @@ public class AdminUserPermissionController {
     @DeleteMapping("/{id}/permission-overrides/{overrideId}")
     @Operation(operationId = "removeUserPermissionOverride", summary = "删除用户权限覆盖", description = "删除单个权限覆盖")
     public R<Void> removeUserPermissionOverride(
-        @PathVariable Long id,
-        @PathVariable Long overrideId
+        @PathVariable("id") Long id,
+        @PathVariable("overrideId") Long overrideId
     ) {
         rbacService.removeUserPermissionOverride(id, overrideId);
         return R.ok();
@@ -116,9 +116,8 @@ public class AdminUserPermissionController {
 
     @DeleteMapping("/{id}/permission-overrides")
     @Operation(operationId = "clearUserPermissionOverrides", summary = "清除用户所有权限覆盖", description = "清除用户所有权限覆盖")
-    public R<Void> clearUserPermissionOverrides(@PathVariable Long id) {
+    public R<Void> clearUserPermissionOverrides(@PathVariable("id") Long id) {
         rbacService.clearUserPermissionOverrides(id);
         return R.ok();
     }
 }
-

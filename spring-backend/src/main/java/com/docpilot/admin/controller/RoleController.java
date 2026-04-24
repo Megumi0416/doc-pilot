@@ -38,9 +38,9 @@ public class RoleController {
     @GetMapping
     @Operation(operationId = "listRoles", summary = "角色列表", description = "分页获取角色列表")
     public R<Page<RoleBaseVO>> list(
-        @RequestParam(defaultValue = "1") Integer pageNum,
-        @RequestParam(defaultValue = "10") Integer pageSize,
-        @RequestParam(required = false) String keyword
+        @RequestParam(value = "pageNum", defaultValue = "1") Integer pageNum,
+        @RequestParam(value = "pageSize", defaultValue = "10") Integer pageSize,
+        @RequestParam(value = "keyword", required = false) String keyword
     ) {
         Page<AdminRole> page = new Page<>(pageNum, pageSize);
 
@@ -102,7 +102,7 @@ public class RoleController {
 
     @DeleteMapping
     @Operation(operationId = "deleteRolesBatch", summary = "批量删除角色", description = "批量删除角色")
-    public R<Void> deleteBatch(@RequestParam List<Long> ids) {
+    public R<Void> deleteBatch(@RequestParam("ids") List<Long> ids) {
         if (ids == null || ids.isEmpty()) {
             return R.error(ResultCode.PARAM_ERROR, "角色ID列表不能为空");
         }
@@ -157,4 +157,3 @@ public class RoleController {
         return vo;
     }
 }
-

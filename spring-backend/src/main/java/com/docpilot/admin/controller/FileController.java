@@ -39,12 +39,12 @@ public class FileController {
     @GetMapping
     @Operation(operationId = "listFiles", summary = "文件列表", description = "分页查询文件记录")
     public R<Page<AdminFile>> list(
-        @RequestParam(defaultValue = "1") Integer pageNum,
-        @RequestParam(defaultValue = "20") Integer pageSize,
-        @RequestParam(required = false) String bucket,
-        @RequestParam(required = false) String category,
-        @RequestParam(required = false) String status,
-        @RequestParam(required = false) String keyword
+        @RequestParam(value = "pageNum", defaultValue = "1") Integer pageNum,
+        @RequestParam(value = "pageSize", defaultValue = "20") Integer pageSize,
+        @RequestParam(value = "bucket", required = false) String bucket,
+        @RequestParam(value = "category", required = false) String category,
+        @RequestParam(value = "status", required = false) String status,
+        @RequestParam(value = "keyword", required = false) String keyword
     ) {
         return R.ok(fileService.listFiles(pageNum, pageSize, bucket, category, status, keyword));
     }
@@ -79,8 +79,8 @@ public class FileController {
     @GetMapping("/recycle-bin")
     @Operation(operationId = "listRecycleBin", summary = "回收站列表", description = "分页查询回收站文件")
     public R<Page<AdminFile>> recycleBin(
-        @RequestParam(defaultValue = "1") Integer pageNum,
-        @RequestParam(defaultValue = "20") Integer pageSize
+        @RequestParam(value = "pageNum", defaultValue = "1") Integer pageNum,
+        @RequestParam(value = "pageSize", defaultValue = "20") Integer pageSize
     ) {
         return R.ok(fileService.listRecycleBin(pageNum, pageSize));
     }
@@ -97,4 +97,3 @@ public class FileController {
         return R.ok(fileService.listBuckets());
     }
 }
-

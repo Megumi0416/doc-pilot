@@ -28,9 +28,9 @@ public class PermissionController {
     @GetMapping
     @Operation(operationId = "listPermissions", summary = "权限列表", description = "分页获取权限列表")
     public R<Page<PermissionBaseVO>> list(
-        @RequestParam(defaultValue = "1") Integer pageNum,
-        @RequestParam(defaultValue = "10") Integer pageSize,
-        @RequestParam(required = false) String keyword
+        @RequestParam(value = "pageNum", defaultValue = "1") Integer pageNum,
+        @RequestParam(value = "pageSize", defaultValue = "10") Integer pageSize,
+        @RequestParam(value = "keyword", required = false) String keyword
     ) {
         Page<AdminPermission> page = new Page<>(pageNum, pageSize);
 
@@ -73,4 +73,3 @@ public class PermissionController {
         return R.ok(groups);
     }
 }
-
