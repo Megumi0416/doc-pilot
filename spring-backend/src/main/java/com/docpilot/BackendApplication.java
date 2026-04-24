@@ -7,6 +7,7 @@ import org.springframework.boot.autoconfigure.SpringBootApplication;
 @SpringBootApplication
 @MapperScan(basePackages = {
     "com.docpilot.admin.mapper",
+    "com.docpilot.domain.credit.mapper",
     "com.docpilot.domain.user.mapper"
 })
 public class BackendApplication {
