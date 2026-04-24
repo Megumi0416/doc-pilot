@@ -78,7 +78,7 @@ public class FrontUserAdminServiceImpl implements FrontUserAdminService {
                 .filter(Objects::nonNull)
                 .collect(Collectors.toSet());
             if (providerUserIds.isEmpty()) {
-                return toFrontUserPage(new Page<>(pageNum, pageSize, 0), Collections.emptyMap());
+                return toFrontUserPage(new Page<>(pageNum, pageSize, 0), Collections.emptyMap(), Collections.emptyMap());
             }
             queryWrapper.in(UserAccount::getId, providerUserIds);
         }
