@@ -202,13 +202,6 @@ spring-backend/src/main/java/com/docpilot/web/
 
 ### 3.2 MyBatis-Plus 配置更新
 
-`application.yml` 中 `type-aliases-package` 需新增 domain/credit 的实体包：
-
-```yaml
-mybatis-plus:
-  type-aliases-package: com.docpilot.admin.model.entity,com.docpilot.domain.user.model.entity,com.docpilot.domain.credit.model.entity
-```
-
 Mapper 扫描无需额外配置，`@Mapper` 注解 + Spring Boot 自动扫描即可覆盖 domain 包。
 
 ### 3.3 接口设计
