@@ -19,7 +19,7 @@
 - 会话与连接配置依赖浏览器 `localStorage`，无法实现管理员级别的会话持久化
 - 工程是独立应用壳，不能直接嵌入 `admin-frontend` 的既有路由、权限与布局体系
 
-因此，本次目标不是“嵌套 demo 工程”，而是“抽取其聊天交互能力，按管理后台规范重建为一个正式页面”。
+因此，本次目标不是“嵌套 demo 工程”，而是“在保持后台接入规范的前提下，高保真迁移 demo 的聊天 UI、渲染链路与交互体验”。
 
 ## 2. 目标与边界
 
@@ -45,18 +45,24 @@
 
 ## 3. 总体方案
 
-本次采用“前端页面重建 + 后端代理转发 + 后端持久化会话”的方案。
+本次采用“前端高保真迁移 demo + 后端代理转发 + 后端持久化会话”的方案。
 
 ### 3.1 前端职责
 
 `admin-frontend` 负责：
 
-- 聊天 UI 渲染
+- 高保真保留 demo 的聊天 UI 结构与交互节奏
 - 输入与流式状态管理
 - 左侧隐藏触发按钮与侧边栏交互
 - 会话列表加载、切换、新建、删除
 - 连接检测与模型拉取
 - 调用后端的流式代理接口并实时渲染返回内容
+
+前端特例说明：
+
+- 本次允许直接复用 demo 中的 UI 结构、样式类名与交互组织方式
+- 本次允许引入 demo 中使用的 `streamdown` 作为流式 Markdown 渲染库
+- 本次不强制把聊天区重写成 shadcn 组件拼装版本
 
 ### 3.2 后端职责
 
@@ -94,7 +100,13 @@
    - 中间消息滚动区
    - 底部输入区
 
-左侧会话管理不常驻展示，而是通过隐藏触发按钮打开 `Sheet(side="left")`。
+左侧会话管理不常驻展示，而是保持 demo 风格的“左侧滑出式侧栏”。
+
+实现要求：
+
+- 在后台内容区内部保留 demo 的 `app-frame / chat-sidebar / chat-main` 这类结构
+- 只把最外层应用壳替换为后台页面容器
+- 左侧侧栏继续采用 demo 风格的自定义滑出层，而不是改写为 shadcn `Sheet`
 
 ## 4.3 左侧隐藏触发按钮
 
@@ -120,7 +132,7 @@
 
 ## 4.5 聊天主区域
 
-聊天主区域保留 demo 的核心体验，但按后台组件体系重写：
+聊天主区域保留 demo 的核心体验，并尽量按 demo 原结构迁移：
 
 - 欢迎态：无消息时展示标题、快捷提示词、输入框
 - 会话态：有消息时展示消息列表与底部停靠输入框
@@ -133,9 +145,10 @@
 
 渲染策略：
 
-- Markdown 使用当前项目已存在的 `react-markdown + remark-gfm`
-- 工具调用展示用后台现有 `Card/Badge/Collapsible`
-- 不直接搬 demo 的整份 CSS，而是在当前 Tailwind/shadcn 体系下重建样式
+- Markdown 必须使用 demo 中的 `streamdown`
+- 工具调用卡片优先沿用 demo 的结构与视觉节奏
+- 页面 CSS 允许直接从 demo 复制并做最小适配
+- 只对与后台主布局冲突的部分做局部改写，不主动重设计
 
 ## 5. 数据模型设计
 
@@ -350,10 +363,18 @@ demo 目前通过前端开发服务器代理 Hermes。本次改为后端实现�
 - `AgentDebugPage.tsx`：页面容器
 - `agent-types.ts`：页面内部类型
 - `agent-stream.ts`：流式请求与事件解析
-- `components/ConversationSheet.tsx`
+- `components/ConversationSidebar.tsx`
 - `components/AgentMessageList.tsx`
 - `components/AgentComposer.tsx`
 - `components/ToolCallCard.tsx`
+- `agent-debug.css`
+
+迁移策略：
+
+- `hermes-api-webui/src/App.tsx` 的页面结构拆分到上述文件
+- `hermes-api-webui/src/components/*` 尽量原样迁移
+- `hermes-api-webui/src/index.css` 中与聊天页直接相关的样式提取到 `agent-debug.css`
+- 与全站 `body/html/#root` 强绑定的样式不要直接复制，避免污染后台全局
 
 ## 10.2 API 调用策略
 
@@ -368,6 +389,15 @@ demo 目前通过前端开发服务器代理 Hermes。本次改为后端实现�
 - 其余会话 CRUD / 健康检测 / 模型列表：可先使用 `AXIOS_INSTANCE`
 
 后续在开发人员手动执行 `npm run generate:api` 后，可再将非流式接口切换为 generated endpoint 函数。
+
+## 10.3 UI 高保真原则
+
+本次前端实现遵循以下特例原则：
+
+- 优先保留 demo 的视觉层级、留白、按钮形态、消息流排版和侧栏交互
+- 优先复用 demo 中已经验证过的类名、布局结构、状态切换逻辑
+- 不为了“统一后台组件风格”主动把聊天页改造成普通表单页
+- 只在后台集成必须处做改动：路由接入、鉴权接入、API 地址改写、会话持久化接入
 
 ## 11. 数据库迁移与权限影响
 
@@ -410,11 +440,12 @@ demo 目前通过前端开发服务器代理 Hermes。本次改为后端实现�
 本次采用以下一期决策：
 
 - 以 `admin-frontend` 为唯一前端集成目标
-- 不搬 demo 工程壳，只迁移其聊天交互能力
-- 左侧采用隐藏触发按钮 + `Sheet` 弹出式会话栏
+- 不搬 demo 工程壳，但高保真迁移其聊天 UI 与样式
+- 左侧采用隐藏触发按钮 + demo 风格滑出式会话栏
 - 会话与消息持久化放后端 admin 模块
 - Hermes 代理从前端 Vite 插件迁移到 Spring Boot 后端
 - API Key 一期不落库，只随当次请求传输
 - 上下文由后端按会话历史统一拼接
+- Markdown 流式渲染固定使用 demo 中的 `streamdown`
 
 以上方案能在最小侵入现有后台架构的前提下，把 demo 能力落成正式的“管理员 Agent 调试台”。
