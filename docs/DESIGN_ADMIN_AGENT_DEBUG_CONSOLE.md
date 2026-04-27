@@ -1,0 +1,420 @@
+# Admin Agent 调试台集成方案
+
+创建日期：2026-04-28  
+最后更新：2026-04-28  
+影响范围：`admin-frontend/`、`spring-backend/`、`docs/`
+
+## 1. 背景
+
+当前仓库内已有一个独立 demo 工程 `hermes-api-webui/`，用于连接 Hermes Agent API 并验证流式对话能力。  
+该 demo 具备以下可复用价值：
+
+- 已验证 Hermes `/health`、`/v1/models`、`/v1/chat/completions` 的基本交互
+- 已具备流式消息、推理内容、工具调用进度的前端展示逻辑
+- 聊天主区域的布局与当前 `admin-frontend` 的页面视觉接近
+
+但 demo 当前不适合直接搬入后台正式功能，原因如下：
+
+- 代理能力依赖 Vite 运行时插件，只适用于本地开发，不适用于后台正式部署
+- 会话与连接配置依赖浏览器 `localStorage`，无法实现管理员级别的会话持久化
+- 工程是独立应用壳，不能直接嵌入 `admin-frontend` 的既有路由、权限与布局体系
+
+因此，本次目标不是“嵌套 demo 工程”，而是“抽取其聊天交互能力，按管理后台规范重建为一个正式页面”。
+
+## 2. 目标与边界
+
+### 2.1 本次目标
+
+在 `admin-frontend` 中新增一个“Agent 调试”页面，供后台管理员调试 Hermes Agent 连接与对话能力。
+
+页面效果目标：
+
+- 页面整体作为后台普通菜单页接入，与其他管理页面使用相同的主框架
+- 右侧为聊天主界面，承载消息展示、发送输入、流式输出、工具调用展示
+- 页面左侧靠边提供一个隐藏触发按钮，鼠标靠近时出现
+- 点击后，从左往右弹出一个侧边栏，展示对话列表与连接设置
+- 管理员可以在侧边栏中切换会话、新建会话、搜索历史对话、调整连接信息
+
+### 2.2 本次不做
+
+- 不复用 `web-frontend`
+- 不把 Hermes 调试能力做成全站公共聊天组件库
+- 不实现多管理员共享同一会话
+- 不把 Hermes 连接配置做进“系统设置”通用页
+- 不在本次引入复杂的权限细分（先沿用 admin 登录态 + 新增接口权限）
+
+## 3. 总体方案
+
+本次采用“前端页面重建 + 后端代理转发 + 后端持久化会话”的方案。
+
+### 3.1 前端职责
+
+`admin-frontend` 负责：
+
+- 聊天 UI 渲染
+- 输入与流式状态管理
+- 左侧隐藏触发按钮与侧边栏交互
+- 会话列表加载、切换、新建、删除
+- 连接检测与模型拉取
+- 调用后端的流式代理接口并实时渲染返回内容
+
+### 3.2 后端职责
+
+`spring-backend` 的 `admin` 边界负责：
+
+- 对 Hermes API 做服务端代理，替代 demo 的 Vite 运行时代理
+- 持久化管理员自己的会话与消息记录
+- 根据当前登录管理员隔离数据
+- 在发送消息时自动拼接历史上下文
+- 将 Hermes 的流式返回原样转发为前端可消费的 SSE/流式响应
+
+## 4. 页面与交互设计
+
+## 4.1 路由与菜单
+
+新增后台页面路由：
+
+- 路径建议：`/system/agent-debug`
+- 标题建议：`Agent调试`
+- 图标建议：`Bot`
+
+说明：
+
+- 页面加入 `admin-frontend/src/routes.tsx`
+- 超级管理员开发者模式会自动看到该页面
+- 普通角色如需可见，仍需开发人员在后台“菜单管理”中手动新增菜单项
+
+## 4.2 页面布局
+
+页面内部采用“两层结构”：
+
+1. 外层仍是后台主布局 `MainLayout`
+2. 页面内容区内部再分为：
+   - 顶部状态条
+   - 中间消息滚动区
+   - 底部输入区
+
+左侧会话管理不常驻展示，而是通过隐藏触发按钮打开 `Sheet(side="left")`。
+
+## 4.3 左侧隐藏触发按钮
+
+交互要求：
+
+- 默认只在页面左缘弱显或 hover/focus 时显现
+- 桌面端固定在聊天区左侧中部
+- 移动端退化为顶部普通按钮
+- 点击后打开左侧会话栏
+
+## 4.4 左侧会话栏内容
+
+侧边栏包含以下区块：
+
+- 新建会话按钮
+- 对话搜索框
+- 对话列表
+- 当前连接设置
+  - Hermes Base URL
+  - API Key
+  - 模型选择 / 模型文本输入
+- 健康检测 / 拉取模型 / 清空当前会话等操作
+
+## 4.5 聊天主区域
+
+聊天主区域保留 demo 的核心体验，但按后台组件体系重写：
+
+- 欢迎态：无消息时展示标题、快捷提示词、输入框
+- 会话态：有消息时展示消息列表与底部停靠输入框
+- 消息类型：
+  - 用户消息
+  - 助手消息
+  - 推理内容折叠区
+  - 工具调用卡片
+  - 错误提示
+
+渲染策略：
+
+- Markdown 使用当前项目已存在的 `react-markdown + remark-gfm`
+- 工具调用展示用后台现有 `Card/Badge/Collapsible`
+- 不直接搬 demo 的整份 CSS，而是在当前 Tailwind/shadcn 体系下重建样式
+
+## 5. 数据模型设计
+
+## 5.1 会话表
+
+新增表：`admin_agent_conversation`
+
+建议字段：
+
+- `id`
+- `admin_user_id`：所属管理员 ID
+- `title`：会话标题
+- `model`：该会话最近使用模型
+- `message_count`：消息数量，便于列表展示
+- `last_message_at`：最后一条消息时间
+- `is_deleted`
+- `create_time`
+- `update_time`
+
+说明：
+
+- 会话标题在首次用户提问后自动生成，可后续支持重命名
+- 每个管理员只能看到自己的会话
+
+## 5.2 消息表
+
+新增表：`admin_agent_message`
+
+建议字段：
+
+- `id`
+- `conversation_id`
+- `role`：`user` / `assistant`
+- `content`：主文本内容
+- `reasoning_content`：推理文本
+- `tool_calls_json`：工具调用与进度事件 JSON
+- `model`：本条助手消息使用模型
+- `error_message`：请求失败或主动停止时的说明
+- `message_order`：同一会话内顺序号
+- `is_deleted`
+- `create_time`
+- `update_time`
+
+说明：
+
+- 不单独拆工具调用子表，先使用 JSON 存储，降低一期复杂度
+- 后端在流式返回完成后落库最终内容
+- 若中途停止或失败，允许保存部分输出与错误信息
+
+## 5.3 连接配置存储策略
+
+一期不新增数据库表保存 Hermes 连接配置。
+
+策略：
+
+- `baseUrl`、`apiKey`、`model` 由当前页面输入维护
+- 非流式 CRUD 接口只持久化会话与消息
+- 流式发送时由前端把连接配置随请求带给后端
+
+这样做的原因：
+
+- 避免将敏感 API Key 先期落库存储
+- 减少一期表结构与加密设计成本
+- 更贴合“管理员调试工具”的短周期使用场景
+
+后续若需要“管理员级配置记忆”，可再新增独立偏好表或加密配置表
+
+## 6. 后端接口设计
+
+接口统一归类到 `com.docpilot.admin.controller`，前缀统一为：
+
+- `/api/admin/agent/**`
+
+遵循项目约束：
+
+- 仅使用 `GET` / `POST`
+- 不使用 `@PathVariable`
+- admin Controller 方法必须显式声明 `operationId`
+
+## 6.1 会话列表
+
+- `GET /api/admin/agent/conversations`
+- 参数：`keyword`（可选）
+- 返回：当前管理员的会话摘要列表
+
+## 6.2 会话详情
+
+- `GET /api/admin/agent/conversation/detail`
+- 参数：`id`
+- 返回：会话基础信息 + 全量消息列表
+
+## 6.3 新建会话
+
+- `POST /api/admin/agent/conversation/create`
+- 入参：可为空或包含 `title` / `model`
+- 返回：新建后的会话摘要
+
+## 6.4 删除会话
+
+- `POST /api/admin/agent/conversation/delete`
+- 入参：`id`
+- 返回：`R<Void>`
+
+## 6.5 健康检测
+
+- `POST /api/admin/agent/connection/check`
+- 入参：`baseUrl`、`apiKey`
+- 返回：标准检测结果
+
+## 6.6 模型列表
+
+- `POST /api/admin/agent/connection/models`
+- 入参：`baseUrl`、`apiKey`
+- 返回：模型列表
+
+## 6.7 流式对话
+
+- `POST /api/admin/agent/chat/stream`
+- 入参：
+  - `conversationId`
+  - `message`
+  - `baseUrl`
+  - `apiKey`
+  - `model`
+- 返回：`text/event-stream`
+
+行为：
+
+1. 校验当前会话归属当前管理员
+2. 将用户消息先写入数据库
+3. 查询当前会话历史消息，构造 Hermes 请求上下文
+4. 调用 Hermes `/v1/chat/completions`
+5. 将 Hermes 的内容增量、推理增量、工具进度事件流式转发给前端
+6. 流结束后写入助手消息
+7. 若是会话首轮消息，则自动根据首条用户消息生成标题
+
+## 7. 流式转发设计
+
+demo 目前通过前端开发服务器代理 Hermes。本次改为后端实现代理。
+
+建议实现方式：
+
+- 使用 Java 17 `HttpClient`
+- 后端请求头携带 `Authorization: Bearer ...`
+- 对 `/health`、`/v1/models` 使用普通 HTTP 请求
+- 对 `/v1/chat/completions` 使用流式读取并写出 `SseEmitter` 或 `StreamingResponseBody`
+
+推荐优先：
+
+- 普通请求：`HttpClient#send`
+- 流式请求：`HttpClient#send` + `InputStream` 逐段转发
+- Spring MVC 输出：`StreamingResponseBody`
+
+原因：
+
+- `StreamingResponseBody` 更接近当前项目 MVC 风格
+- 前端可继续用 `fetch` 读取 `ReadableStream`
+- 不需要引入 WebFlux
+
+## 8. 上下文处理策略
+
+上下文不再依赖前端本地拼接，而由后端统一基于数据库消息重建。
+
+发送流程：
+
+1. 前端只提交“当前会话 ID + 本次用户输入 + 当前连接配置”
+2. 后端按 `message_order` 读取该会话全部历史消息
+3. 转换为 Hermes 所需 `messages`
+4. 追加本次用户消息
+5. 发给 Hermes
+
+优点：
+
+- 会话切换后上下文稳定
+- 刷新页面后仍可继续对话
+- 避免前端状态漂移导致上下文不一致
+
+## 9. 安全与约束
+
+## 9.1 数据隔离
+
+- 会话和消息严格按 `admin_user_id` 隔离
+- 非所属管理员访问会话详情或发送消息时返回无权限/不存在
+
+## 9.2 Hermes 地址校验
+
+后端需至少校验：
+
+- 仅允许 `http` / `https`
+- 目标 URL 必须能被标准化解析
+- 拒绝空地址与非法协议
+
+一期先不做更复杂的白名单策略，但需要保留后续扩展空间
+
+## 9.3 API Key 策略
+
+- 一期不落库
+- 仅随管理员当次请求传给后端
+- 后端日志中不得打印完整 API Key
+
+## 10. 前端实现策略
+
+## 10.1 目录建议
+
+新增目录建议：
+
+- `admin-frontend/src/pages/system/AgentDebugPage.tsx`
+- `admin-frontend/src/pages/system/agent-debug/*`
+
+拆分建议：
+
+- `AgentDebugPage.tsx`：页面容器
+- `agent-types.ts`：页面内部类型
+- `agent-stream.ts`：流式请求与事件解析
+- `components/ConversationSheet.tsx`
+- `components/AgentMessageList.tsx`
+- `components/AgentComposer.tsx`
+- `components/ToolCallCard.tsx`
+
+## 10.2 API 调用策略
+
+考虑到：
+
+- 当前仓库要求不要自行执行 `npm run generate:api`
+- 流式接口本身也不适合通过 Orval 的 axios 客户端消费
+
+本次实现建议采用混合方式：
+
+- 流式对话接口：页面内使用 `fetch` + `ReadableStream`
+- 其余会话 CRUD / 健康检测 / 模型列表：可先使用 `AXIOS_INSTANCE`
+
+后续在开发人员手动执行 `npm run generate:api` 后，可再将非流式接口切换为 generated endpoint 函数。
+
+## 11. 数据库迁移与权限影响
+
+## 11.1 Flyway
+
+需要新增一个 Flyway 脚本，创建：
+
+- `admin_agent_conversation`
+- `admin_agent_message`
+
+## 11.2 权限同步
+
+由于会新增 `/api/admin/agent/**` 接口：
+
+- 不要手工写数据库迁移插入权限数据
+- 需要开发人员在后端启动后手动执行：
+  - `python script/sync_permissions_from_openapi.py`
+
+## 11.3 菜单录入
+
+新增路由后：
+
+- 超级管理员开发者模式可直接看到页面
+- 普通角色如需配置菜单权限，需要开发人员手动在后台菜单管理中新增菜单项
+
+## 12. 实施顺序
+
+建议按以下顺序落地：
+
+1. 新建设计文档并确认方案
+2. 后端增加表结构、实体、Mapper、Service、Controller
+3. 完成 Hermes 普通请求与流式代理
+4. 完成会话/消息持久化
+5. `admin-frontend` 新增页面与路由
+6. 接入会话列表、发送消息、流式展示、左侧抽屉
+7. 后端编译与前端构建验证
+
+## 13. 当前决策总结
+
+本次采用以下一期决策：
+
+- 以 `admin-frontend` 为唯一前端集成目标
+- 不搬 demo 工程壳，只迁移其聊天交互能力
+- 左侧采用隐藏触发按钮 + `Sheet` 弹出式会话栏
+- 会话与消息持久化放后端 admin 模块
+- Hermes 代理从前端 Vite 插件迁移到 Spring Boot 后端
+- API Key 一期不落库，只随当次请求传输
+- 上下文由后端按会话历史统一拼接
+
+以上方案能在最小侵入现有后台架构的前提下，把 demo 能力落成正式的“管理员 Agent 调试台”。
