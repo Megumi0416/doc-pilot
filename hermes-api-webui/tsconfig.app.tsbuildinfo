@@ -1,0 +1,1 @@
+{"root":["./src/app.tsx","./src/main.tsx","./src/types.ts","./src/vite-env.d.ts","./src/components/message-card.tsx","./src/components/tool-call-card.tsx","./src/lib/hermes.ts"],"version":"5.9.3"}
