@@ -17,14 +17,10 @@ public class AgentChatStreamDTO {
     @Schema(description = "用户消息")
     private String message;
 
-    @NotBlank
-    @Schema(description = "Hermes API基础地址")
-    private String baseUrl;
+    @NotNull
+    @Schema(description = "Agent实例ID")
+    private Long agentInstanceId;
 
-    @Schema(description = "Hermes API Key，不会落库")
-    private String apiKey;
-
-    @NotBlank
-    @Schema(description = "模型名称")
+    @Schema(description = "模型名称，为空时回退到实例默认模型")
     private String model;
 }

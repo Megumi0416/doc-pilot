@@ -19,6 +19,12 @@ public class AgentConversationDetailVO {
     @Schema(description = "最近使用模型")
     private String model;
 
+    @Schema(description = "最近使用的Agent实例ID")
+    private Long agentInstanceId;
+
+    @Schema(description = "最近使用的Agent实例名称")
+    private String agentInstanceName;
+
     @Schema(description = "消息数量")
     private Integer messageCount;
 

@@ -14,6 +14,10 @@ export interface AgentMessageVO {
   reasoningContent?: string;
   /** 工具调用 */
   toolCalls?: AgentToolCallVO[];
+  /** 消息使用的Agent实例ID */
+  agentInstanceId?: number;
+  /** 消息使用的Agent实例名称快照 */
+  agentInstanceNameSnapshot?: string;
   /** 模型 */
   model?: string;
   /** 错误信息 */

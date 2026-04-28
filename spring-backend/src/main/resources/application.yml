@@ -99,5 +99,8 @@ app:
   file:
     recycle-bin-retention-days: 7
 
+agent:
+  api-key-secret: ${AGENT_API_KEY_SECRET:change-me-for-local-development-only}
+
 logging:
   config: classpath:logback-spring.xml

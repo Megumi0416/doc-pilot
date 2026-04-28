@@ -7,10 +7,8 @@ export interface AgentChatStreamDTO {
   conversationId: number;
   /** 用户消息 */
   message: string;
-  /** Hermes API基础地址 */
-  baseUrl: string;
-  /** Hermes API Key，不会落库 */
-  apiKey?: string;
-  /** 模型名称 */
-  model: string;
+  /** Agent实例ID */
+  agentInstanceId: number;
+  /** 模型名称，为空时回退到实例默认模型 */
+  model?: string;
 }

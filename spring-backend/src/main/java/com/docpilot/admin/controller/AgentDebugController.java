@@ -53,7 +53,7 @@ public class AgentDebugController {
     @PostMapping("/conversation/create")
     @Operation(operationId = "createAgentConversation", summary = "创建Agent会话")
     public R<AgentConversationSummaryVO> createConversation(
-        @RequestBody(required = false) @Valid AgentCreateConversationDTO dto
+        @RequestBody @Valid AgentCreateConversationDTO dto
     ) {
         return R.ok(agentDebugService.createConversation(dto));
     }

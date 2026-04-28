@@ -1,0 +1,58 @@
+package com.docpilot.domain.agent.model.entity;
+
+import com.baomidou.mybatisplus.annotation.TableName;
+import com.docpilot.common.BaseEntity;
+import io.swagger.v3.oas.annotations.media.Schema;
+import lombok.Data;
+import lombok.EqualsAndHashCode;
+
+import java.time.LocalDateTime;
+
+@Schema(description = "Agent实例")
+@Data
+@EqualsAndHashCode(callSuper = true)
+@TableName("agent_instance")
+public class AgentInstance extends BaseEntity {
+
+    @Schema(description = "实例名称")
+    private String name;
+
+    @Schema(description = "实例编码")
+    private String code;
+
+    @Schema(description = "描述")
+    private String description;
+
+    @Schema(description = "Hermes API基础地址")
+    private String baseUrl;
+
+    @Schema(description = "加密后的API Key")
+    private String apiKeyCipher;
+
+    @Schema(description = "API Key脱敏展示值")
+    private String apiKeyMask;
+
+    @Schema(description = "默认模型")
+    private String defaultModel;
+
+    @Schema(description = "是否启用")
+    private Boolean enabled;
+
+    @Schema(description = "健康状态")
+    private String healthStatus;
+
+    @Schema(description = "最近健康检测时间")
+    private LocalDateTime lastHealthCheckedAt;
+
+    @Schema(description = "最近健康检测延迟（毫秒）")
+    private Long lastHealthLatencyMs;
+
+    @Schema(description = "最近健康检测信息")
+    private String lastHealthMessage;
+
+    @Schema(description = "最近一次拉取的模型列表JSON")
+    private String lastModelsJson;
+
+    @Schema(description = "排序值")
+    private Integer sortOrder;
+}

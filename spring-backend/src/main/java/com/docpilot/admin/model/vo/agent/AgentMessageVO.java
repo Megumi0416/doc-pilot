@@ -25,6 +25,12 @@ public class AgentMessageVO {
     @Schema(description = "工具调用")
     private List<AgentToolCallVO> toolCalls;
 
+    @Schema(description = "消息使用的Agent实例ID")
+    private Long agentInstanceId;
+
+    @Schema(description = "消息使用的Agent实例名称快照")
+    private String agentInstanceNameSnapshot;
+
     @Schema(description = "模型")
     private String model;
 

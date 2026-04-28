@@ -143,7 +143,7 @@ public class HermesAgentClient {
         }
     }
 
-    private String normalizeBaseUrl(String rawBaseUrl) {
+    public String normalizeBaseUrl(String rawBaseUrl) {
         if (rawBaseUrl == null || rawBaseUrl.isBlank()) {
             throw new HermesAgentException("请先填写 Hermes API 地址");
         }

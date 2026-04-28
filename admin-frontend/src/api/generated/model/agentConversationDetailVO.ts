@@ -10,6 +10,10 @@ export interface AgentConversationDetailVO {
   title?: string;
   /** 最近使用模型 */
   model?: string;
+  /** 最近使用的Agent实例ID */
+  agentInstanceId?: number;
+  /** 最近使用的Agent实例名称 */
+  agentInstanceName?: string;
   /** 消息数量 */
   messageCount?: number;
   /** 最后消息时间 */

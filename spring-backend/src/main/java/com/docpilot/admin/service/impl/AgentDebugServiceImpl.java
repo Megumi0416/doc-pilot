@@ -19,9 +19,12 @@ import com.docpilot.admin.util.SecurityUtils;
 import com.docpilot.common.BusinessException;
 import com.docpilot.common.ResultCode;
 import com.docpilot.domain.agent.mapper.AgentConversationMapper;
+import com.docpilot.domain.agent.mapper.AgentInstanceMapper;
 import com.docpilot.domain.agent.mapper.AgentMessageMapper;
 import com.docpilot.domain.agent.model.entity.AgentConversation;
+import com.docpilot.domain.agent.model.entity.AgentInstance;
 import com.docpilot.domain.agent.model.entity.AgentMessage;
+import com.docpilot.infra.agent.AgentApiKeyCipher;
 import com.docpilot.infra.agent.HermesAgentClient;
 import com.docpilot.infra.agent.HermesAgentException;
 import com.docpilot.infra.agent.HermesChatMessage;
@@ -41,10 +44,7 @@ import java.io.IOException;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDateTime;
-import java.util.Collections;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
+import java.util.*;
 
 @Service
 @RequiredArgsConstructor
@@ -60,8 +60,10 @@ public class AgentDebugServiceImpl implements AgentDebugService {
     private static final int MAX_MODEL_LENGTH = 128;
 
     private final AgentConversationMapper agentConversationMapper;
+    private final AgentInstanceMapper agentInstanceMapper;
     private final AgentMessageMapper agentMessageMapper;
     private final HermesAgentClient hermesAgentClient;
+    private final AgentApiKeyCipher agentApiKeyCipher;
     private final ObjectMapper objectMapper;
 
     @Override
@@ -76,8 +78,16 @@ public class AgentDebugServiceImpl implements AgentDebugService {
             query.like(AgentConversation::getTitle, normalizedKeyword);
         }
 
-        return agentConversationMapper.selectList(query).stream()
-            .map(this::toConversationSummaryVO)
+        List<AgentConversation> conversations = agentConversationMapper.selectList(query);
+        Map<Long, String> agentInstanceNameMap = loadAgentInstanceNameMap(conversations.stream()
+            .map(AgentConversation::getAgentInstanceId)
+            .toList());
+
+        return conversations.stream()
+            .map(conversation -> toConversationSummaryVO(
+                conversation,
+                agentInstanceNameMap.get(conversation.getAgentInstanceId())
+            ))
             .toList();
     }
 
@@ -88,7 +98,9 @@ public class AgentDebugServiceImpl implements AgentDebugService {
         List<AgentMessageVO> messages = listConversationMessages(conversation.getId()).stream()
             .map(this::toMessageVO)
             .toList();
-        return toConversationDetailVO(conversation, messages);
+        String agentInstanceName = loadAgentInstanceNameMap(Collections.singletonList(conversation.getAgentInstanceId()))
+            .get(conversation.getAgentInstanceId());
+        return toConversationDetailVO(conversation, agentInstanceName, messages);
     }
 
     @Override
@@ -96,15 +108,17 @@ public class AgentDebugServiceImpl implements AgentDebugService {
     @OperationLog(module = "Agent调试", type = OperationType.CREATE, description = "创建Agent会话")
     public AgentConversationSummaryVO createConversation(AgentCreateConversationDTO dto) {
         Long adminUserId = requireCurrentAdminUserId();
+        AgentInstance agentInstance = getEnabledAgentInstance(dto.getAgentInstanceId());
         AgentConversation conversation = new AgentConversation();
         conversation.setOwnerType(OWNER_TYPE_ADMIN);
         conversation.setOwnerId(adminUserId);
         conversation.setScene(SCENE_ADMIN_DEBUG);
-        conversation.setTitle(truncate(defaultIfBlank(dto == null ? null : dto.getTitle(), DEFAULT_TITLE), MAX_DB_TITLE_LENGTH));
-        conversation.setModel(truncate(normalize(dto == null ? null : dto.getModel()), MAX_MODEL_LENGTH));
+        conversation.setTitle(truncate(defaultIfBlank(dto.getTitle(), DEFAULT_TITLE), MAX_DB_TITLE_LENGTH));
+        conversation.setModel(resolveConversationModel(dto.getModel(), agentInstance));
+        conversation.setAgentInstanceId(agentInstance.getId());
         conversation.setMessageCount(0);
         agentConversationMapper.insert(conversation);
-        return toConversationSummaryVO(conversation);
+        return toConversationSummaryVO(conversation, agentInstance.getName());
     }
 
     @Override
@@ -161,18 +175,21 @@ public class AgentDebugServiceImpl implements AgentDebugService {
     public StreamingResponseBody streamChat(AgentChatStreamDTO dto) {
         Long adminUserId = requireCurrentAdminUserId();
         AgentConversation conversation = getOwnedConversation(dto.getConversationId(), adminUserId);
+        AgentInstance agentInstance = getEnabledAgentInstance(dto.getAgentInstanceId());
         String messageContent = requireText(dto.getMessage(), "消息不能为空");
-        String model = truncate(requireText(dto.getModel(), "模型不能为空"), MAX_MODEL_LENGTH);
-        String baseUrl = requireText(dto.getBaseUrl(), "Hermes API地址不能为空");
+        String model = resolveRequiredModel(dto.getModel(), agentInstance);
+        String decryptedApiKey = agentApiKeyCipher.decrypt(agentInstance.getApiKeyCipher());
 
         int userMessageOrder = nextMessageOrder(conversation.getId());
         AgentMessage userMessage = new AgentMessage();
         userMessage.setConversationId(conversation.getId());
         userMessage.setRole(ROLE_USER);
         userMessage.setContent(messageContent);
+        userMessage.setAgentInstanceId(agentInstance.getId());
+        userMessage.setAgentInstanceNameSnapshot(agentInstance.getName());
         userMessage.setMessageOrder(userMessageOrder);
         agentMessageMapper.insert(userMessage);
-        refreshConversationAfterMessage(conversation, model, messageContent);
+        refreshConversationAfterMessage(conversation, model, agentInstance.getId(), messageContent);
 
         List<HermesChatMessage> contextMessages = listConversationMessages(conversation.getId()).stream()
             .filter(message -> ROLE_USER.equals(message.getRole()) || ROLE_ASSISTANT.equals(message.getRole()))
@@ -181,17 +198,27 @@ public class AgentDebugServiceImpl implements AgentDebugService {
             .toList();
 
         HermesChatStreamRequest request = new HermesChatStreamRequest(
-            baseUrl,
-            dto.getApiKey(),
+            agentInstance.getBaseUrl(),
+            decryptedApiKey,
             model,
             contextMessages
         );
-        return outputStream -> executeStream(conversation.getId(), userMessageOrder + 1, model, request, outputStream);
+        return outputStream -> executeStream(
+            conversation.getId(),
+            userMessageOrder + 1,
+            agentInstance.getId(),
+            agentInstance.getName(),
+            model,
+            request,
+            outputStream
+        );
     }
 
     private void executeStream(
         Long conversationId,
         int assistantMessageOrder,
+        Long agentInstanceId,
+        String agentInstanceName,
         String model,
         HermesChatStreamRequest request,
         OutputStream outputStream
@@ -218,6 +245,8 @@ public class AgentDebugServiceImpl implements AgentDebugService {
         assistantMessage.setContent(resolveAssistantContent(capture));
         assistantMessage.setReasoningContent(blankToNull(capture.getReasoning()));
         assistantMessage.setToolCallsJson(serializeToolCalls(capture.getToolCalls()));
+        assistantMessage.setAgentInstanceId(agentInstanceId);
+        assistantMessage.setAgentInstanceNameSnapshot(agentInstanceName);
         assistantMessage.setModel(model);
         assistantMessage.setErrorMessage(errorMessage);
         assistantMessage.setMessageOrder(assistantMessageOrder);
@@ -225,7 +254,7 @@ public class AgentDebugServiceImpl implements AgentDebugService {
 
         AgentConversation conversation = agentConversationMapper.selectById(conversationId);
         if (conversation != null) {
-            refreshConversationAfterMessage(conversation, model, null);
+            refreshConversationAfterMessage(conversation, model, agentInstanceId, null);
         }
     }
 
@@ -240,12 +269,18 @@ public class AgentDebugServiceImpl implements AgentDebugService {
         return "";
     }
 
-    private void refreshConversationAfterMessage(AgentConversation conversation, String model, String firstUserMessage) {
+    private void refreshConversationAfterMessage(
+        AgentConversation conversation,
+        String model,
+        Long agentInstanceId,
+        String firstUserMessage
+    ) {
         Long messageCount = agentMessageMapper.selectCount(new LambdaQueryWrapper<AgentMessage>()
             .eq(AgentMessage::getConversationId, conversation.getId())
             .eq(AgentMessage::getIsDeleted, 0));
         conversation.setMessageCount(messageCount == null ? 0 : messageCount.intValue());
         conversation.setModel(model);
+        conversation.setAgentInstanceId(agentInstanceId);
         conversation.setLastMessageAt(LocalDateTime.now());
 
         if (conversation.getMessageCount() == 1 && shouldAutoTitle(conversation.getTitle()) && firstUserMessage != null) {
@@ -310,11 +345,13 @@ public class AgentDebugServiceImpl implements AgentDebugService {
             .eq(AgentConversation::getIsDeleted, 0);
     }
 
-    private AgentConversationSummaryVO toConversationSummaryVO(AgentConversation conversation) {
+    private AgentConversationSummaryVO toConversationSummaryVO(AgentConversation conversation, String agentInstanceName) {
         AgentConversationSummaryVO vo = new AgentConversationSummaryVO();
         vo.setId(conversation.getId());
         vo.setTitle(conversation.getTitle());
         vo.setModel(conversation.getModel());
+        vo.setAgentInstanceId(conversation.getAgentInstanceId());
+        vo.setAgentInstanceName(agentInstanceName);
         vo.setMessageCount(conversation.getMessageCount());
         vo.setLastMessageAt(conversation.getLastMessageAt());
         vo.setCreateTime(conversation.getCreateTime());
@@ -322,11 +359,17 @@ public class AgentDebugServiceImpl implements AgentDebugService {
         return vo;
     }
 
-    private AgentConversationDetailVO toConversationDetailVO(AgentConversation conversation, List<AgentMessageVO> messages) {
+    private AgentConversationDetailVO toConversationDetailVO(
+        AgentConversation conversation,
+        String agentInstanceName,
+        List<AgentMessageVO> messages
+    ) {
         AgentConversationDetailVO vo = new AgentConversationDetailVO();
         vo.setId(conversation.getId());
         vo.setTitle(conversation.getTitle());
         vo.setModel(conversation.getModel());
+        vo.setAgentInstanceId(conversation.getAgentInstanceId());
+        vo.setAgentInstanceName(agentInstanceName);
         vo.setMessageCount(conversation.getMessageCount());
         vo.setLastMessageAt(conversation.getLastMessageAt());
         vo.setCreateTime(conversation.getCreateTime());
@@ -342,6 +385,8 @@ public class AgentDebugServiceImpl implements AgentDebugService {
         vo.setContent(message.getContent() == null ? "" : message.getContent());
         vo.setReasoningContent(message.getReasoningContent());
         vo.setToolCalls(parseToolCalls(message.getToolCallsJson()));
+        vo.setAgentInstanceId(message.getAgentInstanceId());
+        vo.setAgentInstanceNameSnapshot(message.getAgentInstanceNameSnapshot());
         vo.setModel(message.getModel());
         vo.setErrorMessage(message.getErrorMessage());
         vo.setMessageOrder(message.getMessageOrder());
@@ -406,6 +451,54 @@ public class AgentDebugServiceImpl implements AgentDebugService {
         } catch (IOException ignored) {
             // The browser may have already closed the stream; persistence still proceeds.
         }
+    }
+
+    private Map<Long, String> loadAgentInstanceNameMap(Collection<Long> agentInstanceIds) {
+        if (agentInstanceIds == null || agentInstanceIds.isEmpty()) {
+            return Collections.emptyMap();
+        }
+        List<Long> filteredIds = agentInstanceIds.stream()
+            .filter(Objects::nonNull)
+            .distinct()
+            .toList();
+        if (filteredIds.isEmpty()) {
+            return Collections.emptyMap();
+        }
+        return agentInstanceMapper.selectList(new LambdaQueryWrapper<AgentInstance>()
+                .select(AgentInstance::getId, AgentInstance::getName)
+                .in(AgentInstance::getId, filteredIds))
+            .stream()
+            .collect(java.util.stream.Collectors.toMap(AgentInstance::getId, AgentInstance::getName));
+    }
+
+    private AgentInstance getEnabledAgentInstance(Long agentInstanceId) {
+        if (agentInstanceId == null) {
+            throw new BusinessException(ResultCode.PARAM_ERROR, "Agent 实例不能为空");
+        }
+        AgentInstance agentInstance = agentInstanceMapper.selectById(agentInstanceId);
+        if (agentInstance == null) {
+            throw new BusinessException(ResultCode.NOT_FOUND, "Agent 实例不存在");
+        }
+        if (!Boolean.TRUE.equals(agentInstance.getEnabled())) {
+            throw new BusinessException(ResultCode.PARAM_ERROR, "所选 Agent 实例已停用");
+        }
+        return agentInstance;
+    }
+
+    private String resolveConversationModel(String requestedModel, AgentInstance agentInstance) {
+        String model = normalize(requestedModel);
+        if (model == null) {
+            model = normalize(agentInstance.getDefaultModel());
+        }
+        return truncate(model, MAX_MODEL_LENGTH);
+    }
+
+    private String resolveRequiredModel(String requestedModel, AgentInstance agentInstance) {
+        String model = resolveConversationModel(requestedModel, agentInstance);
+        if (model == null) {
+            throw new BusinessException(ResultCode.PARAM_ERROR, "请先选择模型，或为Agent实例配置默认模型");
+        }
+        return model;
     }
 
     private String requireBaseUrl(AgentConnectionDTO dto) {
