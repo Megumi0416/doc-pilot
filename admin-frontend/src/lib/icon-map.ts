@@ -17,7 +17,7 @@ import {
   // 内容/编辑
   BookOpen, PenLine, Image, Upload, Archive, Tag, Layers, Blocks,
   // 工具
-  Wrench, Cog, Plug, Code, GitBranch, Zap, Box,
+  Wrench, Cog, Plug, Code, GitBranch, Zap, Box, Bot,
   // 其他
   Calendar, Clock, Map, MapPin, Phone, Link, Info, Star, Heart, Trophy,
   Check, ChevronRight, CircleDot, Table, Trash2,
@@ -45,7 +45,7 @@ export const iconMap: Record<string, LucideIcon> = {
   // 内容/编辑
   BookOpen, PenLine, Image, Upload, Archive, Tag, Layers, Blocks,
   // 工具
-  Wrench, Cog, Plug, Code, GitBranch, Zap, Box,
+  Wrench, Cog, Plug, Code, GitBranch, Zap, Box, Bot,
   // 其他
   Calendar, Clock, Map, MapPin, Phone, Link, Info, Star, Heart, Trophy,
   Check, ChevronRight, CircleDot, Table, Trash2,

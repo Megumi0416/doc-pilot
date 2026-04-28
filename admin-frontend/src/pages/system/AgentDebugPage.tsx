@@ -1,0 +1,961 @@
+import { useEffect, useMemo, useRef, useState } from "react"
+import type { ChangeEvent, FormEvent } from "react"
+import {
+  Bot,
+  CheckCircle2,
+  ChevronDown,
+  KeyRound,
+  Menu,
+  MessageSquarePlus,
+  PanelLeftOpen,
+  Plus,
+  RefreshCw,
+  Search,
+  SendHorizontal,
+  Server,
+  Settings2,
+  Sparkles,
+  Square,
+  Trash2,
+  Wifi,
+  WifiOff,
+  X,
+} from "lucide-react"
+import {
+  checkAgentConnection,
+  createAgentConversation,
+  deleteAgentConversation,
+  getAgentConversationDetail,
+  listAgentConversations,
+  listAgentModels,
+  streamAgentChat,
+} from "./agent-debug/agent-api"
+import { MessageCard } from "./agent-debug/components/MessageCard"
+import type {
+  AgentConversationDetail,
+  AgentConversationSummary,
+  AgentMessageRecord,
+  ChatMessage,
+  HealthStatus,
+  ModelOption,
+  ToolCallDelta,
+  ToolCallItem,
+  ToolProgressEvent,
+} from "./agent-debug/agent-types"
+import "./agent-debug/agent-debug.css"
+
+const DEFAULT_BASE_URL = "http://127.0.0.1:7891"
+const STORAGE_BASE_URL_KEY = "admin-agent-debug:base-url"
+const STORAGE_MODEL_KEY = "admin-agent-debug:model"
+const QUICK_PROMPTS = ["生成照片请求", "流式 Markdown 组件库", "网络搜索原理解析"]
+
+function createUuidFallback(): string {
+  const cryptoApi = globalThis.crypto
+
+  if (cryptoApi?.randomUUID) {
+    return cryptoApi.randomUUID()
+  }
+
+  return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`
+}
+
+function createId(prefix: string): string {
+  return `${prefix}-${createUuidFallback()}`
+}
+
+function getStoredValue(key: string, fallback: string): string {
+  if (typeof window === "undefined") {
+    return fallback
+  }
+  return window.localStorage.getItem(key) || fallback
+}
+
+function parseDateValue(value?: string): number {
+  if (!value) {
+    return Date.now()
+  }
+  const timestamp = Date.parse(value)
+  return Number.isNaN(timestamp) ? Date.now() : timestamp
+}
+
+function formatConversationTime(value?: string): string {
+  const timestamp = parseDateValue(value)
+  return new Intl.DateTimeFormat("zh-CN", {
+    month: "numeric",
+    day: "numeric",
+  }).format(timestamp)
+}
+
+function statusText(status: HealthStatus): string {
+  switch (status.state) {
+    case "checking":
+      return "检测中"
+    case "online":
+      return "在线"
+    case "offline":
+      return "离线"
+    default:
+      return "未检测"
+  }
+}
+
+function statusIcon(status: HealthStatus) {
+  switch (status.state) {
+    case "checking":
+      return RefreshCw
+    case "online":
+      return Wifi
+    case "offline":
+      return WifiOff
+    default:
+      return Bot
+  }
+}
+
+function mapMessageRecord(record: AgentMessageRecord): ChatMessage {
+  return {
+    content: record.content ?? "",
+    createdAt: parseDateValue(record.createTime),
+    error: record.errorMessage || undefined,
+    id: `message-${record.id}`,
+    model: record.model || undefined,
+    reasoning: record.reasoningContent || undefined,
+    role: record.role,
+    toolCalls: record.toolCalls ?? [],
+  }
+}
+
+function mapDetailMessages(detail: AgentConversationDetail): ChatMessage[] {
+  return [...(detail.messages ?? [])]
+    .sort((left, right) => (left.messageOrder ?? 0) - (right.messageOrder ?? 0))
+    .map(mapMessageRecord)
+}
+
+function withUpdatedMessage(
+  messages: ChatMessage[],
+  messageId: string,
+  updater: (message: ChatMessage) => ChatMessage,
+): ChatMessage[] {
+  return messages.map((message) =>
+    message.id === messageId ? updater(message) : message,
+  )
+}
+
+function mergeToolCallDelta(
+  toolCalls: ToolCallItem[],
+  delta: ToolCallDelta,
+  anchorOffset: number,
+): ToolCallItem[] {
+  const existingIndex = toolCalls.findIndex(
+    (tool) =>
+      (delta.id && tool.id === delta.id) || tool.streamIndex === delta.index,
+  )
+  const nextToolCalls = [...toolCalls]
+
+  if (existingIndex === -1) {
+    nextToolCalls.push({
+      anchorOffset,
+      argumentsText: delta.argumentsChunk ?? "",
+      createdAt: Date.now(),
+      id: delta.id || createId(`tool-${delta.index}`),
+      name: delta.name || `tool #${delta.index + 1}`,
+      source: "tool_call",
+      status: "running",
+      streamIndex: delta.index,
+      updatedAt: Date.now(),
+    })
+    return nextToolCalls
+  }
+
+  const current = nextToolCalls[existingIndex]
+  nextToolCalls[existingIndex] = {
+    ...current,
+    argumentsText: `${current.argumentsText}${delta.argumentsChunk ?? ""}`,
+    anchorOffset: current.anchorOffset ?? anchorOffset,
+    id: delta.id || current.id,
+    name: delta.name || current.name,
+    status: current.status === "complete" ? "complete" : "running",
+    updatedAt: Date.now(),
+  }
+
+  return nextToolCalls
+}
+
+function appendToolProgress(
+  toolCalls: ToolCallItem[],
+  event: ToolProgressEvent,
+  anchorOffset: number,
+): ToolCallItem[] {
+  const now = Date.now()
+  return [
+    ...toolCalls,
+    {
+      anchorOffset,
+      argumentsText: "",
+      createdAt: now,
+      id: event.id || createId("progress"),
+      name: event.name,
+      preview: [event.emoji, event.label].filter(Boolean).join(" ").trim(),
+      source: "progress",
+      status: event.phase === "error" ? "error" : "running",
+      updatedAt: now,
+    },
+  ]
+}
+
+function completeToolCalls(toolCalls: ToolCallItem[]): ToolCallItem[] {
+  return toolCalls.map((tool) =>
+    tool.status === "running" || tool.status === "pending"
+      ? { ...tool, status: "complete", updatedAt: Date.now() }
+      : tool,
+  )
+}
+
+function failToolCalls(toolCalls: ToolCallItem[]): ToolCallItem[] {
+  return toolCalls.map((tool) =>
+    tool.status === "running" || tool.status === "pending"
+      ? { ...tool, status: "error", updatedAt: Date.now() }
+      : tool,
+  )
+}
+
+export default function AgentDebugPage() {
+  const [apiBaseUrl, setApiBaseUrl] = useState(() =>
+    getStoredValue(STORAGE_BASE_URL_KEY, DEFAULT_BASE_URL),
+  )
+  const [apiKey, setApiKey] = useState("")
+  const [draftModel, setDraftModel] = useState(() =>
+    getStoredValue(STORAGE_MODEL_KEY, ""),
+  )
+  const [conversations, setConversations] = useState<AgentConversationSummary[]>([])
+  const [activeConversationId, setActiveConversationId] = useState<number | null>(null)
+  const [messages, setMessages] = useState<ChatMessage[]>([])
+  const [input, setInput] = useState("")
+  const [searchTerm, setSearchTerm] = useState("")
+  const [sidebarOpen, setSidebarOpen] = useState(false)
+  const [models, setModels] = useState<ModelOption[]>([])
+  const [modelsError, setModelsError] = useState("")
+  const [loadingModels, setLoadingModels] = useState(false)
+  const [loadingConversations, setLoadingConversations] = useState(false)
+  const [isStreaming, setIsStreaming] = useState(false)
+  const [health, setHealth] = useState<HealthStatus>({
+    detail: "尚未检测 Hermes 连接。",
+    state: "idle",
+  })
+  const [bannerMessage, setBannerMessage] = useState("")
+  const abortRef = useRef<AbortController | null>(null)
+  const bottomRef = useRef<HTMLDivElement | null>(null)
+  const formRef = useRef<HTMLFormElement | null>(null)
+  const textareaRef = useRef<HTMLTextAreaElement | null>(null)
+
+  const activeConversation = useMemo(
+    () =>
+      conversations.find((conversation) => conversation.id === activeConversationId) ??
+      null,
+    [activeConversationId, conversations],
+  )
+  const hasMessages = messages.length > 0
+  const selectedModel = draftModel.trim()
+  const canSubmit = Boolean(input.trim()) && Boolean(selectedModel) && !isStreaming
+  const StatusIcon = statusIcon(health)
+  const filteredConversations = useMemo(() => {
+    const needle = searchTerm.trim().toLowerCase()
+    const sorted = [...conversations].sort(
+      (left, right) =>
+        parseDateValue(right.lastMessageAt ?? right.updateTime) -
+        parseDateValue(left.lastMessageAt ?? left.updateTime),
+    )
+
+    if (!needle) {
+      return sorted
+    }
+
+    return sorted.filter((conversation) =>
+      conversation.title.toLowerCase().includes(needle),
+    )
+  }, [conversations, searchTerm])
+
+  useEffect(() => {
+    window.localStorage.setItem(STORAGE_BASE_URL_KEY, apiBaseUrl)
+  }, [apiBaseUrl])
+
+  useEffect(() => {
+    window.localStorage.setItem(STORAGE_MODEL_KEY, draftModel)
+  }, [draftModel])
+
+  useEffect(() => {
+    void loadInitialConversations()
+  }, [])
+
+  useEffect(() => {
+    if (hasMessages) {
+      bottomRef.current?.scrollIntoView({ behavior: "smooth", block: "end" })
+    }
+  }, [hasMessages, messages, isStreaming])
+
+  useEffect(() => {
+    const textarea = textareaRef.current
+    if (!textarea) {
+      return
+    }
+
+    const minHeight = hasMessages ? 46 : 74
+    const maxHeight = hasMessages ? 156 : 190
+    textarea.style.height = "0px"
+    const nextHeight = Math.min(Math.max(textarea.scrollHeight, minHeight), maxHeight)
+    textarea.style.height = `${nextHeight}px`
+    textarea.style.overflowY = textarea.scrollHeight > maxHeight ? "auto" : "hidden"
+  }, [hasMessages, input])
+
+  async function loadInitialConversations() {
+    setLoadingConversations(true)
+    try {
+      const list = await listAgentConversations()
+      setConversations(list)
+      const firstConversation = list[0]
+      if (firstConversation) {
+        setActiveConversationId(firstConversation.id)
+        await loadConversation(firstConversation.id)
+      }
+    } catch (error) {
+      setBannerMessage(error instanceof Error ? error.message : "会话加载失败")
+    } finally {
+      setLoadingConversations(false)
+    }
+  }
+
+  async function refreshConversations(preferredId?: number | null) {
+    const list = await listAgentConversations()
+    setConversations(list)
+    if (preferredId && list.some((conversation) => conversation.id === preferredId)) {
+      setActiveConversationId(preferredId)
+    }
+  }
+
+  async function loadConversation(conversationId: number) {
+    const detail = await getAgentConversationDetail(conversationId)
+    setMessages(mapDetailMessages(detail))
+    if (detail.model && !selectedModel) {
+      setDraftModel(detail.model)
+    }
+  }
+
+  async function startNewConversation() {
+    if (isStreaming) {
+      stopStreaming()
+    }
+
+    try {
+      const conversation = await createAgentConversation(selectedModel)
+      setConversations((current) => [conversation, ...current])
+      setActiveConversationId(conversation.id)
+      setMessages([])
+      setInput("")
+      setBannerMessage("")
+      setSidebarOpen(false)
+      window.requestAnimationFrame(() => textareaRef.current?.focus())
+    } catch (error) {
+      setBannerMessage(error instanceof Error ? error.message : "新建会话失败")
+    }
+  }
+
+  async function selectConversation(conversationId: number) {
+    if (isStreaming) {
+      stopStreaming()
+    }
+    try {
+      setActiveConversationId(conversationId)
+      await loadConversation(conversationId)
+      setBannerMessage("")
+      setInput("")
+      setSidebarOpen(false)
+    } catch (error) {
+      setBannerMessage(error instanceof Error ? error.message : "会话加载失败")
+    }
+  }
+
+  async function deleteCurrentConversation() {
+    if (!activeConversationId) {
+      return
+    }
+    if (isStreaming) {
+      stopStreaming()
+    }
+    try {
+      await deleteAgentConversation(activeConversationId)
+      const nextConversations = conversations.filter(
+        (conversation) => conversation.id !== activeConversationId,
+      )
+      setConversations(nextConversations)
+      const nextConversation = nextConversations[0]
+      if (nextConversation) {
+        setActiveConversationId(nextConversation.id)
+        await loadConversation(nextConversation.id)
+      } else {
+        setActiveConversationId(null)
+        setMessages([])
+      }
+      setBannerMessage("当前会话已删除。")
+    } catch (error) {
+      setBannerMessage(error instanceof Error ? error.message : "删除会话失败")
+    }
+  }
+
+  async function runHealthCheck() {
+    setHealth({
+      detail: `正在检测 ${apiBaseUrl} ...`,
+      state: "checking",
+    })
+
+    try {
+      const status = await checkAgentConnection({ apiKey, baseUrl: apiBaseUrl })
+      setHealth({
+        checkedAt: Date.now(),
+        detail: status.detail,
+        state: status.online ? "online" : "offline",
+      })
+      if (status.online) {
+        setBannerMessage("")
+      }
+    } catch (error) {
+      setHealth({
+        checkedAt: Date.now(),
+        detail: error instanceof Error ? error.message : "检测失败",
+        state: "offline",
+      })
+    }
+  }
+
+  async function loadModels() {
+    setLoadingModels(true)
+    setModelsError("")
+
+    try {
+      const nextModels = await listAgentModels({ apiKey, baseUrl: apiBaseUrl })
+      setModels(nextModels)
+      if (!selectedModel && nextModels[0]) {
+        setDraftModel(nextModels[0].id)
+      }
+    } catch (error) {
+      setModels([])
+      setModelsError(error instanceof Error ? error.message : "模型拉取失败")
+    } finally {
+      setLoadingModels(false)
+    }
+  }
+
+  async function refreshConnection() {
+    await runHealthCheck()
+    await loadModels()
+  }
+
+  function stopStreaming() {
+    abortRef.current?.abort()
+    abortRef.current = null
+    setIsStreaming(false)
+  }
+
+  async function ensureConversation(): Promise<number> {
+    if (activeConversationId) {
+      return activeConversationId
+    }
+    const conversation = await createAgentConversation(selectedModel)
+    setConversations((current) => [conversation, ...current])
+    setActiveConversationId(conversation.id)
+    return conversation.id
+  }
+
+  function updateOptimisticAssistant(
+    conversationId: number,
+    assistantMessageId: string,
+    updater: (message: ChatMessage) => ChatMessage,
+  ) {
+    if (conversationId !== activeConversationId && activeConversationId !== null) {
+      return
+    }
+    setMessages((currentMessages) =>
+      withUpdatedMessage(currentMessages, assistantMessageId, updater),
+    )
+  }
+
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const content = input.trim()
+
+    if (!content || isStreaming) {
+      return
+    }
+
+    if (!selectedModel) {
+      setBannerMessage("请先选择或填写一个模型。")
+      return
+    }
+
+    let conversationId: number
+    try {
+      conversationId = await ensureConversation()
+    } catch (error) {
+      setBannerMessage(error instanceof Error ? error.message : "会话创建失败")
+      return
+    }
+
+    const userMessage: ChatMessage = {
+      content,
+      createdAt: Date.now(),
+      id: createId("user"),
+      role: "user",
+      toolCalls: [],
+    }
+    const assistantMessageId = createId("assistant")
+    const assistantMessage: ChatMessage = {
+      content: "",
+      createdAt: Date.now(),
+      id: assistantMessageId,
+      model: selectedModel,
+      reasoning: "",
+      role: "assistant",
+      streaming: true,
+      toolCalls: [],
+    }
+
+    setMessages((currentMessages) => [
+      ...currentMessages,
+      userMessage,
+      assistantMessage,
+    ])
+    setInput("")
+    setBannerMessage("")
+    setIsStreaming(true)
+    window.requestAnimationFrame(() => textareaRef.current?.focus())
+
+    const abortController = new AbortController()
+    abortRef.current = abortController
+    let streamError = ""
+
+    try {
+      await streamAgentChat(
+        {
+          apiKey,
+          baseUrl: apiBaseUrl,
+          conversationId,
+          message: content,
+          model: selectedModel,
+          signal: abortController.signal,
+        },
+        {
+          onContentDelta: (delta) => {
+            updateOptimisticAssistant(conversationId, assistantMessageId, (message) => ({
+              ...message,
+              content: `${message.content}${delta}`,
+            }))
+          },
+          onError: (message) => {
+            streamError = message
+            updateOptimisticAssistant(conversationId, assistantMessageId, (current) => ({
+              ...current,
+              error: message,
+            }))
+          },
+          onReasoningDelta: (delta) => {
+            updateOptimisticAssistant(conversationId, assistantMessageId, (message) => ({
+              ...message,
+              reasoning: `${message.reasoning ?? ""}${delta}`,
+            }))
+          },
+          onToolCallDelta: (delta) => {
+            updateOptimisticAssistant(conversationId, assistantMessageId, (message) => ({
+              ...message,
+              toolCalls: mergeToolCallDelta(
+                message.toolCalls,
+                delta,
+                message.content.length,
+              ),
+            }))
+          },
+          onToolProgress: (toolEvent) => {
+            updateOptimisticAssistant(conversationId, assistantMessageId, (message) => ({
+              ...message,
+              toolCalls: appendToolProgress(
+                message.toolCalls,
+                toolEvent,
+                message.content.length,
+              ),
+            }))
+          },
+        },
+      )
+
+      if (streamError) {
+        throw new Error(streamError)
+      }
+
+      updateOptimisticAssistant(conversationId, assistantMessageId, (message) => ({
+        ...message,
+        content:
+          message.content ||
+          (message.toolCalls.length > 0
+            ? "工具调用已完成。"
+            : "未返回可显示的文本内容。"),
+        streaming: false,
+        toolCalls: completeToolCalls(message.toolCalls),
+      }))
+    } catch (error) {
+      const wasAborted = abortController.signal.aborted
+      updateOptimisticAssistant(conversationId, assistantMessageId, (message) => ({
+        ...message,
+        error: wasAborted
+          ? "本次响应已停止。"
+          : error instanceof Error
+            ? error.message
+            : "请求失败",
+        streaming: false,
+        toolCalls: failToolCalls(message.toolCalls),
+      }))
+    } finally {
+      if (abortRef.current === abortController) {
+        abortRef.current = null
+      }
+      setIsStreaming(false)
+      try {
+        await loadConversation(conversationId)
+        await refreshConversations(conversationId)
+      } catch {
+        // Keep the optimistic transcript visible if persistence refresh fails.
+      }
+    }
+  }
+
+  function handleModelSelect(event: ChangeEvent<HTMLSelectElement>) {
+    if (event.target.value) {
+      setDraftModel(event.target.value)
+    }
+  }
+
+  function renderComposer(placement: "center" | "dock") {
+    return (
+      <form
+        className={`composer composer-${placement}`}
+        onSubmit={handleSubmit}
+        ref={formRef}
+      >
+        <div className="composer-shell">
+          <textarea
+            aria-label="Message Hermes"
+            className="composer-input"
+            onChange={(textareaEvent) => setInput(textareaEvent.target.value)}
+            onKeyDown={(keyboardEvent) => {
+              if (keyboardEvent.key === "Enter" && !keyboardEvent.shiftKey) {
+                keyboardEvent.preventDefault()
+                formRef.current?.requestSubmit()
+              }
+            }}
+            placeholder="有问题，尽管问"
+            ref={textareaRef}
+            rows={1}
+            value={input}
+          />
+
+          <div className="composer-footer">
+            <div className="composer-tools">
+              <button
+                aria-label="预留上下文入口"
+                className="icon-button composer-tool-button"
+                type="button"
+              >
+                <Plus size={18} />
+              </button>
+              <label className="composer-model">
+                <Sparkles size={16} />
+                <select
+                  aria-label="选择模型"
+                  onChange={handleModelSelect}
+                  value={
+                    models.some((model) => model.id === selectedModel)
+                      ? selectedModel
+                      : ""
+                  }
+                >
+                  <option value="">
+                    {selectedModel || (loadingModels ? "加载中" : "选择模型")}
+                  </option>
+                  {models.map((model) => (
+                    <option key={model.id} value={model.id}>
+                      {model.label}
+                    </option>
+                  ))}
+                </select>
+                <ChevronDown size={14} />
+              </label>
+            </div>
+
+            {isStreaming ? (
+              <button
+                aria-label="停止生成"
+                className="send-button stop-button"
+                onClick={stopStreaming}
+                type="button"
+              >
+                <Square size={15} />
+              </button>
+            ) : (
+              <button
+                aria-label="发送消息"
+                className="send-button"
+                disabled={!canSubmit}
+                type="submit"
+              >
+                <SendHorizontal size={18} />
+              </button>
+            )}
+          </div>
+        </div>
+      </form>
+    )
+  }
+
+  return (
+    <div className="agent-debug-page">
+      <button
+        aria-label="打开会话栏"
+        className="sidebar-edge-trigger"
+        onClick={() => setSidebarOpen(true)}
+        type="button"
+      >
+        <PanelLeftOpen size={18} />
+      </button>
+
+      <div className="app-frame">
+        <div
+          className={`sidebar-backdrop ${sidebarOpen ? "is-visible" : ""}`}
+          onClick={() => setSidebarOpen(false)}
+        />
+
+        <aside className={`chat-sidebar ${sidebarOpen ? "is-open" : ""}`}>
+          <div className="sidebar-header">
+            <div className="brand-lockup">
+              <span className="brand-mark">
+                <Bot size={19} />
+              </span>
+              <span>Agent 调试</span>
+            </div>
+            <button
+              aria-label="关闭侧栏"
+              className="icon-button"
+              onClick={() => setSidebarOpen(false)}
+              type="button"
+            >
+              <X size={18} />
+            </button>
+          </div>
+
+          <div className="sidebar-actions">
+            <button className="sidebar-primary-action" onClick={startNewConversation} type="button">
+              <MessageSquarePlus size={18} />
+              <span>新聊天</span>
+            </button>
+            <label className="sidebar-search">
+              <Search size={17} />
+              <input
+                onChange={(searchEvent) => setSearchTerm(searchEvent.target.value)}
+                placeholder="搜索聊天"
+                value={searchTerm}
+              />
+            </label>
+          </div>
+
+          <div className="history-panel">
+            <p className="sidebar-section-title">最近</p>
+            <div className="history-list">
+              {loadingConversations ? (
+                <p className="history-empty">正在加载会话...</p>
+              ) : filteredConversations.length === 0 ? (
+                <p className="history-empty">没有匹配的聊天</p>
+              ) : (
+                filteredConversations.map((conversation) => (
+                  <button
+                    className={`history-item ${
+                      conversation.id === activeConversation?.id ? "is-active" : ""
+                    }`}
+                    key={conversation.id}
+                    onClick={() => void selectConversation(conversation.id)}
+                    type="button"
+                  >
+                    <span className="history-title">{conversation.title}</span>
+                    <span className="history-meta">
+                      {conversation.messageCount ?? 0} 条 ·{" "}
+                      {formatConversationTime(
+                        conversation.lastMessageAt ?? conversation.updateTime,
+                      )}
+                    </span>
+                  </button>
+                ))
+              )}
+            </div>
+          </div>
+
+          <div className="sidebar-footer">
+            <details className="settings-panel" open>
+              <summary>
+                <Settings2 size={17} />
+                <span>连接设置</span>
+              </summary>
+
+              <div className="settings-stack">
+                <label className="settings-field">
+                  <span>
+                    <Server size={14} />
+                    Hermes API
+                  </span>
+                  <input
+                    onChange={(baseUrlEvent) => setApiBaseUrl(baseUrlEvent.target.value)}
+                    placeholder="http://127.0.0.1:7891"
+                    value={apiBaseUrl}
+                  />
+                </label>
+
+                <label className="settings-field">
+                  <span>
+                    <KeyRound size={14} />
+                    API Key
+                  </span>
+                  <input
+                    autoComplete="off"
+                    onChange={(apiKeyEvent) => setApiKey(apiKeyEvent.target.value)}
+                    placeholder="sk-... 或 Bearer xxxxx"
+                    type="password"
+                    value={apiKey}
+                  />
+                </label>
+
+                <label className="settings-field">
+                  <span>
+                    <Sparkles size={14} />
+                    当前模型
+                  </span>
+                  <input
+                    onChange={(modelEvent) => setDraftModel(modelEvent.target.value)}
+                    placeholder="例如：gpt-4.1 / qwen / hermes"
+                    value={draftModel}
+                  />
+                </label>
+
+                <div className="settings-actions">
+                  <button onClick={refreshConnection} type="button">
+                    <RefreshCw size={15} />
+                    刷新
+                  </button>
+                  <button onClick={deleteCurrentConversation} type="button">
+                    <Trash2 size={15} />
+                    删除当前
+                  </button>
+                </div>
+
+                {modelsError ? (
+                  <p className="settings-error">{modelsError}</p>
+                ) : (
+                  <p className="settings-note">{apiBaseUrl}</p>
+                )}
+              </div>
+            </details>
+
+            <div className="profile-strip">
+              <span className="profile-avatar">A</span>
+              <span>
+                <strong>Admin Agent</strong>
+                <small>当前配置仅本页使用</small>
+              </span>
+            </div>
+          </div>
+        </aside>
+
+        <main className="chat-main">
+          <header className="chat-topbar">
+            <div className="topbar-left">
+              <button
+                aria-label="打开侧栏"
+                className="icon-button mobile-only"
+                onClick={() => setSidebarOpen(true)}
+                type="button"
+              >
+                <Menu size={19} />
+              </button>
+              <button className="model-menu-button" type="button">
+                <span>{selectedModel || "Hermes Chat"}</span>
+                <ChevronDown size={16} />
+              </button>
+            </div>
+
+            <div className="topbar-right">
+              <button
+                className="status-button"
+                data-state={health.state}
+                onClick={runHealthCheck}
+                type="button"
+              >
+                <StatusIcon size={16} />
+                <span>{statusText(health)}</span>
+              </button>
+              <button
+                aria-label="刷新模型"
+                className="icon-button"
+                onClick={loadModels}
+                type="button"
+              >
+                <RefreshCw size={17} />
+              </button>
+            </div>
+          </header>
+
+          {bannerMessage ? (
+            <div className="inline-banner">
+              <CheckCircle2 size={16} />
+              <span>{bannerMessage}</span>
+            </div>
+          ) : null}
+
+          {hasMessages ? (
+            <>
+              <section className="message-stage">
+                <div className="message-list">
+                  {messages.map((message) => (
+                    <MessageCard key={message.id} message={message} />
+                  ))}
+                  <div ref={bottomRef} />
+                </div>
+              </section>
+              <footer className="docked-composer">{renderComposer("dock")}</footer>
+            </>
+          ) : (
+            <section className="new-chat-stage">
+              <div className="new-chat-inner">
+                <h1>你在忙什么？</h1>
+                <p>
+                  {activeConversation
+                    ? "继续调试 Hermes Agent 的模型、工具和流式响应。"
+                    : "新建会话后即可开始调试 Hermes Agent。"}
+                </p>
+                {renderComposer("center")}
+                <div className="prompt-row">
+                  {QUICK_PROMPTS.map((prompt) => (
+                    <button
+                      key={prompt}
+                      onClick={() => {
+                        setInput(prompt)
+                        window.requestAnimationFrame(() =>
+                          textareaRef.current?.focus(),
+                        )
+                      }}
+                      type="button"
+                    >
+                      {prompt}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </section>
+          )}
+        </main>
+      </div>
+    </div>
+  )
+}
