@@ -27,7 +27,7 @@ public class SystemConfigController {
         return R.ok(systemConfigService.listAllGrouped());
     }
 
-    @PutMapping
+    @PostMapping("/update")
     @Operation(operationId = "updateSystemConfigs", summary = "批量更新配置", description = "批量更新系统配置项")
     public R<Void> update(@RequestBody @Valid UpdateSystemConfigDTO dto) {
         systemConfigService.batchUpdate(dto);
@@ -40,4 +40,3 @@ public class SystemConfigController {
         return R.ok(systemConfigService.getPublicConfigs());
     }
 }
-
