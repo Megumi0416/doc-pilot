@@ -27,11 +27,10 @@ public class OnlineUserController {
         return R.ok(onlineUserService.listOnlineUsers());
     }
 
-    @DeleteMapping("/{userId:\\d+}")
+    @PostMapping("/force-offline")
     @Operation(operationId = "forceUserOffline", summary = "强制用户下线", description = "强制指定用户下线")
-    public R<Void> forceOffline(@PathVariable("userId") Long userId) {
+    public R<Void> forceOffline(@RequestParam("userId") Long userId) {
         onlineUserService.forceOffline(userId);
         return R.ok();
     }
 }
-
