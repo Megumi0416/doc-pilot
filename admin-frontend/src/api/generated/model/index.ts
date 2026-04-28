@@ -106,6 +106,8 @@ export * from './llmModelConfigUpdateEnabledDTO';
 export * from './llmModelConfigVO';
 export * from './llmModelConnectionDTO';
 export * from './llmModelOptionVO';
+export * from './llmPlaygroundMessageDTO';
+export * from './llmPlaygroundStreamDTO';
 export * from './loginDTO';
 export * from './loginVO';
 export * from './menuVO';
