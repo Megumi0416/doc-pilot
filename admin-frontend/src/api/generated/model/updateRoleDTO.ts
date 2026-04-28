@@ -3,6 +3,8 @@
  * 更新角色DTO
  */
 export interface UpdateRoleDTO {
+  /** 角色ID */
+  id: number;
   /** 角色名称 */
   name?: string;
   /** 角色描述 */
