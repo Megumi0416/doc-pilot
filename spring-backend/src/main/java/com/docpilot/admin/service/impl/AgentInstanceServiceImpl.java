@@ -355,14 +355,14 @@ public class AgentInstanceServiceImpl implements AgentInstanceService {
     private UsageSummary queryTodayUsageSummary() {
         LocalDateTime startOfDay = LocalDate.now().atStartOfDay();
         Map<String, Object> row = agentMessageMapper.selectMaps(new QueryWrapper<AgentMessage>()
-            .select("COUNT(DISTINCT conversation_id) AS todayConversationCount", "COUNT(*) AS todayMessageCount")
+            .select("COUNT(DISTINCT conversation_id) AS today_conversation_count", "COUNT(*) AS today_message_count")
             .ge("create_time", startOfDay))
             .stream()
             .findFirst()
             .orElse(Collections.emptyMap());
         return new UsageSummary(
-            readLong(row.get("todayConversationCount")),
-            readLong(row.get("todayMessageCount"))
+            readMapLong(row, "today_conversation_count", "todayconversationcount"),
+            readMapLong(row, "today_message_count", "todaymessagecount")
         );
     }
 
@@ -374,9 +374,9 @@ public class AgentInstanceServiceImpl implements AgentInstanceService {
         LocalDateTime startOfDay = LocalDate.now().atStartOfDay();
         List<Map<String, Object>> rows = agentMessageMapper.selectMaps(new QueryWrapper<AgentMessage>()
             .select(
-                "agent_instance_id AS agentInstanceId",
-                "COUNT(DISTINCT conversation_id) AS todayConversationCount",
-                "COUNT(*) AS todayMessageCount"
+                "agent_instance_id AS agent_instance_id",
+                "COUNT(DISTINCT conversation_id) AS today_conversation_count",
+                "COUNT(*) AS today_message_count"
             )
             .in("agent_instance_id", agentInstanceIds)
             .ge("create_time", startOfDay)
@@ -384,13 +384,13 @@ public class AgentInstanceServiceImpl implements AgentInstanceService {
 
         Map<Long, UsageStats> usageStatsMap = new LinkedHashMap<>();
         for (Map<String, Object> row : rows) {
-            Long agentInstanceId = readLong(row.get("agentInstanceId"));
+            Long agentInstanceId = readNullableMapLong(row, "agent_instance_id", "agentinstanceid");
             if (agentInstanceId == null) {
                 continue;
             }
             usageStatsMap.put(agentInstanceId, new UsageStats(
-                readLong(row.get("todayConversationCount")),
-                readLong(row.get("todayMessageCount"))
+                readMapLong(row, "today_conversation_count", "todayconversationcount"),
+                readMapLong(row, "today_message_count", "todaymessagecount")
             ));
         }
         return usageStatsMap;
@@ -509,6 +509,26 @@ public class AgentInstanceServiceImpl implements AgentInstanceService {
             }
         }
         return 0L;
+    }
+
+    private Long readMapLong(Map<String, Object> row, String... keys) {
+        Long value = readNullableMapLong(row, keys);
+        return value == null ? 0L : value;
+    }
+
+    private Long readNullableMapLong(Map<String, Object> row, String... keys) {
+        if (row == null || row.isEmpty() || keys == null || keys.length == 0) {
+            return null;
+        }
+        for (String key : keys) {
+            if (key == null || key.isBlank()) {
+                continue;
+            }
+            if (row.containsKey(key)) {
+                return readLong(row.get(key));
+            }
+        }
+        return null;
     }
 
     private record UsageStats(Long todayConversationCount, Long todayMessageCount) {
