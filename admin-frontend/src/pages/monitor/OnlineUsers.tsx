@@ -87,7 +87,7 @@ export default function OnlineUsers() {
     if (!banTarget?.userId) return
     setBanning(true)
     try {
-      const res = await usersApi.updateUser(banTarget.userId, { status: 0 })
+      const res = await usersApi.updateUser({ id: banTarget.userId, status: 0 })
       if (res.code === 200) {
         toast({ title: `已禁用用户 ${banTarget.username}` })
         setBanTarget(null)

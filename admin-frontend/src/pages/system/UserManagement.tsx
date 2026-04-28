@@ -20,7 +20,7 @@ import { Checkbox } from '@/components/ui/checkbox'
 import { getAdminUsers } from '@/api/generated/admin-users/admin-users'
 import { getAdminUsersPermission } from '@/api/generated/admin-users-permission/admin-users-permission'
 import { getRoles } from '@/api/generated/roles/roles'
-import type { AdminUserVO, RoleBaseVO } from '@/api/generated/model'
+import type { AdminUserVO, RoleBaseVO, UpdateAdminUserDTO } from '@/api/generated/model'
 import UserPermissionDialog from './components/UserPermissionDialog'
 import UserDetailDialog from './components/UserDetailDialog'
 import { TableSkeleton, DialogGroupSkeleton } from '@/components/skeletons'
@@ -104,7 +104,7 @@ export default function UserManagement() {
   const openEditDialog = async (id: number) => {
     setDialogTitle('编辑用户'); setEditingId(id); setFormLoading(true); setDialogOpen(true)
     try {
-      const res = await usersApi.getUserDetail(id)
+      const res = await usersApi.getUserDetail({ id })
       if (res.code === 200 && res.data) {
         setFormData({
           username: res.data.username || '', password: '',
@@ -127,7 +127,7 @@ export default function UserManagement() {
     setFormLoading(true)
     try {
       if (editingId) {
-        const updateData: Record<string, any> = {}
+        const updateData: UpdateAdminUserDTO = { id: editingId }
         if (formData.nickname) updateData.nickname = formData.nickname
         if (formData.email) updateData.email = formData.email
         if (formData.phone) updateData.phone = formData.phone
@@ -136,7 +136,7 @@ export default function UserManagement() {
         if (formData.status !== undefined) updateData.status = formData.status
         if (formData.password) updateData.password = formData.password
 
-        const res = await usersApi.updateUser(editingId, updateData)
+        const res = await usersApi.updateUser(updateData)
         if (res.code === 200) { toast({ title: '更新用户成功' }); setDialogOpen(false); fetchUsers() }
         else toast({ title: '更新失败', description: res.message, variant: 'destructive' })
       } else {
@@ -159,7 +159,7 @@ export default function UserManagement() {
     if (!deletingId) return
     setDeletingLoading(true)
     try {
-      const res = await usersApi.deleteUser(deletingId)
+      const res = await usersApi.deleteUser({ id: deletingId })
       if (res.code === 200) { toast({ title: '删除用户成功' }); setDeleteDialogOpen(false); fetchUsers() }
       else toast({ title: '删除失败', description: res.message, variant: 'destructive' })
     } catch {

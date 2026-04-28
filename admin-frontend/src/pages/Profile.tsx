@@ -82,7 +82,8 @@ export default function Profile() {
     if (!user?.id) return
     setSaving(true)
     try {
-      const res = await usersApi.updateUser(user.id, {
+      const res = await usersApi.updateUser({
+        id: user.id,
         nickname: nickname || undefined,
         email: email || undefined,
         phone: phone || undefined,
@@ -110,7 +111,7 @@ export default function Profile() {
 
     setChangingPwd(true)
     try {
-      const res = await usersApi.updateUser(user.id, { password: newPassword })
+      const res = await usersApi.updateUser({ id: user.id, password: newPassword })
       if (res.code === 200) {
         toast({ title: '密码修改成功' })
         setNewPassword('')
