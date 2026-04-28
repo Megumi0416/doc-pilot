@@ -350,7 +350,8 @@ pre {
   font-weight: 700;
 }
 
-.settings-field input {
+.settings-field input,
+.settings-field select {
   width: 100%;
   min-height: 2.25rem;
   border: 1px solid var(--line);
@@ -361,7 +362,8 @@ pre {
   font-size: 0.82rem;
 }
 
-.settings-field input:focus {
+.settings-field input:focus,
+.settings-field select:focus {
   border-color: #b7b7b7;
 }
 

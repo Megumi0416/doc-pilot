@@ -28,10 +28,12 @@ import {
   fetchHermesModels,
   normalizeBaseUrl,
   streamHermesChat,
+  streamHermesResponse,
   type ToolCallDelta,
   type ToolProgressEvent,
 } from './lib/hermes'
 import type {
+  ApiMode,
   ChatConversation,
   ChatMessage,
   HealthStatus,
@@ -92,6 +94,7 @@ function createConversation(messages: ChatMessage[] = []): ChatConversation {
   return {
     createdAt,
     id: createId('chat'),
+    latestResponseId: undefined,
     messages,
     title: deriveConversationTitle(messages),
     updatedAt,
@@ -121,6 +124,10 @@ function sanitizeConversations(value: unknown): ChatConversation[] {
           ? conversation.id
           : createId('chat'),
       messages: conversation.messages ?? [],
+      latestResponseId:
+        typeof conversation.latestResponseId === 'string'
+          ? conversation.latestResponseId
+          : undefined,
       model: typeof conversation.model === 'string' ? conversation.model : undefined,
       title:
         typeof conversation.title === 'string' && conversation.title.trim()
@@ -140,6 +147,7 @@ function getBlankState(): PersistedState {
     activeConversationId: conversation.id,
     apiBaseUrl: DEFAULT_BASE_URL,
     apiKey: '',
+    apiMode: 'chat_completions',
     conversations: [conversation],
     draftModel: '',
     messages: [],
@@ -174,6 +182,8 @@ function getInitialState(): PersistedState {
 
     return {
       activeConversationId,
+      apiMode:
+        parsed.apiMode === 'responses' ? 'responses' : 'chat_completions',
       apiBaseUrl:
         typeof parsed.apiBaseUrl === 'string' && parsed.apiBaseUrl.trim()
           ? parsed.apiBaseUrl
@@ -318,10 +328,24 @@ function safeNormalizeBaseUrl(value: string): string {
   }
 }
 
+function buildResponsesConversationHistory(
+  messages: ChatMessage[],
+): Array<{ content: string; role: 'assistant' | 'user' }> {
+  return messages
+    .filter((message) => message.role === 'assistant' || message.role === 'user')
+    .map((message) => ({
+      content: message.content,
+      role: message.role,
+    }))
+}
+
 export default function App() {
   const initialState = useMemo(getInitialState, [])
   const [apiBaseUrl, setApiBaseUrl] = useState(initialState.apiBaseUrl)
   const [apiKey, setApiKey] = useState(initialState.apiKey)
+  const [apiMode, setApiMode] = useState<ApiMode>(
+    initialState.apiMode ?? 'chat_completions',
+  )
   const [draftModel, setDraftModel] = useState(initialState.draftModel)
   const [conversations, setConversations] = useState<ChatConversation[]>(
     initialState.conversations ?? [createConversation(initialState.messages)],
@@ -389,6 +413,7 @@ export default function App() {
       STORAGE_KEY,
       JSON.stringify({
         activeConversationId: activeConversation?.id,
+        apiMode,
         apiBaseUrl,
         apiKey,
         conversations,
@@ -398,6 +423,7 @@ export default function App() {
     )
   }, [
     activeConversation?.id,
+    apiMode,
     apiBaseUrl,
     apiKey,
     conversations,
@@ -428,7 +454,10 @@ export default function App() {
   function updateConversationMessages(
     conversationId: string,
     updater: (messages: ChatMessage[]) => ChatMessage[],
-    model?: string,
+    options?: {
+      latestResponseId?: string
+      model?: string
+    },
   ) {
     setConversations((currentConversations) =>
       currentConversations.map((conversation) => {
@@ -439,8 +468,10 @@ export default function App() {
         const nextMessages = updater(conversation.messages)
         return {
           ...conversation,
+          latestResponseId:
+            options?.latestResponseId ?? conversation.latestResponseId,
           messages: nextMessages,
-          model: model || conversation.model,
+          model: options?.model || conversation.model,
           title:
             conversation.messages.length === 0
               ? deriveConversationTitle(nextMessages)
@@ -597,6 +628,10 @@ export default function App() {
         return [
           {
             ...conversation,
+            latestResponseId:
+              apiMode === 'responses'
+                ? conversation.latestResponseId
+                : undefined,
             messages: nextMessages,
             model: selectedModel,
             title: deriveConversationTitle(nextMessages),
@@ -610,6 +645,8 @@ export default function App() {
         item.id === conversationId
           ? {
               ...item,
+              latestResponseId:
+                apiMode === 'responses' ? item.latestResponseId : undefined,
               messages: nextMessages,
               model: selectedModel,
               title:
@@ -629,90 +666,120 @@ export default function App() {
     abortRef.current = abortController
 
     try {
-      await streamHermesChat(
-        apiBaseUrl,
-        apiKey,
-        {
-          messages: nextMessages
-            .filter((message) => message.id !== assistantMessageId)
-            .map((message) => ({
-              content: message.content,
-              role: message.role,
-            })),
-          model: selectedModel,
-          signal: abortController.signal,
+      const callbacks = {
+        onContentDelta: (delta: string) => {
+          updateConversationMessages(conversationId, (currentMessages) =>
+            withUpdatedMessage(
+              currentMessages,
+              assistantMessageId,
+              (message) => ({
+                ...message,
+                content: `${message.content}${delta}`,
+              }),
+            ),
+          )
         },
-        {
-          onContentDelta: (delta) => {
-            updateConversationMessages(conversationId, (currentMessages) =>
-              withUpdatedMessage(
-                currentMessages,
-                assistantMessageId,
-                (message) => ({
-                  ...message,
-                  content: `${message.content}${delta}`,
-                }),
-              ),
-            )
-          },
-          onReasoningDelta: (delta) => {
-            updateConversationMessages(conversationId, (currentMessages) =>
-              withUpdatedMessage(
-                currentMessages,
-                assistantMessageId,
-                (message) => ({
-                  ...message,
-                  reasoning: `${message.reasoning ?? ''}${delta}`,
-                }),
-              ),
-            )
-          },
-          onToolCallDelta: (delta) => {
-            updateConversationMessages(conversationId, (currentMessages) =>
-              withUpdatedMessage(
-                currentMessages,
-                assistantMessageId,
-                (message) => ({
-                  ...message,
-                  toolCalls: mergeToolCallDelta(
-                    message.toolCalls,
-                    delta,
-                    message.content.length,
-                  ),
-                }),
-              ),
-            )
-          },
-          onToolProgress: (toolEvent) => {
-            updateConversationMessages(conversationId, (currentMessages) =>
-              withUpdatedMessage(
-                currentMessages,
-                assistantMessageId,
-                (message) => ({
-                  ...message,
-                  toolCalls: appendToolProgress(
-                    message.toolCalls,
-                    toolEvent,
-                    message.content.length,
-                  ),
-                }),
-              ),
-            )
-          },
-          onUsage: (usage: UsageStats) => {
-            updateConversationMessages(conversationId, (currentMessages) =>
-              withUpdatedMessage(
-                currentMessages,
-                assistantMessageId,
-                (message) => ({
-                  ...message,
-                  usage,
-                }),
-              ),
-            )
-          },
+        onReasoningDelta: (delta: string) => {
+          updateConversationMessages(conversationId, (currentMessages) =>
+            withUpdatedMessage(
+              currentMessages,
+              assistantMessageId,
+              (message) => ({
+                ...message,
+                reasoning: `${message.reasoning ?? ''}${delta}`,
+              }),
+            ),
+          )
         },
-      )
+        onToolCallDelta: (delta: ToolCallDelta) => {
+          updateConversationMessages(conversationId, (currentMessages) =>
+            withUpdatedMessage(
+              currentMessages,
+              assistantMessageId,
+              (message) => ({
+                ...message,
+                toolCalls: mergeToolCallDelta(
+                  message.toolCalls,
+                  delta,
+                  message.content.length,
+                ),
+              }),
+            ),
+          )
+        },
+        onToolProgress: (toolEvent: ToolProgressEvent) => {
+          updateConversationMessages(conversationId, (currentMessages) =>
+            withUpdatedMessage(
+              currentMessages,
+              assistantMessageId,
+              (message) => ({
+                ...message,
+                toolCalls: appendToolProgress(
+                  message.toolCalls,
+                  toolEvent,
+                  message.content.length,
+                ),
+              }),
+            ),
+          )
+        },
+        onUsage: (usage: UsageStats) => {
+          updateConversationMessages(conversationId, (currentMessages) =>
+            withUpdatedMessage(
+              currentMessages,
+              assistantMessageId,
+              (message) => ({
+                ...message,
+                usage,
+              }),
+            ),
+          )
+        },
+        onResponseId: (responseId: string) => {
+          updateConversationMessages(
+            conversationId,
+            (currentMessages) => currentMessages,
+            { latestResponseId: responseId },
+          )
+        },
+      }
+
+      if (apiMode === 'responses') {
+        const previousResponseId = conversation.latestResponseId
+        const fallbackConversationHistory =
+          previousResponseId || currentMessages.length === 0
+            ? undefined
+            : buildResponsesConversationHistory(currentMessages)
+
+        await streamHermesResponse(
+          apiBaseUrl,
+          apiKey,
+          {
+            conversationHistory: fallbackConversationHistory,
+            input: content,
+            model: selectedModel,
+            previousResponseId,
+            signal: abortController.signal,
+          },
+          callbacks,
+        )
+      } else {
+        await streamHermesChat(
+          apiBaseUrl,
+          apiKey,
+          {
+            messages: nextMessages
+              .filter((message) => message.id !== assistantMessageId)
+              .map((message) => ({
+                content: message.content,
+                role: message.role,
+              })),
+            model: selectedModel,
+            signal: abortController.signal,
+          },
+          callbacks,
+        )
+      }
 
       updateConversationMessages(conversationId, (currentMessages) =>
         withUpdatedMessage(currentMessages, assistantMessageId, (message) => ({
@@ -954,6 +1021,24 @@ export default function App() {
                   placeholder="例如：gpt-4.1 / qwen / hermes"
                   value={draftModel}
                 />
+              </label>
+
+              <label className="settings-field">
+                <span>
+                  <Bot size={14} />
+                  接口模式
+                </span>
+                <select
+                  onChange={(event) =>
+                    setApiMode(event.target.value as ApiMode)
+                  }
+                  value={apiMode}
+                >
+                  <option value="chat_completions">
+                    /v1/chat/completions
+                  </option>
+                  <option value="responses">/v1/responses</option>
+                </select>
               </label>
 
               <div className="settings-actions">

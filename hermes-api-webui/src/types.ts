@@ -1,3 +1,5 @@
+export type ApiMode = 'chat_completions' | 'responses'
+
 export type MessageRole = 'user' | 'assistant'
 
 export type ToolCallStatus = 'pending' | 'running' | 'complete' | 'error'
@@ -41,6 +43,7 @@ export type ChatConversation = {
   title: string
   messages: ChatMessage[]
   createdAt: number
+  latestResponseId?: string
   updatedAt: number
   model?: string
 }
@@ -62,6 +65,7 @@ export type PersistedState = {
   activeConversationId?: string
   apiBaseUrl: string
   apiKey: string
+  apiMode?: ApiMode
   conversations?: ChatConversation[]
   draftModel: string
   messages: ChatMessage[]
