@@ -409,7 +409,8 @@ export default function CreditCdkManagement() {
                       <div className="flex justify-center gap-1">
                         <Button
                           variant="ghost"
-                          size="icon-sm"
+                          size="icon"
+                          className="size-8"
                           title="查看详情"
                           onClick={() => row.id != null && void handleOpenDetail(row.id)}
                         >
@@ -417,7 +418,8 @@ export default function CreditCdkManagement() {
                         </Button>
                         <Button
                           variant="ghost"
-                          size="icon-sm"
+                          size="icon"
+                          className="size-8"
                           title="作废"
                           onClick={() => setRevokeTarget(row)}
                           disabled={row.status === 'revoked'}
