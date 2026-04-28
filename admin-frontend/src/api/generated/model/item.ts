@@ -1,6 +1,6 @@
 
 /**
- * 覆盖项
+ * 权限项
  */
 export interface Item {
   /** 权限ID */
