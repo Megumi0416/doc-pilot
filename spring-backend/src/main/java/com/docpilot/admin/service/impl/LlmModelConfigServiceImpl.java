@@ -3,12 +3,15 @@ package com.docpilot.admin.service.impl;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.docpilot.admin.annotation.OperationLog;
 import com.docpilot.admin.model.dto.llm.LlmModelConfigCreateDTO;
+import com.docpilot.admin.model.dto.llm.LlmModelConnectionDTO;
 import com.docpilot.admin.model.dto.llm.LlmModelConfigDeleteDTO;
 import com.docpilot.admin.model.dto.llm.LlmModelConfigQueryDTO;
 import com.docpilot.admin.model.dto.llm.LlmModelConfigUpdateDTO;
 import com.docpilot.admin.model.dto.llm.LlmModelConfigUpdateEnabledDTO;
 import com.docpilot.admin.model.enums.OperationType;
+import com.docpilot.admin.model.vo.llm.LlmConnectionCheckVO;
 import com.docpilot.admin.model.vo.llm.LlmModelConfigDetailVO;
+import com.docpilot.admin.model.vo.llm.LlmModelOptionVO;
 import com.docpilot.admin.model.vo.llm.LlmModelConfigVO;
 import com.docpilot.admin.service.LlmModelConfigService;
 import com.docpilot.common.BusinessException;
@@ -16,12 +19,17 @@ import com.docpilot.common.ResultCode;
 import com.docpilot.domain.llm.mapper.LlmModelConfigMapper;
 import com.docpilot.domain.llm.model.entity.LlmModelConfig;
 import com.docpilot.infra.llm.LlmApiKeyCipher;
+import com.docpilot.infra.llm.LlmConnectionCheckClient;
+import com.docpilot.infra.llm.LlmClientException;
+import com.docpilot.infra.llm.LlmModelDiscoveryClient;
+import com.docpilot.infra.llm.LlmModelOption;
 import com.docpilot.infra.llm.LlmProtocolType;
 import com.docpilot.infra.llm.LlmRequestSupport;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDateTime;
 import java.util.List;
 
 @Service
@@ -32,6 +40,8 @@ public class LlmModelConfigServiceImpl implements LlmModelConfigService {
 
     private final LlmModelConfigMapper llmModelConfigMapper;
     private final LlmApiKeyCipher llmApiKeyCipher;
+    private final LlmModelDiscoveryClient llmModelDiscoveryClient;
+    private final LlmConnectionCheckClient llmConnectionCheckClient;
     private final LlmRequestSupport llmRequestSupport = new LlmRequestSupport();
 
     @Override
@@ -180,6 +190,52 @@ public class LlmModelConfigServiceImpl implements LlmModelConfigService {
         llmModelConfigMapper.updateById(modelConfig);
     }
 
+    @Override
+    public List<LlmModelOptionVO> discoverModels(LlmModelConnectionDTO dto) {
+        if (dto == null) {
+            throw new BusinessException(ResultCode.PARAM_ERROR, "请求参数不能为空");
+        }
+        String baseUrl = normalizeBaseUrl(dto.getBaseUrl());
+        String protocolType = normalizeProtocolType(dto.getProtocolType());
+
+        try {
+            return llmModelDiscoveryClient.discoverModels(
+                    baseUrl,
+                    normalize(dto.getApiKey()),
+                    LlmProtocolType.valueOf(protocolType)
+                ).stream()
+                .map(this::toModelOptionVO)
+                .toList();
+        } catch (LlmClientException e) {
+            throw new BusinessException(ResultCode.PARAM_ERROR, e.getMessage());
+        }
+    }
+
+    @Override
+    public LlmConnectionCheckVO checkConnection(LlmModelConnectionDTO dto) {
+        if (dto == null) {
+            throw new BusinessException(ResultCode.PARAM_ERROR, "请求参数不能为空");
+        }
+        String baseUrl = normalizeBaseUrl(dto.getBaseUrl());
+        String protocolType = normalizeProtocolType(dto.getProtocolType());
+
+        LlmConnectionCheckVO vo = new LlmConnectionCheckVO();
+        vo.setCheckedAt(LocalDateTime.now());
+        try {
+            String detail = llmConnectionCheckClient.checkConnection(
+                baseUrl,
+                normalize(dto.getApiKey()),
+                LlmProtocolType.valueOf(protocolType)
+            );
+            vo.setOnline(true);
+            vo.setDetail(detail);
+        } catch (LlmClientException e) {
+            vo.setOnline(false);
+            vo.setDetail(e.getMessage());
+        }
+        return vo;
+    }
+
     private LlmModelConfig getActiveModelConfig(Long id) {
         if (id == null) {
             throw new BusinessException(ResultCode.PARAM_ERROR, "模型配置ID不能为空");
@@ -240,6 +296,13 @@ public class LlmModelConfigServiceImpl implements LlmModelConfigService {
         vo.setLastDiscoveredAt(modelConfig.getLastDiscoveredAt());
         vo.setCreateTime(modelConfig.getCreateTime());
         vo.setUpdateTime(modelConfig.getUpdateTime());
+        return vo;
+    }
+
+    private LlmModelOptionVO toModelOptionVO(LlmModelOption modelOption) {
+        LlmModelOptionVO vo = new LlmModelOptionVO();
+        vo.setId(modelOption.id());
+        vo.setLabel(modelOption.label());
         return vo;
     }
 

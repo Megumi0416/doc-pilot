@@ -1,11 +1,14 @@
 package com.docpilot.admin.controller;
 
 import com.docpilot.admin.model.dto.llm.LlmModelConfigCreateDTO;
+import com.docpilot.admin.model.dto.llm.LlmModelConnectionDTO;
 import com.docpilot.admin.model.dto.llm.LlmModelConfigDeleteDTO;
 import com.docpilot.admin.model.dto.llm.LlmModelConfigQueryDTO;
 import com.docpilot.admin.model.dto.llm.LlmModelConfigUpdateDTO;
 import com.docpilot.admin.model.dto.llm.LlmModelConfigUpdateEnabledDTO;
+import com.docpilot.admin.model.vo.llm.LlmConnectionCheckVO;
 import com.docpilot.admin.model.vo.llm.LlmModelConfigDetailVO;
+import com.docpilot.admin.model.vo.llm.LlmModelOptionVO;
 import com.docpilot.admin.model.vo.llm.LlmModelConfigVO;
 import com.docpilot.admin.service.LlmModelConfigService;
 import com.docpilot.common.R;
@@ -76,5 +79,17 @@ public class LlmModelConfigController {
     public R<Void> deleteModelConfig(@RequestBody @Valid LlmModelConfigDeleteDTO dto) {
         llmModelConfigService.deleteModelConfig(dto);
         return R.ok();
+    }
+
+    @PostMapping("/model/discover")
+    @Operation(operationId = "discoverLlmModels", summary = "获取模型列表")
+    public R<List<LlmModelOptionVO>> discoverModels(@RequestBody @Valid LlmModelConnectionDTO dto) {
+        return R.ok(llmModelConfigService.discoverModels(dto));
+    }
+
+    @PostMapping("/model/check")
+    @Operation(operationId = "checkLlmModelConnection", summary = "检测模型连接")
+    public R<LlmConnectionCheckVO> checkConnection(@RequestBody @Valid LlmModelConnectionDTO dto) {
+        return R.ok(llmModelConfigService.checkConnection(dto));
     }
 }
