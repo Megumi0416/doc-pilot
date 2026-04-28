@@ -1,5 +1,6 @@
 package com.docpilot.domain.llm.model.entity;
 
+import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableName;
 import com.docpilot.common.BaseEntity;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -45,9 +46,11 @@ public class LlmModelConfig extends BaseEntity {
     private Integer sortOrder;
 
     @Schema(description = "每1k输入token消耗积分")
+    @TableField("input_points_per_1k_token")
     private Long inputPointsPer1kToken;
 
     @Schema(description = "每1k输出token消耗积分")
+    @TableField("output_points_per_1k_token")
     private Long outputPointsPer1kToken;
 
     @Schema(description = "最近一次发现到的模型列表JSON缓存")
