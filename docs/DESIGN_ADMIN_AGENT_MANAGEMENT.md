@@ -91,7 +91,7 @@
 
 新增后台页面路由：
 
-- 路径建议：`/system/agents`
+- 路径建议：`/agent/agents`
 - 标题建议：`Agent管理`
 - 图标建议：`Bot` 或 `Network`
 
