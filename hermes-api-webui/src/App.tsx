@@ -117,7 +117,14 @@ function formatUsagePercent(value: number | null): string {
   return `${value.toFixed(value >= 10 ? 1 : 2)}%`
 }
 
-function getLatestResponseMessage(messages: ChatMessage[]): ChatMessage | null {
+type ContextIndicatorSource = {
+  displayMessage: ChatMessage | null
+  inherited: boolean
+  latestLookupMessage: ChatMessage | null
+  latestResolvedMessage: ChatMessage | null
+}
+
+function getLatestResponseLookupMessage(messages: ChatMessage[]): ChatMessage | null {
   for (let index = messages.length - 1; index >= 0; index -= 1) {
     const message = messages[index]
     if (
@@ -132,6 +139,78 @@ function getLatestResponseMessage(messages: ChatMessage[]): ChatMessage | null {
   }
 
   return null
+}
+
+function getLatestResolvedContextMessage(messages: ChatMessage[]): ChatMessage | null {
+  for (let index = messages.length - 1; index >= 0; index -= 1) {
+    const message = messages[index]
+    if (message?.role === 'assistant' && message.contextUsage) {
+      return message
+    }
+  }
+
+  return null
+}
+
+function getContextIndicatorSource(messages: ChatMessage[]): ContextIndicatorSource {
+  const latestLookupMessage = getLatestResponseLookupMessage(messages)
+  const latestResolvedMessage = getLatestResolvedContextMessage(messages)
+
+  if (
+    latestLookupMessage &&
+    !latestLookupMessage.contextUsage &&
+    latestResolvedMessage &&
+    latestResolvedMessage.id !== latestLookupMessage.id
+  ) {
+    return {
+      displayMessage: latestResolvedMessage,
+      inherited: true,
+      latestLookupMessage,
+      latestResolvedMessage,
+    }
+  }
+
+  return {
+    displayMessage: latestLookupMessage ?? latestResolvedMessage,
+    inherited: false,
+    latestLookupMessage,
+    latestResolvedMessage,
+  }
+}
+
+function findConversationContextTarget(
+  conversation: ChatConversation | undefined,
+): { assistantMessageId: string; responseId: string } | null {
+  if (!conversation?.latestResponseId) {
+    return null
+  }
+
+  const responseId = conversation.latestResponseId
+  const exactMatch = [...conversation.messages]
+    .reverse()
+    .find(
+      (message) => message.role === 'assistant' && message.responseId === responseId,
+    )
+
+  if (exactMatch) {
+    return {
+      assistantMessageId: exactMatch.id,
+      responseId,
+    }
+  }
+
+  const latestAssistantMessage = [...conversation.messages]
+    .reverse()
+    .find((message) => message.role === 'assistant')
+
+  if (!latestAssistantMessage) {
+    return null
+  }
+
+  return {
+    assistantMessageId: latestAssistantMessage.id,
+    responseId,
+  }
 }
 
 function sanitizeConversations(value: unknown): ChatConversation[] {
@@ -417,6 +496,7 @@ export default function App() {
   const [bannerMessage, setBannerMessage] = useState('')
   const abortRef = useRef<AbortController | null>(null)
   const bottomRef = useRef<HTMLDivElement | null>(null)
+  const contextUsageRequestsRef = useRef(new Set<string>())
   const formRef = useRef<HTMLFormElement | null>(null)
   const textareaRef = useRef<HTMLTextAreaElement | null>(null)
 
@@ -460,12 +540,17 @@ export default function App() {
       return haystack.includes(needle)
     })
   }, [conversations, searchTerm])
-  const latestResponseMessage = useMemo(
-    () => getLatestResponseMessage(messages),
+  const contextIndicatorSource = useMemo(
+    () => getContextIndicatorSource(messages),
     [messages],
   )
+  const latestResolvedContextMessage = contextIndicatorSource.latestResolvedMessage
   const contextIndicator = useMemo(() => {
-    const message = latestResponseMessage
+    const message = contextIndicatorSource.displayMessage
+    const pendingLookupMessage =
+      contextIndicatorSource.inherited
+        ? contextIndicatorSource.latestLookupMessage
+        : null
     const report = message?.contextUsage ?? null
     const context = report?.context
     const contextLength = context?.contextLength ?? 0
@@ -478,17 +563,39 @@ export default function App() {
       apiMode === 'responses' ||
       Boolean(
         message?.contextUsage ||
+          pendingLookupMessage ||
           message?.contextUsageStatus === 'loading' ||
           message?.contextUsageError,
       )
 
-    let status: ContextUsageStatus = message?.contextUsageStatus ?? 'idle'
+    let status: ContextUsageStatus = pendingLookupMessage
+      ? 'ready'
+      : (message?.contextUsageStatus ?? 'idle')
     let label = '--'
     let summary = '完成一次 /v1/responses 对话后，这里会显示上下文占用。'
     let detail = '悬浮查看当前占用和总上下文长度，点击查看模型用量明细。'
     let interactive = false
 
-    if (status === 'loading') {
+    if (pendingLookupMessage && report && contextLength > 0) {
+      label =
+        usagePercent === null
+          ? 'ctx'
+          : usagePercent >= 100
+            ? '99+'
+            : `${Math.max(0, Math.round(usagePercent))}`
+      summary = `${formatCompactNumber(usedTokens)} / ${formatCompactNumber(
+        contextLength,
+      )} tokens`
+      detail =
+        pendingLookupMessage.contextUsageStatus === 'error'
+          ? `沿用上一轮数据，最新查询失败：${
+              pendingLookupMessage.contextUsageError || '请检查 Dashboard API 配置'
+            }`
+          : pendingLookupMessage.responseId
+            ? `沿用上一轮数据，当前回复完成后将按 ${pendingLookupMessage.responseId} 自动刷新`
+            : '沿用上一轮数据，等待本轮回复结束后自动刷新'
+      interactive = true
+    } else if (status === 'loading') {
       label = '...'
       summary = '正在查询 Dashboard API...'
       detail = message?.responseId
@@ -519,17 +626,8 @@ export default function App() {
       detail = '切换到 /v1/responses 后，会按每轮 response.id 自动查询。'
     }
 
-    const tone =
-      status === 'error'
-        ? '#b42318'
-        : usagePercent !== null && usagePercent >= 80
-          ? '#b42318'
-          : usagePercent !== null && usagePercent >= 50
-            ? '#b26a00'
-            : '#0d7a55'
     const progress = Math.max(0, Math.min(100, usagePercent ?? 0))
     const style = {
-      '--indicator-color': tone,
       '--usage-progress': progress,
     } as CSSProperties
 
@@ -542,7 +640,7 @@ export default function App() {
       style,
       summary,
     }
-  }, [apiMode, latestResponseMessage])
+  }, [apiMode, contextIndicatorSource])
 
   useEffect(() => {
     window.localStorage.setItem(
@@ -593,10 +691,41 @@ export default function App() {
   }, [usageDialogOpen])
 
   useEffect(() => {
-    if (usageDialogOpen && !latestResponseMessage?.contextUsage) {
+    if (usageDialogOpen && !latestResolvedContextMessage?.contextUsage) {
       setUsageDialogOpen(false)
     }
-  }, [latestResponseMessage, usageDialogOpen])
+  }, [latestResolvedContextMessage, usageDialogOpen])
+
+  useEffect(() => {
+    if (apiMode !== 'responses') {
+      return
+    }
+
+    const target = findConversationContextTarget(activeConversation)
+    if (!activeConversation?.id || !target) {
+      return
+    }
+
+    const targetMessage = activeConversation.messages.find(
+      (message) => message.id === target.assistantMessageId,
+    )
+
+    if (
+      !targetMessage ||
+      targetMessage.streaming ||
+      targetMessage.contextUsage ||
+      targetMessage.contextUsageStatus === 'loading' ||
+      targetMessage.contextUsageStatus === 'error'
+    ) {
+      return
+    }
+
+    void loadContextUsageForResponse(
+      activeConversation.id,
+      target.assistantMessageId,
+      target.responseId,
+    )
+  }, [activeConversation, apiMode])
 
   useEffect(() => {
     const textarea = textareaRef.current
@@ -648,10 +777,15 @@ export default function App() {
     assistantMessageId: string,
     responseId: string,
   ) {
+    const requestKey = `${conversationId}:${assistantMessageId}:${responseId}`
+    if (contextUsageRequestsRef.current.has(requestKey)) {
+      return
+    }
+
+    contextUsageRequestsRef.current.add(requestKey)
     updateConversationMessages(conversationId, (currentMessages) =>
       withUpdatedMessage(currentMessages, assistantMessageId, (message) => ({
         ...message,
-        contextUsage: null,
         contextUsageError: undefined,
         contextUsageStatus: 'loading',
         responseId,
@@ -679,13 +813,14 @@ export default function App() {
       updateConversationMessages(conversationId, (currentMessages) =>
         withUpdatedMessage(currentMessages, assistantMessageId, (message) => ({
           ...message,
-          contextUsage: null,
           contextUsageError:
             error instanceof Error ? error.message : '上下文查询失败',
           contextUsageStatus: 'error',
           responseId,
         })),
       )
+    } finally {
+      contextUsageRequestsRef.current.delete(requestKey)
     }
   }
 
@@ -1102,9 +1237,7 @@ export default function App() {
                 </select>
                 <ChevronDown size={14} />
               </label>
-            </div>
 
-            <div className="composer-actions">
               {contextIndicator.showIndicator ? (
                 <button
                   aria-label="查看上下文与模型用量详情"
@@ -1131,7 +1264,9 @@ export default function App() {
                   </span>
                 </button>
               ) : null}
+            </div>
 
+            <div className="composer-actions">
               {isStreaming ? (
                 <button
                   aria-label="停止生成"
@@ -1448,7 +1583,7 @@ export default function App() {
       </main>
 
       <ContextUsageDialog
-        message={latestResponseMessage}
+        message={latestResolvedContextMessage}
         onClose={() => setUsageDialogOpen(false)}
         open={usageDialogOpen}
       />
