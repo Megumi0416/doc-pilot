@@ -19,7 +19,7 @@ import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import { useToast } from '@/hooks/use-toast'
 import { TableSkeleton } from '@/components/skeletons'
 import { getFrontUsers } from '@/api/generated/front-users/front-users'
-import type { FrontUserDetailVO, FrontUserVO } from '@/api/generated/model'
+import type { FrontUserDetailVO, FrontUserVO, ResetFrontUserPasswordDTO, UpdateFrontUserDTO, UpdateFrontUserStatusDTO } from '@/api/generated/model'
 import { ArrowUpRight, Eye, KeyRound, Pencil, Plus, RefreshCw, Search, ShieldCheck, ShieldOff, Trash2 } from 'lucide-react'
 
 const frontUsersApi = getFrontUsers()
@@ -115,7 +115,7 @@ export default function FrontUserManagement() {
     setDialogOpen(true)
     setFormLoading(true)
     try {
-      const res = await frontUsersApi.getFrontUserDetail(id)
+      const res = await frontUsersApi.getFrontUserDetail({ id })
       if (res.code === 200 && res.data) {
         setFormData({
           username: res.data.username || '',
@@ -143,7 +143,7 @@ export default function FrontUserManagement() {
     setDetail(null)
     setDetailLoading(true)
     try {
-      const res = await frontUsersApi.getFrontUserDetail(id)
+      const res = await frontUsersApi.getFrontUserDetail({ id })
       if (res.code === 200 && res.data) {
         setDetail(res.data)
       } else {
@@ -168,14 +168,15 @@ export default function FrontUserManagement() {
 
     setFormLoading(true)
     try {
-      const res = editingId
-        ? await frontUsersApi.updateFrontUser(editingId, {
+      const updateData: UpdateFrontUserDTO | CreateFrontUserDTOLike = editingId
+        ? {
+          id: editingId,
           nickname: formData.nickname || undefined,
           email: formData.email || undefined,
           phone: formData.phone || undefined,
           avatar: formData.avatar || undefined,
-        })
-        : await frontUsersApi.createFrontUser({
+        }
+        : {
           username: formData.username,
           password: formData.password,
           nickname: formData.nickname || undefined,
@@ -183,7 +184,10 @@ export default function FrontUserManagement() {
           phone: formData.phone || undefined,
           avatar: formData.avatar || undefined,
           status: formData.status,
-        })
+        }
+      const res = editingId
+        ? await frontUsersApi.updateFrontUser(updateData as UpdateFrontUserDTO)
+        : await frontUsersApi.createFrontUser(updateData as CreateFrontUserDTOLike)
 
       if (res.code === 200) {
         toast({ title: editingId ? '更新前台用户成功' : '创建前台用户成功' })
@@ -203,7 +207,8 @@ export default function FrontUserManagement() {
     if (!user.id) return
     const nextStatus = user.status === 1 ? 0 : 1
     try {
-      const res = await frontUsersApi.updateFrontUserStatus(user.id, { status: nextStatus })
+      const statusData: UpdateFrontUserStatusDTO = { id: user.id, status: nextStatus }
+      const res = await frontUsersApi.updateFrontUserStatus(statusData)
       if (res.code === 200) {
         toast({ title: nextStatus === 1 ? '已启用前台用户' : '已禁用前台用户' })
         fetchUsers()
@@ -222,7 +227,8 @@ export default function FrontUserManagement() {
     }
     setPasswordLoading(true)
     try {
-      const res = await frontUsersApi.resetFrontUserPassword(passwordUser.id, { password: newPassword })
+      const resetData: ResetFrontUserPasswordDTO = { id: passwordUser.id, password: newPassword }
+      const res = await frontUsersApi.resetFrontUserPassword(resetData)
       if (res.code === 200) {
         toast({ title: '密码重置成功' })
         setPasswordOpen(false)
@@ -240,7 +246,7 @@ export default function FrontUserManagement() {
     if (!deletingUser?.id) return
     setDeleteLoading(true)
     try {
-      const res = await frontUsersApi.deleteFrontUser(deletingUser.id)
+      const res = await frontUsersApi.deleteFrontUser({ id: deletingUser.id })
       if (res.code === 200) {
         toast({ title: '删除前台用户成功' })
         setDeleteOpen(false)
@@ -564,6 +570,16 @@ export default function FrontUserManagement() {
       </Dialog>
     </div>
   )
+}
+
+type CreateFrontUserDTOLike = {
+  username: string
+  password: string
+  nickname?: string
+  email?: string
+  phone?: string
+  avatar?: string
+  status: number
 }
 
 function UserAvatar({ user, className = 'size-8' }: { user: FrontUserVO; className?: string }) {
