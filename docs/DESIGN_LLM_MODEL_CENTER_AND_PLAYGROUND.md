@@ -1,8 +1,8 @@
-# 大模型管理与通用 Playground 方案
+# Admin 端大模型管理与 Playground 方案
 
 创建日期：2026-04-28
 最后更新：2026-04-28
-影响范围：`spring-backend/`、`admin-frontend/`、`web-frontend/`、`hermes-api-webui/`、`docs/`
+影响范围：`spring-backend/`、`admin-frontend/`、`hermes-api-webui/`、`docs/`
 
 ## 1. 背景
 
@@ -17,9 +17,9 @@
 - 当前管理对象是“Agent 实例”，而本次要管理的是“模型配置”
 - 当前上游调用能力主要围绕 `/health`、`/v1/models`、`/v1/chat/completions`
 - 当前 admin 调试台会把会话和消息持久化到数据库
-- 当前 web 端还没有对应的大模型使用入口
+- 当前 admin 调试台仍以 Agent 维度工作，不适合直接承接“模型配置中心”
 
-本次希望新增一个“大模型管理页面”，统一管理多个提供商的模型配置，并提供一个可同时被 admin 与 web 使用的通用 playground。
+本次希望新增一个“大模型管理页面”，统一管理多个提供商的模型配置，并提供一个仅供 admin 使用的 playground，定位类似当前 Agent 调试台。
 
 ## 2. 目标与边界
 
@@ -32,16 +32,16 @@
 - 新增“模型自动发现”能力：输入 Base URL 与协议后，优先通过 `/v1/models` 自动拉取模型列表
 - 若上游不提供 `/v1/models`，允许管理员手动填写模型名称
 - 预留 token 消耗计费字段，但本期不与积分系统联动
-- 新增一个通用 playground，建议复用 `hermes-api-webui` 的聊天界面风格
+- 新增一个 admin playground，建议复用 `hermes-api-webui` 的聊天界面风格
 - playground 不保存数据库消息，仅保存浏览器本地会话，并支持清空对话
-- admin 端和 web 端都能使用同一套后端协议能力
+- 本次页面新增与功能新增仅落在 admin 端
 
 ### 2.2 本次不做
 
 - 不做模型自动负载均衡
 - 不做多提供商统一结算
 - 不做与用户积分系统的真实扣费联动
-- 不做前台用户直接维护 Base URL / API Key 的开放式能力
+- 不做 web 端页面、web 端接口与 web 端 playground
 - 不把共享数据库实体直接塞入 `infra`
 
 ## 3. 核心结论
@@ -59,26 +59,24 @@
 
 因此不建议直接在 `agent_instance` 表上继续追加大量字段硬改，而应新建独立的大模型配置模型。
 
-## 3.2 共享业务数据应放 `domain`，协议适配应放 `infra`
+## 3.2 模型配置建议放 `domain`，协议适配放 `infra`
 
-用户提出“admin 端和 web 端都会用到，考虑放到 infra 包中”，这个方向只应部分成立。
+虽然本次明确只做 admin 端，但“模型配置”本身仍不适合直接放进 `infra`。
 
 建议拆分为：
 
 - `domain/llm`
-  - 放共享数据库实体与 Mapper
+  - 放模型配置实体与 Mapper
   - 例如 `LlmModelConfig`
 - `infra/llm`
   - 放协议枚举、模型发现、流式请求、API Key 加解密、上游适配器
 - `admin`
   - 放模型管理页与后台管理接口
-- `web`
-  - 放前台模型选择和 playground 使用接口
 
 原因：
 
 - `infra` 的职责是技术基础设施，不应直接承载“模型配置”这类共享业务数据
-- 模型配置会被 admin/web 两端共同读取和引用，符合 `domain` 定位
+- 即使本期只在 admin 使用，模型配置也属于可独立演进的业务对象，放 `domain` 更利于后续扩展
 - 协议差异处理、上游 HTTP 请求、流式解析则天然属于 `infra`
 
 一句话总结：
@@ -103,9 +101,6 @@
 - `com.docpilot.admin`
   - 后台模型管理 Controller / Service / DTO / VO
   - 后台 playground 流式接口
-- `com.docpilot.web`
-  - 前台可用模型列表接口
-  - 前台 playground 流式接口
 
 与现有模块关系如下：
 
@@ -235,25 +230,6 @@
 - `POST /api/admin/llm/playground/stream`
   - 后台 playground 流式对话
 
-## 7.2 web 端接口
-
-前缀建议：
-
-- `/api/v1/llm/**`
-
-接口建议包括：
-
-- `GET /api/v1/llm/models`
-  - 前台可用模型列表，只返回已启用且允许前台使用的配置
-- `POST /api/v1/llm/playground/stream`
-  - 前台 playground 流式对话
-
-说明：
-
-- web 端不应暴露完整后台管理字段
-- 不应返回 `apiKeyMask`、`baseUrl` 等敏感或运维向信息
-- 仅返回选择模型所需的最小字段
-
 ## 8. admin 页面方案
 
 ## 8.1 模型管理页
@@ -314,11 +290,11 @@
 - 拉取模型失败：显示错误信息并允许手动填写模型名
 - 编辑时不回显完整 API Key，仅显示脱敏值
 
-## 9. Playground 方案
+## 9. Admin Playground 方案
 
 ## 9.1 复用策略
 
-playground 建议优先复用 `hermes-api-webui/` 的聊天界面设计与交互节奏。
+admin playground 建议优先复用 `hermes-api-webui/` 的聊天界面设计与交互节奏。
 
 优先复用内容：
 
@@ -367,17 +343,14 @@ playground 建议优先复用 `hermes-api-webui/` 的聊天界面设计与交互
 
 本地存储建议：
 
-- admin 与 web 使用不同的 localStorage key
-- key 中带上页面作用域，避免互相污染
+- 使用 admin 专属 localStorage key
+- key 中带上页面作用域，避免与现有 Agent 调试页本地状态冲突
 
 示例：
 
 - `admin-llm-playground:v1`
-- `web-llm-playground:v1`
 
-## 10. admin 与 web 的职责拆分
-
-## 10.1 admin 端
+## 10. Admin 端职责
 
 admin 端负责：
 
@@ -394,27 +367,10 @@ admin 端可以看到：
 - 计费字段
 - 内部备注
 
-## 10.2 web 端
+本期说明：
 
-web 端负责：
-
-- 选择可用模型
-- 使用 playground 或业务化调用入口
-
-web 端不建议具备：
-
-- 直接维护 Base URL
-- 直接维护 API Key
-- 编辑协议类型
-- 编辑内部备注和计费策略
-
-原因：
-
-- 前台开放这些字段会带来安全风险
-- 不符合 admin / web 边界分工
-- 也会显著增加权限与审计复杂度
-
-如果未来确实需要让 web 端用户拥有自定义模型接入能力，应单独设计“用户级模型配置”方案，而不是直接复用后台管理模型。
+- 本次不新增 web 端页面和 web 端接口
+- 如果未来确实要在 web 端使用模型中心，应单独设计前台权限、字段裁剪和使用场景，不在本方案范围内展开
 
 ## 11. 与现有代码的关系
 
@@ -429,7 +385,7 @@ web 端不建议具备：
 - [admin-frontend/src/pages/system/AgentDebugPage.tsx](../admin-frontend/src/pages/system/AgentDebugPage.tsx)
   - 可参考其流式渲染、消息结构、工具调用展示
 - [hermes-api-webui/src/App.tsx](../hermes-api-webui/src/App.tsx)
-  - 可直接作为通用 playground 的 UI 原型
+  - 可直接作为 admin playground 的 UI 原型
 
 ## 11.2 不建议直接沿用部分
 
@@ -449,19 +405,18 @@ web 端不建议具备：
 3. 新增 `infra/llm` 协议适配层
 4. 实现 admin 端模型管理接口
 5. 开发 admin 模型管理页面
-6. 实现通用 playground 流式接口
+6. 实现 admin playground 流式接口
 7. 基于 `hermes-api-webui` 改造 admin playground
-8. 新增 web 端模型列表与 playground 页面
-9. 用户手动执行前端 `npm run generate:api`
-10. 完成编译和页面联调验证
+8. 用户手动执行前端 `npm run generate:api`
+9. 完成编译和页面联调验证
 
 ## 13. 当前决策总结
 
 - 本次管理对象应定义为“模型配置”，而不是继续扩大 `agent_instance`
 - 共享数据库实体应新建到 `domain/llm`
 - 协议适配、模型发现、流式请求应放到 `infra/llm`
-- admin 端负责管理，web 端负责受控使用
-- 通用 playground 建议复用 `hermes-api-webui` 的 UI 设计
+- 本次页面与功能仅落在 admin 端
+- admin playground 建议复用 `hermes-api-webui` 的 UI 设计
 - playground 会话不落库，只保存在浏览器 localStorage
 - 模型发现优先通过 `/v1/models`
 - 一期协议先支持 `CHAT_COMPLETIONS` 与 `RESPONSES`
