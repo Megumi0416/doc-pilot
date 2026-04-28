@@ -3,6 +3,8 @@
  * 更新用户DTO
  */
 export interface UpdateAdminUserDTO {
+  /** 用户ID */
+  id: number;
   /** 昵称 */
   nickname?: string;
   /** 邮箱 */

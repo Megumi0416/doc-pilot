@@ -1,6 +1,7 @@
 import type {
   CreateAdminUserDTO,
-  DeleteUsersBatchParams,
+  DeleteUserParams,
+  GetUserDetailParams,
   ListUsersParams,
   RAdminUserVO,
   RPageAdminUserVO,
@@ -17,45 +18,6 @@ type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
 
   export const getAdminUsers = () => {
 /**
- * 获取单个用户详情
- * @summary 用户详情
- */
-const getUserDetail = (
-    id: number,
- options?: SecondParameter<typeof customInstance<RAdminUserVO>>,) => {
-      return customInstance<RAdminUserVO>(
-      {url: `/api/admin/admin-users/${id}`, method: 'GET'
-    },
-      options);
-    }
-  /**
- * 更新用户信息
- * @summary 更新用户
- */
-const updateUser = (
-    id: number,
-    updateAdminUserDTO: BodyType<UpdateAdminUserDTO>,
- options?: SecondParameter<typeof customInstance<RAdminUserVO>>,) => {
-      return customInstance<RAdminUserVO>(
-      {url: `/api/admin/admin-users/${id}`, method: 'PUT',
-      headers: {'Content-Type': 'application/json', },
-      data: updateAdminUserDTO
-    },
-      options);
-    }
-  /**
- * 删除单个用户
- * @summary 删除用户
- */
-const deleteUser = (
-    id: number,
- options?: SecondParameter<typeof customInstance<RVoid>>,) => {
-      return customInstance<RVoid>(
-      {url: `/api/admin/admin-users/${id}`, method: 'DELETE'
-    },
-      options);
-    }
-  /**
  * 分页获取用户列表
  * @summary 用户列表
  */
@@ -83,22 +45,63 @@ const createUser = (
       options);
     }
   /**
- * 批量删除用户
- * @summary 批量删除用户
+ * 更新用户信息
+ * @summary 更新用户
  */
-const deleteUsersBatch = (
-    params: DeleteUsersBatchParams,
+const updateUser = (
+    updateAdminUserDTO: BodyType<UpdateAdminUserDTO>,
+ options?: SecondParameter<typeof customInstance<RAdminUserVO>>,) => {
+      return customInstance<RAdminUserVO>(
+      {url: `/api/admin/admin-users/update`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: updateAdminUserDTO
+    },
+      options);
+    }
+  /**
+ * 删除单个用户
+ * @summary 删除用户
+ */
+const deleteUser = (
+    params: DeleteUserParams,
  options?: SecondParameter<typeof customInstance<RVoid>>,) => {
       return customInstance<RVoid>(
-      {url: `/api/admin/admin-users`, method: 'DELETE',
+      {url: `/api/admin/admin-users/delete`, method: 'POST',
         params
     },
       options);
     }
-  return {getUserDetail,updateUser,deleteUser,listUsers,createUser,deleteUsersBatch}};
-export type GetUserDetailResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getAdminUsers>['getUserDetail']>>>
-export type UpdateUserResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getAdminUsers>['updateUser']>>>
-export type DeleteUserResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getAdminUsers>['deleteUser']>>>
+  /**
+ * 批量删除用户
+ * @summary 批量删除用户
+ */
+const deleteUsersBatch = (
+    deleteUsersBatchBody: number[],
+ options?: SecondParameter<typeof customInstance<RVoid>>,) => {
+      return customInstance<RVoid>(
+      {url: `/api/admin/admin-users/batch-delete`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: deleteUsersBatchBody
+    },
+      options);
+    }
+  /**
+ * 获取单个用户详情
+ * @summary 用户详情
+ */
+const getUserDetail = (
+    params: GetUserDetailParams,
+ options?: SecondParameter<typeof customInstance<RAdminUserVO>>,) => {
+      return customInstance<RAdminUserVO>(
+      {url: `/api/admin/admin-users/detail`, method: 'GET',
+        params
+    },
+      options);
+    }
+  return {listUsers,createUser,updateUser,deleteUser,deleteUsersBatch,getUserDetail}};
 export type ListUsersResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getAdminUsers>['listUsers']>>>
 export type CreateUserResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getAdminUsers>['createUser']>>>
+export type UpdateUserResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getAdminUsers>['updateUser']>>>
+export type DeleteUserResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getAdminUsers>['deleteUser']>>>
 export type DeleteUsersBatchResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getAdminUsers>['deleteUsersBatch']>>>
+export type GetUserDetailResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getAdminUsers>['getUserDetail']>>>
