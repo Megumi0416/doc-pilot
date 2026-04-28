@@ -20,6 +20,7 @@ import CreditCdkManagement from "@/pages/business/CreditCdkManagement"
 import CreditTransactions from "@/pages/business/CreditTransactions"
 import AgentManagementPage from "@/pages/system/AgentManagementPage"
 import AgentDebugPage from "@/pages/system/AgentDebugPage"
+import LlmModelManagementPage from "@/pages/system/LlmModelManagementPage"
 
 export interface RouteConfig {
   path: string
@@ -49,6 +50,7 @@ export const appRoutes: RouteConfig[] = [
   { path: "/system/tasks", title: "调度中心", icon: "Clock", element: <TaskCenter /> },
   { path: "/monitor/online", title: "在线用户", icon: "Monitor", element: <OnlineUsers /> },
   { path: "/system/settings", title: "系统设置", icon: "Settings", element: <SystemSettings /> },
+  { path: "/llm/models", title: "模型管理", icon: "Sparkles", element: <LlmModelManagementPage /> },
   { path: "/agent/agents", title: "Agent管理", icon: "Network", element: <AgentManagementPage /> },
   { path: "/agent/agent-debug", title: "Agent调试", icon: "Bot", element: <AgentDebugPage /> },
   { path: "/business/front-users", title: "前台用户", icon: "Users", element: <FrontUserManagement /> },
