@@ -123,7 +123,7 @@ export default function SystemSettings() {
         configKey: key,
         configValue: editedValues[key],
       }))
-      const res = await AXIOS_INSTANCE.put('/api/admin/system-config', { configs })
+      const res = await AXIOS_INSTANCE.post('/api/admin/system-config/update', { configs })
       if (res.data?.code === 200) {
         toast({ title: '保存成功' })
         setOriginalValues((prev) => {
