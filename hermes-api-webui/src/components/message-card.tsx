@@ -1,5 +1,5 @@
 import { Streamdown } from 'streamdown'
-import type { ChatMessage, ToolCallItem } from '../types'
+import type { ChatMessage, ToolCallItem, UsageStats } from '../types'
 import { ToolCallCard } from './tool-call-card'
 
 type MessageCardProps = {
@@ -17,6 +17,20 @@ function formatTime(value: number): string {
     hour: '2-digit',
     minute: '2-digit',
   }).format(value)
+}
+
+function formatUsageValue(value: number): string {
+  return new Intl.NumberFormat('en-US').format(value)
+}
+
+function renderUsageStats(usage: UsageStats) {
+  return (
+    <div className="message-usage-line" aria-label="Token usage">
+      <span>{`Prompt ${formatUsageValue(usage.promptTokens)}`}</span>
+      <span>{`Completion ${formatUsageValue(usage.completionTokens)}`}</span>
+      <span>{`Total ${formatUsageValue(usage.totalTokens)}`}</span>
+    </div>
+  )
 }
 
 function buildAssistantInlineEntries(
@@ -170,6 +184,8 @@ export function MessageCard({ message }: MessageCardProps) {
         {message.error ? (
           <p className="message-error-line">{message.error}</p>
         ) : null}
+
+        {isAssistant && message.usage ? renderUsageStats(message.usage) : null}
       </div>
     </section>
   )

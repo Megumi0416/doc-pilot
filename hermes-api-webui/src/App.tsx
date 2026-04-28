@@ -38,6 +38,7 @@ import type {
   ModelOption,
   PersistedState,
   ToolCallItem,
+  UsageStats,
 } from './types'
 
 const STORAGE_KEY = 'hermes-chat-ui:v1'
@@ -694,6 +695,18 @@ export default function App() {
                     toolEvent,
                     message.content.length,
                   ),
+                }),
+              ),
+            )
+          },
+          onUsage: (usage: UsageStats) => {
+            updateConversationMessages(conversationId, (currentMessages) =>
+              withUpdatedMessage(
+                currentMessages,
+                assistantMessageId,
+                (message) => ({
+                  ...message,
+                  usage,
                 }),
               ),
             )

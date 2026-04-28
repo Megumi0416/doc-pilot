@@ -1,4 +1,4 @@
-import type { ModelOption } from '../types'
+import type { ModelOption, UsageStats } from '../types'
 
 export type ChatCompletionMessage = {
   content: string
@@ -25,6 +25,7 @@ type StreamChatCallbacks = {
   onReasoningDelta?: (delta: string) => void
   onToolCallDelta?: (delta: ToolCallDelta) => void
   onToolProgress?: (event: ToolProgressEvent) => void
+  onUsage?: (usage: UsageStats) => void
 }
 
 const PROXY_PREFIX = '/__hermes_proxy__'
@@ -299,6 +300,36 @@ function handleJsonChunk(
 
   for (const toolCall of [...toolCallDeltas, ...completeToolCalls]) {
     callbacks.onToolCallDelta?.(toolCall)
+  }
+
+  const usageRecord = readRecord(payload.usage)
+  const promptTokens =
+    typeof usageRecord?.prompt_tokens === 'number' &&
+    Number.isFinite(usageRecord.prompt_tokens)
+      ? usageRecord.prompt_tokens
+      : undefined
+  const completionTokens =
+    typeof usageRecord?.completion_tokens === 'number' &&
+    Number.isFinite(usageRecord.completion_tokens)
+      ? usageRecord.completion_tokens
+      : undefined
+  const totalTokens =
+    typeof usageRecord?.total_tokens === 'number' &&
+    Number.isFinite(usageRecord.total_tokens)
+      ? usageRecord.total_tokens
+      : undefined
+
+  if (
+    promptTokens !== undefined ||
+    completionTokens !== undefined ||
+    totalTokens !== undefined
+  ) {
+    callbacks.onUsage?.({
+      promptTokens: promptTokens ?? 0,
+      completionTokens: completionTokens ?? 0,
+      totalTokens:
+        totalTokens ?? (promptTokens ?? 0) + (completionTokens ?? 0),
+    })
   }
 }
 

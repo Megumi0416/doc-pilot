@@ -17,6 +17,12 @@ export type ToolCallItem = {
   streamIndex?: number
 }
 
+export type UsageStats = {
+  promptTokens: number
+  completionTokens: number
+  totalTokens: number
+}
+
 export type ChatMessage = {
   id: string
   role: MessageRole
@@ -27,6 +33,7 @@ export type ChatMessage = {
   reasoning?: string
   streaming?: boolean
   toolCalls: ToolCallItem[]
+  usage?: UsageStats
 }
 
 export type ChatConversation = {
