@@ -130,17 +130,9 @@ public class AgentDebugServiceImpl implements AgentDebugService {
         }
         Long adminUserId = requireCurrentAdminUserId();
         AgentConversation conversation = getOwnedConversation(dto.getId(), adminUserId);
-
-        AgentConversation deletedConversation = new AgentConversation();
-        deletedConversation.setIsDeleted(1);
-        agentConversationMapper.update(deletedConversation, new LambdaUpdateWrapper<AgentConversation>()
-            .eq(AgentConversation::getId, conversation.getId()));
-
-        AgentMessage deletedMessage = new AgentMessage();
-        deletedMessage.setIsDeleted(1);
-        agentMessageMapper.update(deletedMessage, new LambdaUpdateWrapper<AgentMessage>()
-            .eq(AgentMessage::getConversationId, conversation.getId())
-            .eq(AgentMessage::getIsDeleted, 0));
+        agentConversationMapper.deleteById(conversation.getId());
+        agentMessageMapper.delete(new LambdaUpdateWrapper<AgentMessage>()
+            .eq(AgentMessage::getConversationId, conversation.getId()));
     }
 
     @Override
