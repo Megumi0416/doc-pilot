@@ -92,7 +92,7 @@ export default function RoleManagement() {
     setFormLoading(true)
     setDialogOpen(true)
     try {
-      const res = await rolesApi.getRoleDetail(id)
+      const res = await rolesApi.getRoleDetail({ id })
       if (res.code === 200 && res.data) {
         setFormData({
           name: res.data.name || '', code: res.data.code || '',
@@ -114,7 +114,7 @@ export default function RoleManagement() {
     setFormLoading(true)
     try {
       const res = editingId
-        ? await rolesApi.updateRole(editingId, { name: formData.name, description: formData.description, status: formData.status })
+        ? await rolesApi.updateRole({ id: editingId, name: formData.name, description: formData.description, status: formData.status })
         : await rolesApi.createRole({ name: formData.name, code: formData.code, description: formData.description, status: formData.status })
 
       if (res.code === 200) {
@@ -135,7 +135,7 @@ export default function RoleManagement() {
     if (!deletingId) return
     setDeletingLoading(true)
     try {
-      const res = await rolesApi.deleteRole(deletingId)
+      const res = await rolesApi.deleteRole({ id: deletingId })
       if (res.code === 200) {
         toast({ title: '删除角色成功' })
         setDeleteDialogOpen(false)

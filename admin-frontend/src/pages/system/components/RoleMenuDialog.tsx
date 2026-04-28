@@ -36,7 +36,7 @@ export default function RoleMenuDialog({ open, onOpenChange, roleId, roleName, o
     if (!roleId) return
     setLoading(true)
     try {
-      const res = await rolesApi.getRoleMenus(roleId)
+      const res = await rolesApi.getRoleMenus({ roleId })
       if (res.code === 200 && res.data) {
         setData(res.data)
         const assigned = new Set<number>()
@@ -102,7 +102,7 @@ export default function RoleMenuDialog({ open, onOpenChange, roleId, roleName, o
     setSaving(true)
     try {
       const menuIds = Array.from(selectedIds)
-      const res = await rolesApi.syncRoleMenus(roleId, { menuIds })
+      const res = await rolesApi.syncRoleMenus({ roleId, menuIds })
       if (res.code === 200) {
         toast({ title: '菜单分配成功' }); onOpenChange(false); onSaved?.()
       } else {
