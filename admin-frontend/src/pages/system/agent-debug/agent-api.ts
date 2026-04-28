@@ -383,8 +383,13 @@ export async function streamAgentChat(
       boundary = buffer.indexOf("\n\n")
 
       const parsed = parseEventBlock(block)
-      if (!parsed || !parsed.data || parsed.data === "[DONE]") {
+      if (!parsed || !parsed.data) {
         continue
+      }
+
+      if (parsed.data === "[DONE]") {
+        await reader.cancel().catch(() => undefined)
+        return
       }
 
       try {

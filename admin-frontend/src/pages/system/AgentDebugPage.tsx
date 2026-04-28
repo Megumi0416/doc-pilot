@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react"
 import type { ChangeEvent, FormEvent } from "react"
 import {
+  ArrowDown,
   Bot,
   CheckCircle2,
   ChevronDown,
@@ -238,14 +239,16 @@ export default function AgentDebugPage() {
   const [loadingModels, setLoadingModels] = useState(false)
   const [loadingConversations, setLoadingConversations] = useState(false)
   const [isStreaming, setIsStreaming] = useState(false)
+  const [showScrollToBottom, setShowScrollToBottom] = useState(false)
   const [health, setHealth] = useState<HealthStatus>({
     detail: "尚未检测 Hermes 连接。",
     state: "idle",
   })
   const [bannerMessage, setBannerMessage] = useState("")
   const abortRef = useRef<AbortController | null>(null)
-  const bottomRef = useRef<HTMLDivElement | null>(null)
+  const activeConversationIdRef = useRef<number | null>(null)
   const formRef = useRef<HTMLFormElement | null>(null)
+  const messageStageRef = useRef<HTMLElement | null>(null)
   const textareaRef = useRef<HTMLTextAreaElement | null>(null)
 
   const activeConversation = useMemo(
@@ -288,10 +291,12 @@ export default function AgentDebugPage() {
   }, [])
 
   useEffect(() => {
-    if (hasMessages) {
-      bottomRef.current?.scrollIntoView({ behavior: "smooth", block: "end" })
-    }
-  }, [hasMessages, messages, isStreaming])
+    activeConversationIdRef.current = activeConversationId
+  }, [activeConversationId])
+
+  useEffect(() => {
+    window.requestAnimationFrame(updateScrollToBottomVisibility)
+  }, [messages])
 
   useEffect(() => {
     const textarea = textareaRef.current
@@ -315,6 +320,7 @@ export default function AgentDebugPage() {
       const firstConversation = list[0]
       if (firstConversation) {
         setActiveConversationId(firstConversation.id)
+        activeConversationIdRef.current = firstConversation.id
         await loadConversation(firstConversation.id)
       }
     } catch (error) {
@@ -329,6 +335,7 @@ export default function AgentDebugPage() {
     setConversations(list)
     if (preferredId && list.some((conversation) => conversation.id === preferredId)) {
       setActiveConversationId(preferredId)
+      activeConversationIdRef.current = preferredId
     }
   }
 
@@ -338,6 +345,49 @@ export default function AgentDebugPage() {
     if (detail.model && !selectedModel) {
       setDraftModel(detail.model)
     }
+    window.requestAnimationFrame(() => scrollMessagesToBottom("auto"))
+  }
+
+  async function refreshConversationAfterStream(
+    conversationId: number,
+    expectedMessageCount: number,
+  ) {
+    const detail = await getAgentConversationDetail(conversationId)
+    const persistedMessages = mapDetailMessages(detail)
+    if (
+      activeConversationIdRef.current === conversationId &&
+      persistedMessages.length >= expectedMessageCount
+    ) {
+      setMessages(persistedMessages)
+    }
+    if (detail.model && !selectedModel) {
+      setDraftModel(detail.model)
+    }
+  }
+
+  function isNearMessageBottom(element: HTMLElement): boolean {
+    return element.scrollHeight - element.scrollTop - element.clientHeight < 120
+  }
+
+  function updateScrollToBottomVisibility() {
+    const stage = messageStageRef.current
+    if (!stage || !hasMessages) {
+      setShowScrollToBottom(false)
+      return
+    }
+    setShowScrollToBottom(!isNearMessageBottom(stage))
+  }
+
+  function scrollMessagesToBottom(behavior: ScrollBehavior = "smooth") {
+    const stage = messageStageRef.current
+    if (!stage) {
+      return
+    }
+    stage.scrollTo({
+      behavior,
+      top: stage.scrollHeight,
+    })
+    setShowScrollToBottom(false)
   }
 
   async function startNewConversation() {
@@ -349,6 +399,7 @@ export default function AgentDebugPage() {
       const conversation = await createAgentConversation(selectedModel)
       setConversations((current) => [conversation, ...current])
       setActiveConversationId(conversation.id)
+      activeConversationIdRef.current = conversation.id
       setMessages([])
       setInput("")
       setBannerMessage("")
@@ -365,6 +416,7 @@ export default function AgentDebugPage() {
     }
     try {
       setActiveConversationId(conversationId)
+      activeConversationIdRef.current = conversationId
       await loadConversation(conversationId)
       setBannerMessage("")
       setInput("")
@@ -390,9 +442,11 @@ export default function AgentDebugPage() {
       const nextConversation = nextConversations[0]
       if (nextConversation) {
         setActiveConversationId(nextConversation.id)
+        activeConversationIdRef.current = nextConversation.id
         await loadConversation(nextConversation.id)
       } else {
         setActiveConversationId(null)
+        activeConversationIdRef.current = null
         setMessages([])
       }
       setBannerMessage("当前会话已删除。")
@@ -462,6 +516,7 @@ export default function AgentDebugPage() {
     const conversation = await createAgentConversation(selectedModel)
     setConversations((current) => [conversation, ...current])
     setActiveConversationId(conversation.id)
+    activeConversationIdRef.current = conversation.id
     return conversation.id
   }
 
@@ -470,7 +525,7 @@ export default function AgentDebugPage() {
     assistantMessageId: string,
     updater: (message: ChatMessage) => ChatMessage,
   ) {
-    if (conversationId !== activeConversationId && activeConversationId !== null) {
+    if (activeConversationIdRef.current !== conversationId) {
       return
     }
     setMessages((currentMessages) =>
@@ -517,6 +572,8 @@ export default function AgentDebugPage() {
       streaming: true,
       toolCalls: [],
     }
+    const expectedMessageCount = messages.length + 2
+    activeConversationIdRef.current = conversationId
 
     setMessages((currentMessages) => [
       ...currentMessages,
@@ -617,7 +674,7 @@ export default function AgentDebugPage() {
       }
       setIsStreaming(false)
       try {
-        await loadConversation(conversationId)
+        await refreshConversationAfterStream(conversationId, expectedMessageCount)
         await refreshConversations(conversationId)
       } catch {
         // Keep the optimistic transcript visible if persistence refresh fails.
@@ -915,14 +972,27 @@ export default function AgentDebugPage() {
 
           {hasMessages ? (
             <>
-              <section className="message-stage">
+              <section
+                className="message-stage"
+                onScroll={updateScrollToBottomVisibility}
+                ref={messageStageRef}
+              >
                 <div className="message-list">
                   {messages.map((message) => (
                     <MessageCard key={message.id} message={message} />
                   ))}
-                  <div ref={bottomRef} />
                 </div>
               </section>
+              {showScrollToBottom ? (
+                <button
+                  aria-label="回到底部"
+                  className="scroll-to-bottom-button"
+                  onClick={() => scrollMessagesToBottom()}
+                  type="button"
+                >
+                  <ArrowDown size={18} />
+                </button>
+              ) : null}
               <footer className="docked-composer">{renderComposer("dock")}</footer>
             </>
           ) : (

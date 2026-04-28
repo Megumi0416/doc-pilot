@@ -228,7 +228,9 @@ public class HermesAgentClient {
             String line;
             while ((line = reader.readLine()) != null) {
                 if (line.isEmpty()) {
-                    processEventBlock(block.toString(), outputStream, capture);
+                    if (processEventBlock(block.toString(), outputStream, capture)) {
+                        return;
+                    }
                     block.setLength(0);
                 } else {
                     if (block.length() > 0) {
@@ -245,16 +247,20 @@ public class HermesAgentClient {
         }
     }
 
-    private void processEventBlock(String block, OutputStream outputStream, HermesStreamCapture capture) {
+    private boolean processEventBlock(String block, OutputStream outputStream, HermesStreamCapture capture) {
         if (block == null || block.isBlank()) {
-            return;
+            return false;
         }
         writeRawEvent(outputStream, block + "\n\n");
 
         ParsedEvent parsedEvent = parseEventBlock(block);
         if (parsedEvent != null) {
+            if ("[DONE]".equals(parsedEvent.data())) {
+                return true;
+            }
             capture.acceptJsonPayload(parsedEvent.eventName(), parsedEvent.data());
         }
+        return false;
     }
 
     private ParsedEvent parseEventBlock(String block) {

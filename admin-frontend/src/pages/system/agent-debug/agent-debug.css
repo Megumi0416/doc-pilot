@@ -824,6 +824,32 @@
   padding: 2.4rem 1rem 1rem;
 }
 
+.agent-debug-page .scroll-to-bottom-button {
+  position: absolute;
+  right: 50%;
+  bottom: 8.25rem;
+  z-index: 16;
+  display: inline-grid;
+  width: 2.45rem;
+  height: 2.45rem;
+  place-items: center;
+  border: 1px solid rgba(222, 222, 222, 0.72);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.72);
+  color: var(--agent-text-main);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.12);
+  transform: translateX(50%);
+  transition:
+    background 140ms ease,
+    transform 140ms ease;
+  backdrop-filter: blur(14px);
+}
+
+.agent-debug-page .scroll-to-bottom-button:hover {
+  background: rgba(255, 255, 255, 0.94);
+  transform: translateX(50%) translateY(-1px);
+}
+
 .agent-debug-page .composer-shell {
   display: grid;
   gap: 0.35rem;
@@ -1000,6 +1026,10 @@
 
   .agent-debug-page .docked-composer {
     padding: 2rem 0.7rem 0.75rem;
+  }
+
+  .agent-debug-page .scroll-to-bottom-button {
+    bottom: 7.5rem;
   }
 
   .agent-debug-page .new-chat-stage {
