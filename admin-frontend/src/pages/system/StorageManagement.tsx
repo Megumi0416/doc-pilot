@@ -108,7 +108,7 @@ export default function StorageManagement() {
     if (!deleteTarget?.id) return
     setDeleting(true)
     try {
-      const res = await filesApi.deleteFilePermanently(deleteTarget.id)
+      const res = await filesApi.deleteFilePermanently({ id: deleteTarget.id })
       if (res.code === 200) {
         toast({ title: '删除成功' })
         setDeleteTarget(null)

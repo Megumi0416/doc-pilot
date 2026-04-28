@@ -114,7 +114,7 @@ export default function FileCenter() {
 
   const handleRecycle = async (id: number) => {
     try {
-      const res = await filesApi.recycleFile(id)
+      const res = await filesApi.recycleFile({ id })
       if (res.code === 200) { toast({ title: '已移入回收站' }); fetchFiles(); fetchRecycle() }
       else toast({ title: '操作失败', description: res.message, variant: 'destructive' })
     } catch { toast({ title: '操作失败', variant: 'destructive' }) }
@@ -134,7 +134,7 @@ export default function FileCenter() {
     for (const f of recycleFiles) {
       if (!f.id) continue
       try {
-        const res = await filesApi.restoreFile(f.id)
+        const res = await filesApi.restoreFile({ id: f.id })
         if (res.code === 200) count++
       } catch { /* skip */ }
     }
@@ -144,7 +144,7 @@ export default function FileCenter() {
 
   const handleRestore = async (id: number) => {
     try {
-      const res = await filesApi.restoreFile(id)
+      const res = await filesApi.restoreFile({ id })
       if (res.code === 200) { toast({ title: '已恢复' }); fetchFiles(); fetchRecycle() }
       else toast({ title: '操作失败', description: res.message, variant: 'destructive' })
     } catch { toast({ title: '操作失败', variant: 'destructive' }) }
@@ -154,7 +154,7 @@ export default function FileCenter() {
     if (!deleteTarget?.id) return
     setDeleting(true)
     try {
-      const res = await filesApi.deleteFilePermanently(deleteTarget.id)
+      const res = await filesApi.deleteFilePermanently({ id: deleteTarget.id })
       if (res.code === 200) { toast({ title: '已彻底删除' }); setDeleteTarget(null); fetchFiles(); fetchRecycle() }
       else toast({ title: '删除失败', description: res.message, variant: 'destructive' })
     } catch { toast({ title: '删除失败', variant: 'destructive' }) }
