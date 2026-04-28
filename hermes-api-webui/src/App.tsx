@@ -1253,9 +1253,7 @@ export default function App() {
                   type="button"
                 >
                   <span className="context-indicator-ring">
-                    <span className="context-indicator-core">
-                      {contextIndicator.label}
-                    </span>
+                    <span aria-hidden="true" className="context-indicator-core" />
                   </span>
                   <span className="context-indicator-tooltip" role="tooltip">
                     <strong>上下文占用</strong>

@@ -931,16 +931,15 @@ pre {
 .context-indicator-button {
   position: relative;
   display: inline-flex;
-  width: 2.3rem;
-  height: 2.3rem;
+  width: 1.35rem;
+  height: 1.35rem;
   flex: 0 0 auto;
   align-items: center;
   justify-content: center;
   border: 0;
   border-radius: 999px;
-  background: #8f949c;
+  background: transparent;
   padding: 0;
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12);
   transition: transform 140ms ease;
 }
 
@@ -955,51 +954,44 @@ pre {
 
 .context-indicator-ring {
   display: grid;
-  width: 1.86rem;
-  height: 1.86rem;
+  width: 1.02rem;
+  height: 1.02rem;
   place-items: center;
   border-radius: 999px;
   background: conic-gradient(
     #ffffff calc(var(--usage-progress, 0) * 1%),
-    rgba(255, 255, 255, 0.18) 0
+    rgba(143, 148, 156, 0.28) 0
   );
+  box-shadow: 0 0 0 1px rgba(143, 148, 156, 0.1);
 }
 
 .context-indicator-button[data-status='idle'] .context-indicator-ring {
-  background: rgba(255, 255, 255, 0.16);
+  background: rgba(143, 148, 156, 0.22);
 }
 
 .context-indicator-button[data-status='loading'] .context-indicator-ring {
   animation: spin 900ms linear infinite;
   background: conic-gradient(
     #ffffff 26%,
-    rgba(255, 255, 255, 0.18) 0
+    rgba(143, 148, 156, 0.28) 0
   );
 }
 
 .context-indicator-button[data-status='error'] .context-indicator-ring {
   background: conic-gradient(
     rgba(255, 255, 255, 0.92) 10%,
-    rgba(255, 255, 255, 0.18) 0
+    rgba(143, 148, 156, 0.28) 0
   );
 }
 
 .context-indicator-core {
   display: grid;
-  width: 1.5rem;
-  height: 1.5rem;
+  width: 0.72rem;
+  height: 0.72rem;
   place-items: center;
   border-radius: 999px;
-  background: #8f949c;
-  color: #ffffff;
-  font-size: 0.56rem;
-  font-weight: 800;
-  letter-spacing: -0.02em;
-}
-
-.context-indicator-button[data-status='idle'] .context-indicator-core,
-.context-indicator-button[data-status='error'] .context-indicator-core {
-  color: #ffffff;
+  background: #ffffff;
+  box-shadow: inset 0 0 0 1px rgba(143, 148, 156, 0.08);
 }
 
 .context-indicator-tooltip {
