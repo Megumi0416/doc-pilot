@@ -1,14 +1,19 @@
 package com.docpilot.admin.controller;
 
+import com.docpilot.admin.model.dto.llm.LlmModelConfigCreateDTO;
 import com.docpilot.admin.model.dto.llm.LlmModelConfigQueryDTO;
+import com.docpilot.admin.model.dto.llm.LlmModelConfigUpdateDTO;
 import com.docpilot.admin.model.vo.llm.LlmModelConfigDetailVO;
 import com.docpilot.admin.model.vo.llm.LlmModelConfigVO;
 import com.docpilot.admin.service.LlmModelConfigService;
 import com.docpilot.common.R;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -43,5 +48,17 @@ public class LlmModelConfigController {
     @Operation(operationId = "getLlmModelConfigDetail", summary = "获取模型配置详情")
     public R<LlmModelConfigDetailVO> getModelConfigDetail(@RequestParam("id") Long id) {
         return R.ok(llmModelConfigService.getModelConfigDetail(id));
+    }
+
+    @PostMapping("/model/create")
+    @Operation(operationId = "createLlmModelConfig", summary = "创建模型配置")
+    public R<LlmModelConfigDetailVO> createModelConfig(@RequestBody @Valid LlmModelConfigCreateDTO dto) {
+        return R.ok(llmModelConfigService.createModelConfig(dto));
+    }
+
+    @PostMapping("/model/update")
+    @Operation(operationId = "updateLlmModelConfig", summary = "更新模型配置")
+    public R<LlmModelConfigDetailVO> updateModelConfig(@RequestBody @Valid LlmModelConfigUpdateDTO dto) {
+        return R.ok(llmModelConfigService.updateModelConfig(dto));
     }
 }
