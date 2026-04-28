@@ -3,6 +3,8 @@
  * 更新通知公告
  */
 export interface UpdateNoticeDTO {
+  /** 公告ID */
+  id: number;
   /** 公告标题 */
   title?: string;
   /** 公告内容 */
