@@ -137,7 +137,7 @@ export function ProfilePage() {
     setSuccessMessage(null)
 
     try {
-      const response = await webFilesApi.uploadWebAvatar(file)
+      const response = await webFilesApi.uploadWebAvatar({ file })
       if (response.code !== 200 || !response.data?.url) {
         throw new Error(response.message || '头像上传失败，请稍后重试')
       }
