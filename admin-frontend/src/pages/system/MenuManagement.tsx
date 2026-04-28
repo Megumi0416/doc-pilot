@@ -26,7 +26,7 @@ import {
 } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
 import { getMenus } from '@/api/generated/menus/menus'
-import type { MenuVO } from '@/api/generated/model'
+import type { MenuVO, UpdateMenuDTO } from '@/api/generated/model'
 
 const menusApi = getMenus()
 
@@ -228,8 +228,11 @@ export default function MenuManagement() {
     }
     setFormLoading(true)
     try {
+      const updateData: UpdateMenuDTO | MenuFormData = editingId
+        ? { id: editingId, ...formData }
+        : formData
       const res = editingId
-        ? await menusApi.updateMenu(editingId, formData)
+        ? await menusApi.updateMenu(updateData as UpdateMenuDTO)
         : await menusApi.createMenu(formData)
       if (res.code === 200) {
         toast({ title: editingId ? '更新成功' : '创建成功' })
@@ -249,7 +252,7 @@ export default function MenuManagement() {
     if (!deletingId) return
     setDeletingLoading(true)
     try {
-      const res = await menusApi.deleteMenu(deletingId)
+      const res = await menusApi.deleteMenu({ id: deletingId })
       if (res.code === 200) {
         toast({ title: '删除成功' })
         setDeleteDialogOpen(false)
