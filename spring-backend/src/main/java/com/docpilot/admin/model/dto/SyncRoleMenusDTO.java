@@ -10,6 +10,10 @@ import java.util.List;
 @Schema(description = "同步角色菜单请求")
 public class SyncRoleMenusDTO {
 
+    @NotNull(message = "角色ID不能为空")
+    @Schema(description = "角色ID")
+    private Long roleId;
+
     @NotNull(message = "菜单ID列表不能为空")
     @Schema(description = "选中的菜单ID列表")
     private List<Long> menuIds;

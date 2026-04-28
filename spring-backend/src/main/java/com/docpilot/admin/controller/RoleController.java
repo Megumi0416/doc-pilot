@@ -66,9 +66,9 @@ public class RoleController {
         return R.ok(voPage);
     }
 
-    @GetMapping("/{id:\\d+}")
+    @GetMapping("/detail")
     @Operation(operationId = "getRoleDetail", summary = "角色详情", description = "获取角色详情")
-    public R<RoleBaseVO> getDetail(@PathVariable("id") Long id) {
+    public R<RoleBaseVO> getDetail(@RequestParam("id") Long id) {
         AdminRole role = roleMapper.selectById(id);
         if (role == null) {
             return R.error(ResultCode.NOT_FOUND, "角色不存在");
@@ -83,26 +83,23 @@ public class RoleController {
         return R.ok(toRoleBaseVO(role));
     }
 
-    @PutMapping("/{id:\\d+}")
+    @PostMapping("/update")
     @Operation(operationId = "updateRole", summary = "更新角色", description = "更新角色信息")
-    public R<RoleBaseVO> update(
-        @PathVariable("id") Long id,
-        @RequestBody @Valid UpdateRoleDTO dto
-    ) {
-        AdminRole role = roleService.updateRole(id, dto);
+    public R<RoleBaseVO> update(@RequestBody @Valid UpdateRoleDTO dto) {
+        AdminRole role = roleService.updateRole(dto.getId(), dto);
         return R.ok(toRoleBaseVO(role));
     }
 
-    @DeleteMapping("/{id:\\d+}")
+    @PostMapping("/delete")
     @Operation(operationId = "deleteRole", summary = "删除角色", description = "删除单个角色")
-    public R<Void> delete(@PathVariable("id") Long id) {
+    public R<Void> delete(@RequestParam("id") Long id) {
         roleService.deleteRole(id);
         return R.ok();
     }
 
-    @DeleteMapping
+    @PostMapping("/batch-delete")
     @Operation(operationId = "deleteRolesBatch", summary = "批量删除角色", description = "批量删除角色")
-    public R<Void> deleteBatch(@RequestParam("ids") List<Long> ids) {
+    public R<Void> deleteBatch(@RequestBody List<Long> ids) {
         if (ids == null || ids.isEmpty()) {
             return R.error(ResultCode.PARAM_ERROR, "角色ID列表不能为空");
         }
@@ -110,39 +107,33 @@ public class RoleController {
         return R.ok();
     }
 
-    @GetMapping("/{id:\\d+}/permissions")
+    @GetMapping("/permissions")
     @Operation(operationId = "getRolePermissions", summary = "角色权限完整视图", description = "获取角色所有权限及分配状态（含组覆盖标记）")
-    public R<RolePermissionFullVO> getPermissions(@PathVariable("id") Long id) {
-        RolePermissionFullVO permissions = rbacService.getRolePermissionsFull(id);
+    public R<RolePermissionFullVO> getPermissions(@RequestParam("roleId") Long roleId) {
+        RolePermissionFullVO permissions = rbacService.getRolePermissionsFull(roleId);
         if (permissions == null) {
             return R.error(ResultCode.NOT_FOUND, "角色不存在");
         }
         return R.ok(permissions);
     }
 
-    @PutMapping("/{id:\\d+}/permissions")
+    @PostMapping("/permissions")
     @Operation(operationId = "syncRolePermissions", summary = "同步角色权限", description = "原子同步角色权限（对比差异，批量增删改）")
-    public R<Void> syncPermissions(
-        @PathVariable("id") Long id,
-        @RequestBody @Valid SyncRolePermissionsDTO dto
-    ) {
-        rbacService.syncRolePermissions(id, dto);
+    public R<Void> syncPermissions(@RequestBody @Valid SyncRolePermissionsDTO dto) {
+        rbacService.syncRolePermissions(dto.getRoleId(), dto);
         return R.ok();
     }
 
-    @GetMapping("/{id:\\d+}/menus")
+    @GetMapping("/menus")
     @Operation(operationId = "getRoleMenus", summary = "角色菜单视图", description = "获取角色所有菜单及分配状态")
-    public R<RoleMenuVO> getMenus(@PathVariable("id") Long id) {
-        return R.ok(menuService.getRoleMenus(id));
+    public R<RoleMenuVO> getMenus(@RequestParam("roleId") Long roleId) {
+        return R.ok(menuService.getRoleMenus(roleId));
     }
 
-    @PutMapping("/{id:\\d+}/menus")
+    @PostMapping("/menus")
     @Operation(operationId = "syncRoleMenus", summary = "同步角色菜单", description = "原子同步角色菜单（对比差异，批量增删）")
-    public R<Void> syncMenus(
-        @PathVariable("id") Long id,
-        @RequestBody @Valid SyncRoleMenusDTO dto
-    ) {
-        menuService.syncRoleMenus(id, dto.getMenuIds());
+    public R<Void> syncMenus(@RequestBody @Valid SyncRoleMenusDTO dto) {
+        menuService.syncRoleMenus(dto.getRoleId(), dto.getMenuIds());
         return R.ok();
     }
 

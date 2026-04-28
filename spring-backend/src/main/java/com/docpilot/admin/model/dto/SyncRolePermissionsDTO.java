@@ -13,6 +13,10 @@ import java.util.List;
 @Data
 public class SyncRolePermissionsDTO {
 
+    @NotNull(message = "角色ID不能为空")
+    @Schema(description = "角色ID")
+    private Long roleId;
+
     @NotEmpty(message = "权限列表不能为空")
     @Valid
     @Schema(description = "权限列表")
