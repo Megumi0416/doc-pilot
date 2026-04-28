@@ -1,4 +1,4 @@
-import type { ModelOption, UsageStats } from '../types'
+import type { ContextUsageReport, ModelOption, UsageStats } from '../types'
 
 export type ChatCompletionMessage = {
   content: string
@@ -39,6 +39,26 @@ function readRecord(value: unknown): Record<string, unknown> | null {
   return value && typeof value === 'object' && !Array.isArray(value)
     ? (value as Record<string, unknown>)
     : null
+}
+
+function readNumber(value: unknown): number | undefined {
+  return typeof value === 'number' && Number.isFinite(value) ? value : undefined
+}
+
+function readNullableString(value: unknown): string | null | undefined {
+  if (value === null) {
+    return null
+  }
+
+  return typeof value === 'string' ? value : undefined
+}
+
+function readStringArray(value: unknown): string[] {
+  if (!Array.isArray(value)) {
+    return []
+  }
+
+  return value.filter((entry): entry is string => typeof entry === 'string')
 }
 
 function normalizeApiKey(rawValue: string): {
@@ -100,10 +120,26 @@ async function requestHermes(
   path: string,
   init?: RequestInit,
 ): Promise<Response> {
+  return requestProxyTarget(baseUrl, apiKey, path, init, {
+    label: 'Hermes',
+    missingBaseUrlMessage: '请先填写 Hermes API 地址。',
+  })
+}
+
+async function requestProxyTarget(
+  baseUrl: string,
+  apiKey: string,
+  path: string,
+  init: RequestInit | undefined,
+  options: {
+    label: string
+    missingBaseUrlMessage: string
+  },
+): Promise<Response> {
   const normalizedBaseUrl = normalizeBaseUrl(baseUrl)
 
   if (!normalizedBaseUrl) {
-    throw new Error('请先填写 Hermes API 地址。')
+    throw new Error(options.missingBaseUrlMessage)
   }
 
   const headers = new Headers(init?.headers)
@@ -115,7 +151,7 @@ async function requestHermes(
   }
 
   const method = init?.method || 'GET'
-  console.info('[hermes-ui] request', {
+  console.info(`[hermes-ui] ${options.label.toLowerCase()} request`, {
     hasApiKey: Boolean(normalizedApiKey),
     method,
     path,
@@ -129,7 +165,7 @@ async function requestHermes(
 
   if (!response.ok) {
     const message = await extractErrorMessage(response)
-    console.error('[hermes-ui] request failed', {
+    console.error(`[hermes-ui] ${options.label.toLowerCase()} request failed`, {
       message,
       method,
       path,
@@ -140,7 +176,7 @@ async function requestHermes(
     throw new Error(message)
   }
 
-  console.info('[hermes-ui] request ok', {
+  console.info(`[hermes-ui] ${options.label.toLowerCase()} request ok`, {
     method,
     path,
     proxyId: response.headers.get('x-hermes-proxy-id'),
@@ -353,6 +389,159 @@ function normalizeUsageStats(
     totalTokens:
       totalTokens ?? (promptTokens ?? 0) + (completionTokens ?? 0),
   }
+}
+
+function normalizeUsageStatsFromAny(
+  usageRecord: Record<string, unknown> | null,
+): UsageStats | undefined {
+  if (!usageRecord) {
+    return undefined
+  }
+
+  const promptTokens =
+    readNumber(usageRecord.input_tokens) ?? readNumber(usageRecord.prompt_tokens)
+  const completionTokens =
+    readNumber(usageRecord.output_tokens) ??
+    readNumber(usageRecord.completion_tokens)
+  const totalTokens = readNumber(usageRecord.total_tokens)
+
+  if (
+    promptTokens === undefined &&
+    completionTokens === undefined &&
+    totalTokens === undefined
+  ) {
+    return undefined
+  }
+
+  return {
+    promptTokens: promptTokens ?? 0,
+    completionTokens: completionTokens ?? 0,
+    totalTokens: totalTokens ?? (promptTokens ?? 0) + (completionTokens ?? 0),
+  }
+}
+
+function normalizeContextUsageReport(payload: unknown): ContextUsageReport {
+  const root = readRecord(payload)
+  const lookupRecord = readRecord(root?.lookup)
+  const responseRecord = readRecord(root?.response)
+  const contextRecord = readRecord(root?.context)
+  const snapshotRecord = readRecord(root?.snapshot)
+  const sessionRecord = readRecord(root?.session)
+  const liveSessionRecord = readRecord(sessionRecord?.live)
+  const logicalSessionRecord = readRecord(sessionRecord?.logical)
+
+  return {
+    lookup: lookupRecord
+      ? {
+          conversation: readNullableString(lookupRecord.conversation),
+          followsCompression: Boolean(lookupRecord.follows_compression),
+          kind: readString(lookupRecord.kind) || undefined,
+          requestedSessionId: readNullableString(lookupRecord.requested_session_id),
+          resolvedSessionId: readNullableString(lookupRecord.resolved_session_id),
+          responseId: readString(lookupRecord.response_id) || undefined,
+        }
+      : undefined,
+    response: responseRecord
+      ? {
+          id: readString(responseRecord.id) || undefined,
+          object: readString(responseRecord.object) || undefined,
+          status: readString(responseRecord.status) || undefined,
+          usage: normalizeUsageStatsFromAny(readRecord(responseRecord.usage)),
+        }
+      : null,
+    context: {
+      compressionCount: readNumber(contextRecord?.compression_count) ?? 0,
+      contextLength: readNumber(contextRecord?.context_length) ?? 0,
+      lastCompletionTokens: readNumber(contextRecord?.last_completion_tokens) ?? 0,
+      lastPromptTokens: readNumber(contextRecord?.last_prompt_tokens) ?? 0,
+      thresholdTokens: readNumber(contextRecord?.threshold_tokens) ?? 0,
+      usagePercent: readNumber(contextRecord?.usage_percent) ?? null,
+    },
+    snapshot: snapshotRecord
+      ? {
+          apiCallCount: readNumber(snapshotRecord.api_call_count),
+          apiDuration: readNumber(snapshotRecord.api_duration),
+          apiMode: readString(snapshotRecord.api_mode) || undefined,
+          approxInputTokens: readNumber(snapshotRecord.approx_input_tokens),
+          assistantContentChars: readNumber(snapshotRecord.assistant_content_chars),
+          assistantToolCallCount: readNumber(snapshotRecord.assistant_tool_call_count),
+          baseUrl: readString(snapshotRecord.base_url) || undefined,
+          capturedAt: readNumber(snapshotRecord.captured_at),
+          finishReason: readString(snapshotRecord.finish_reason) || undefined,
+          maxTokens: readNumber(snapshotRecord.max_tokens),
+          messageCount: readNumber(snapshotRecord.message_count),
+          model: readString(snapshotRecord.model) || undefined,
+          platform: readString(snapshotRecord.platform) || undefined,
+          provider: readString(snapshotRecord.provider) || undefined,
+          requestCharCount: readNumber(snapshotRecord.request_char_count),
+          responseModel: readString(snapshotRecord.response_model) || undefined,
+          sessionUsage: normalizeUsageStatsFromAny(
+            readRecord(snapshotRecord.session_usage),
+          ),
+          usage: normalizeUsageStatsFromAny(readRecord(snapshotRecord.usage)),
+        }
+      : null,
+    session: {
+      live: liveSessionRecord
+        ? {
+            apiCallCount: readNumber(liveSessionRecord.api_call_count),
+            cacheReadTokens: readNumber(liveSessionRecord.cache_read_tokens),
+            cacheWriteTokens: readNumber(liveSessionRecord.cache_write_tokens),
+            costSource: readString(liveSessionRecord.cost_source) || undefined,
+            costStatus: readString(liveSessionRecord.cost_status) || undefined,
+            endedAt: readNumber(liveSessionRecord.ended_at),
+            endReason: readNullableString(liveSessionRecord.end_reason),
+            estimatedCostUsd: readNumber(liveSessionRecord.estimated_cost_usd),
+            id: readString(liveSessionRecord.id) || undefined,
+            inputTokens: readNumber(liveSessionRecord.input_tokens),
+            messageCount: readNumber(liveSessionRecord.message_count),
+            model: readString(liveSessionRecord.model) || undefined,
+            outputTokens: readNumber(liveSessionRecord.output_tokens),
+            parentSessionId: readNullableString(
+              liveSessionRecord.parent_session_id,
+            ),
+            reasoningTokens: readNumber(liveSessionRecord.reasoning_tokens),
+            startedAt: readNumber(liveSessionRecord.started_at),
+            toolCallCount: readNumber(liveSessionRecord.tool_call_count),
+            totalTokens: readNumber(liveSessionRecord.total_tokens),
+          }
+        : null,
+      logical: logicalSessionRecord
+        ? {
+            inputTokens: readNumber(logicalSessionRecord.input_tokens),
+            outputTokens: readNumber(logicalSessionRecord.output_tokens),
+            rootSessionId: readString(logicalSessionRecord.root_session_id) || undefined,
+            segmentCount: readNumber(logicalSessionRecord.segment_count),
+            sessionIds: readStringArray(logicalSessionRecord.session_ids),
+            tipSessionId: readString(logicalSessionRecord.tip_session_id) || undefined,
+            totalTokens: readNumber(logicalSessionRecord.total_tokens),
+          }
+        : null,
+    },
+  }
+}
+
+export async function fetchContextUsageByResponse(
+  dashboardBaseUrl: string,
+  apiKey: string,
+  responseId: string,
+): Promise<ContextUsageReport> {
+  const response = await requestProxyTarget(
+    dashboardBaseUrl,
+    apiKey,
+    `/api/plugins/context-usage/by-response/${encodeURIComponent(responseId)}`,
+    {
+      headers: {
+        Accept: 'application/json',
+      },
+    },
+    {
+      label: 'Dashboard',
+      missingBaseUrlMessage: '请先填写 Dashboard API 地址。',
+    },
+  )
+
+  return normalizeContextUsageReport(await response.json())
 }
 
 function handleToolProgressChunk(

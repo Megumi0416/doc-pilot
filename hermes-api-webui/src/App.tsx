@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import type { ChangeEvent, FormEvent } from 'react'
+import type { CSSProperties, ChangeEvent, FormEvent } from 'react'
 import {
   Bot,
   CheckCircle2,
@@ -22,9 +22,11 @@ import {
   WifiOff,
   X,
 } from 'lucide-react'
+import { ContextUsageDialog } from './components/context-usage-dialog'
 import { MessageCard } from './components/message-card'
 import {
   checkHermesHealth,
+  fetchContextUsageByResponse,
   fetchHermesModels,
   normalizeBaseUrl,
   streamHermesChat,
@@ -36,6 +38,7 @@ import type {
   ApiMode,
   ChatConversation,
   ChatMessage,
+  ContextUsageStatus,
   HealthStatus,
   ModelOption,
   PersistedState,
@@ -45,6 +48,7 @@ import type {
 
 const STORAGE_KEY = 'hermes-chat-ui:v1'
 const DEFAULT_BASE_URL = 'http://127.0.0.1:7891'
+const DEFAULT_DASHBOARD_BASE_URL = 'http://127.0.0.1:9119'
 const QUICK_PROMPTS = ['生成照片请求', '流式 Markdown 组件库', '网络搜索原理解析']
 
 function createUuidFallback(): string {
@@ -101,6 +105,35 @@ function createConversation(messages: ChatMessage[] = []): ChatConversation {
   }
 }
 
+function formatCompactNumber(value: number): string {
+  return new Intl.NumberFormat('en-US').format(value)
+}
+
+function formatUsagePercent(value: number | null): string {
+  if (value === null || Number.isNaN(value)) {
+    return '暂无'
+  }
+
+  return `${value.toFixed(value >= 10 ? 1 : 2)}%`
+}
+
+function getLatestResponseMessage(messages: ChatMessage[]): ChatMessage | null {
+  for (let index = messages.length - 1; index >= 0; index -= 1) {
+    const message = messages[index]
+    if (
+      message?.role === 'assistant' &&
+      (message.responseId ||
+        message.contextUsage ||
+        message.contextUsageStatus === 'loading' ||
+        message.contextUsageError)
+    ) {
+      return message
+    }
+  }
+
+  return null
+}
+
 function sanitizeConversations(value: unknown): ChatConversation[] {
   if (!Array.isArray(value)) {
     return []
@@ -149,6 +182,8 @@ function getBlankState(): PersistedState {
     apiKey: '',
     apiMode: 'chat_completions',
     conversations: [conversation],
+    dashboardApiKey: '',
+    dashboardBaseUrl: DEFAULT_DASHBOARD_BASE_URL,
     draftModel: '',
     messages: [],
   }
@@ -190,6 +225,13 @@ function getInitialState(): PersistedState {
           : DEFAULT_BASE_URL,
       apiKey: typeof parsed.apiKey === 'string' ? parsed.apiKey : '',
       conversations: nextConversations,
+      dashboardApiKey:
+        typeof parsed.dashboardApiKey === 'string' ? parsed.dashboardApiKey : '',
+      dashboardBaseUrl:
+        typeof parsed.dashboardBaseUrl === 'string' &&
+        parsed.dashboardBaseUrl.trim()
+          ? parsed.dashboardBaseUrl
+          : DEFAULT_DASHBOARD_BASE_URL,
       draftModel: typeof parsed.draftModel === 'string' ? parsed.draftModel : '',
       messages: legacyMessages,
     }
@@ -343,6 +385,12 @@ export default function App() {
   const initialState = useMemo(getInitialState, [])
   const [apiBaseUrl, setApiBaseUrl] = useState(initialState.apiBaseUrl)
   const [apiKey, setApiKey] = useState(initialState.apiKey)
+  const [dashboardBaseUrl, setDashboardBaseUrl] = useState(
+    initialState.dashboardBaseUrl ?? DEFAULT_DASHBOARD_BASE_URL,
+  )
+  const [dashboardApiKey, setDashboardApiKey] = useState(
+    initialState.dashboardApiKey ?? '',
+  )
   const [apiMode, setApiMode] = useState<ApiMode>(
     initialState.apiMode ?? 'chat_completions',
   )
@@ -361,6 +409,7 @@ export default function App() {
   const [modelsError, setModelsError] = useState('')
   const [loadingModels, setLoadingModels] = useState(false)
   const [isStreaming, setIsStreaming] = useState(false)
+  const [usageDialogOpen, setUsageDialogOpen] = useState(false)
   const [health, setHealth] = useState<HealthStatus>({
     detail: '尚未检测 Hermes 连接。',
     state: 'idle',
@@ -383,6 +432,10 @@ export default function App() {
   const normalizedBaseUrl = useMemo(
     () => safeNormalizeBaseUrl(apiBaseUrl),
     [apiBaseUrl],
+  )
+  const normalizedDashboardBaseUrl = useMemo(
+    () => safeNormalizeBaseUrl(dashboardBaseUrl),
+    [dashboardBaseUrl],
   )
   const selectedModel = draftModel.trim()
   const canSubmit = Boolean(input.trim()) && Boolean(selectedModel) && !isStreaming
@@ -407,6 +460,89 @@ export default function App() {
       return haystack.includes(needle)
     })
   }, [conversations, searchTerm])
+  const latestResponseMessage = useMemo(
+    () => getLatestResponseMessage(messages),
+    [messages],
+  )
+  const contextIndicator = useMemo(() => {
+    const message = latestResponseMessage
+    const report = message?.contextUsage ?? null
+    const context = report?.context
+    const contextLength = context?.contextLength ?? 0
+    const usedTokens = context?.lastPromptTokens ?? 0
+    const compressionCount = context?.compressionCount ?? 0
+    const usagePercent =
+      context?.usagePercent ??
+      (contextLength > 0 ? (usedTokens / contextLength) * 100 : null)
+    const showIndicator =
+      apiMode === 'responses' ||
+      Boolean(
+        message?.contextUsage ||
+          message?.contextUsageStatus === 'loading' ||
+          message?.contextUsageError,
+      )
+
+    let status: ContextUsageStatus = message?.contextUsageStatus ?? 'idle'
+    let label = '--'
+    let summary = '完成一次 /v1/responses 对话后，这里会显示上下文占用。'
+    let detail = '悬浮查看当前占用和总上下文长度，点击查看模型用量明细。'
+    let interactive = false
+
+    if (status === 'loading') {
+      label = '...'
+      summary = '正在查询 Dashboard API...'
+      detail = message?.responseId
+        ? `按 response.id ${message.responseId} 获取上下文详情`
+        : '等待返回 response.id'
+    } else if (status === 'error') {
+      label = '!'
+      summary = '上下文查询失败'
+      detail = message?.contextUsageError || '请检查 Dashboard API 地址或密钥。'
+    } else if (report && contextLength > 0) {
+      status = 'ready'
+      label =
+        usagePercent === null
+          ? 'ctx'
+          : usagePercent >= 100
+            ? '99+'
+            : `${Math.max(0, Math.round(usagePercent))}`
+      summary = `${formatCompactNumber(usedTokens)} / ${formatCompactNumber(
+        contextLength,
+      )} tokens`
+      detail = `${formatUsagePercent(usagePercent)} · 压缩 ${compressionCount} 次`
+      interactive = true
+    } else if (report) {
+      summary = 'Dashboard 已返回，但当前没有可用上下文快照。'
+      detail = '通常表示插件 hook 尚未启用，或当前 session 还没有写入 snapshot。'
+    } else if (apiMode !== 'responses') {
+      summary = '当前是 /v1/chat/completions 模式。'
+      detail = '切换到 /v1/responses 后，会按每轮 response.id 自动查询。'
+    }
+
+    const tone =
+      status === 'error'
+        ? '#b42318'
+        : usagePercent !== null && usagePercent >= 80
+          ? '#b42318'
+          : usagePercent !== null && usagePercent >= 50
+            ? '#b26a00'
+            : '#0d7a55'
+    const progress = Math.max(0, Math.min(100, usagePercent ?? 0))
+    const style = {
+      '--indicator-color': tone,
+      '--usage-progress': progress,
+    } as CSSProperties
+
+    return {
+      detail,
+      interactive,
+      label,
+      showIndicator,
+      status,
+      style,
+      summary,
+    }
+  }, [apiMode, latestResponseMessage])
 
   useEffect(() => {
     window.localStorage.setItem(
@@ -417,6 +553,8 @@ export default function App() {
         apiBaseUrl,
         apiKey,
         conversations,
+        dashboardApiKey,
+        dashboardBaseUrl,
         draftModel,
         messages,
       }),
@@ -427,6 +565,8 @@ export default function App() {
     apiBaseUrl,
     apiKey,
     conversations,
+    dashboardApiKey,
+    dashboardBaseUrl,
     draftModel,
     messages,
   ])
@@ -436,6 +576,27 @@ export default function App() {
       bottomRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' })
     }
   }, [hasMessages, messages, isStreaming])
+
+  useEffect(() => {
+    if (!usageDialogOpen) {
+      return
+    }
+
+    const handleKeydown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setUsageDialogOpen(false)
+      }
+    }
+
+    window.addEventListener('keydown', handleKeydown)
+    return () => window.removeEventListener('keydown', handleKeydown)
+  }, [usageDialogOpen])
+
+  useEffect(() => {
+    if (usageDialogOpen && !latestResponseMessage?.contextUsage) {
+      setUsageDialogOpen(false)
+    }
+  }, [latestResponseMessage, usageDialogOpen])
 
   useEffect(() => {
     const textarea = textareaRef.current
@@ -480,6 +641,52 @@ export default function App() {
         }
       }),
     )
+  }
+
+  async function loadContextUsageForResponse(
+    conversationId: string,
+    assistantMessageId: string,
+    responseId: string,
+  ) {
+    updateConversationMessages(conversationId, (currentMessages) =>
+      withUpdatedMessage(currentMessages, assistantMessageId, (message) => ({
+        ...message,
+        contextUsage: null,
+        contextUsageError: undefined,
+        contextUsageStatus: 'loading',
+        responseId,
+      })),
+    )
+
+    try {
+      const report = await fetchContextUsageByResponse(
+        dashboardBaseUrl,
+        dashboardApiKey,
+        responseId,
+      )
+
+      updateConversationMessages(conversationId, (currentMessages) =>
+        withUpdatedMessage(currentMessages, assistantMessageId, (message) => ({
+          ...message,
+          contextUsage: report,
+          contextUsageError: undefined,
+          contextUsageStatus: 'ready',
+          responseId,
+          usage: report.response?.usage ?? message.usage,
+        })),
+      )
+    } catch (error) {
+      updateConversationMessages(conversationId, (currentMessages) =>
+        withUpdatedMessage(currentMessages, assistantMessageId, (message) => ({
+          ...message,
+          contextUsage: null,
+          contextUsageError:
+            error instanceof Error ? error.message : '上下文查询失败',
+          contextUsageStatus: 'error',
+          responseId,
+        })),
+      )
+    }
   }
 
   async function runHealthCheck() {
@@ -613,6 +820,7 @@ export default function App() {
     const assistantMessageId = createId('assistant')
     const assistantMessage: ChatMessage = {
       content: '',
+      contextUsageStatus: apiMode === 'responses' ? 'idle' : undefined,
       createdAt: Date.now(),
       id: assistantMessageId,
       model: selectedModel,
@@ -664,6 +872,7 @@ export default function App() {
 
     const abortController = new AbortController()
     abortRef.current = abortController
+    let resolvedResponseId: string | undefined
 
     try {
       const callbacks = {
@@ -736,9 +945,18 @@ export default function App() {
           )
         },
         onResponseId: (responseId: string) => {
+          resolvedResponseId = responseId
           updateConversationMessages(
             conversationId,
-            (currentMessages) => currentMessages,
+            (currentMessages) =>
+              withUpdatedMessage(
+                currentMessages,
+                assistantMessageId,
+                (message) => ({
+                  ...message,
+                  responseId,
+                }),
+              ),
             { latestResponseId: responseId },
           )
         },
@@ -793,6 +1011,14 @@ export default function App() {
           toolCalls: completeToolCalls(message.toolCalls),
         })),
       )
+
+      if (apiMode === 'responses' && resolvedResponseId) {
+        void loadContextUsageForResponse(
+          conversationId,
+          assistantMessageId,
+          resolvedResponseId,
+        )
+      }
     } catch (error) {
       const wasAborted = abortController.signal.aborted
       updateConversationMessages(conversationId, (currentMessages) =>
@@ -878,25 +1104,54 @@ export default function App() {
               </label>
             </div>
 
-            {isStreaming ? (
-              <button
-                aria-label="停止生成"
-                className="send-button stop-button"
-                onClick={stopStreaming}
-                type="button"
-              >
-                <Square size={15} />
-              </button>
-            ) : (
-              <button
-                aria-label="发送消息"
-                className="send-button"
-                disabled={!canSubmit}
-                type="submit"
-              >
-                <SendHorizontal size={18} />
-              </button>
-            )}
+            <div className="composer-actions">
+              {contextIndicator.showIndicator ? (
+                <button
+                  aria-label="查看上下文与模型用量详情"
+                  aria-disabled={!contextIndicator.interactive}
+                  className="context-indicator-button"
+                  data-status={contextIndicator.status}
+                  onClick={() => {
+                    if (contextIndicator.interactive) {
+                      setUsageDialogOpen(true)
+                    }
+                  }}
+                  style={contextIndicator.style}
+                  type="button"
+                >
+                  <span className="context-indicator-ring">
+                    <span className="context-indicator-core">
+                      {contextIndicator.label}
+                    </span>
+                  </span>
+                  <span className="context-indicator-tooltip" role="tooltip">
+                    <strong>上下文占用</strong>
+                    <span>{contextIndicator.summary}</span>
+                    <span>{contextIndicator.detail}</span>
+                  </span>
+                </button>
+              ) : null}
+
+              {isStreaming ? (
+                <button
+                  aria-label="停止生成"
+                  className="send-button stop-button"
+                  onClick={stopStreaming}
+                  type="button"
+                >
+                  <Square size={15} />
+                </button>
+              ) : (
+                <button
+                  aria-label="发送消息"
+                  className="send-button"
+                  disabled={!canSubmit}
+                  type="submit"
+                >
+                  <SendHorizontal size={18} />
+                </button>
+              )}
+            </div>
           </div>
         </div>
       </form>
@@ -1013,6 +1268,32 @@ export default function App() {
 
               <label className="settings-field">
                 <span>
+                  <Server size={14} />
+                  Dashboard API
+                </span>
+                <input
+                  onChange={(event) => setDashboardBaseUrl(event.target.value)}
+                  placeholder="http://127.0.0.1:9119"
+                  value={dashboardBaseUrl}
+                />
+              </label>
+
+              <label className="settings-field">
+                <span>
+                  <KeyRound size={14} />
+                  Dashboard Key
+                </span>
+                <input
+                  autoComplete="off"
+                  onChange={(event) => setDashboardApiKey(event.target.value)}
+                  placeholder="直接填 token，会自动拼接 Bearer"
+                  type="password"
+                  value={dashboardApiKey}
+                />
+              </label>
+
+              <label className="settings-field">
+                <span>
                   <Sparkles size={14} />
                   当前模型
                 </span>
@@ -1054,9 +1335,12 @@ export default function App() {
 
               {modelsError ? (
                 <p className="settings-error">{modelsError}</p>
-              ) : (
-                <p className="settings-note">{normalizedBaseUrl}</p>
-              )}
+              ) : null}
+
+              <div className="settings-note-stack">
+                <p className="settings-note">{`Hermes: ${normalizedBaseUrl}`}</p>
+                <p className="settings-note">{`Dashboard: ${normalizedDashboardBaseUrl}`}</p>
+              </div>
             </div>
           </details>
 
@@ -1162,6 +1446,12 @@ export default function App() {
           </section>
         )}
       </main>
+
+      <ContextUsageDialog
+        message={latestResponseMessage}
+        onClose={() => setUsageDialogOpen(false)}
+        open={usageDialogOpen}
+      />
     </div>
   )
 }
