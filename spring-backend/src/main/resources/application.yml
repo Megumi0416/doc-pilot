@@ -102,5 +102,8 @@ app:
 agent:
   api-key-secret: ${AGENT_API_KEY_SECRET:change-me-for-local-development-only}
 
+llm:
+  api-key-secret: ${LLM_API_KEY_SECRET:change-me-for-local-development-only}
+
 logging:
   config: classpath:logback-spring.xml
