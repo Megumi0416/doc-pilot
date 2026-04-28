@@ -1,10 +1,8 @@
 import { getAgentDebug } from "@/api/generated/agent-debug/agent-debug"
 import type {
-  AgentConnectionCheckVO as GeneratedConnectionCheck,
   AgentConversationDetailVO as GeneratedConversationDetail,
   AgentConversationSummaryVO as GeneratedConversationSummary,
   AgentMessageVO as GeneratedMessage,
-  AgentModelVO as GeneratedModel,
   AgentToolCallVO as GeneratedToolCall,
 } from "@/api/generated/model"
 import { useAuthStore } from "@/store/auth"
@@ -12,7 +10,6 @@ import type {
   AgentConversationDetail,
   AgentConversationSummary,
   AgentMessageRecord,
-  ModelOption,
   ToolCallDelta,
   ToolCallItem,
   ToolProgressEvent,
@@ -24,11 +21,6 @@ type ApiResponse<T> = {
   data?: T
 }
 
-type ConnectionPayload = {
-  baseUrl: string
-  apiKey: string
-}
-
 type StreamCallbacks = {
   onContentDelta: (delta: string) => void
   onReasoningDelta?: (delta: string) => void
@@ -37,17 +29,12 @@ type StreamCallbacks = {
   onError?: (message: string) => void
 }
 
-type StreamParams = ConnectionPayload & {
+type StreamParams = {
   conversationId: number
+  agentInstanceId: number
   message: string
-  model: string
+  model?: string
   signal?: AbortSignal
-}
-
-export type ConnectionCheckResult = {
-  online: boolean
-  detail: string
-  checkedAt?: string
 }
 
 const agentDebugApi = getAgentDebug()
@@ -97,6 +84,8 @@ function normalizeToolCall(toolCall: GeneratedToolCall): ToolCallItem {
 
 function normalizeMessage(message: GeneratedMessage): AgentMessageRecord {
   return {
+    agentInstanceId: message.agentInstanceId,
+    agentInstanceNameSnapshot: message.agentInstanceNameSnapshot || undefined,
     content: message.content,
     createTime: message.createTime,
     errorMessage: message.errorMessage,
@@ -113,6 +102,8 @@ function normalizeConversationSummary(
   conversation: GeneratedConversationSummary,
 ): AgentConversationSummary {
   return {
+    agentInstanceId: conversation.agentInstanceId,
+    agentInstanceName: conversation.agentInstanceName || undefined,
     createTime: conversation.createTime,
     id: conversation.id ?? 0,
     lastMessageAt: conversation.lastMessageAt,
@@ -132,27 +123,6 @@ function normalizeConversationDetail(
   }
 }
 
-function normalizeModel(model: GeneratedModel): ModelOption | null {
-  if (!model.id) {
-    return null
-  }
-
-  return {
-    id: model.id,
-    label: model.label || model.id,
-  }
-}
-
-function normalizeConnectionCheck(
-  result: GeneratedConnectionCheck,
-): ConnectionCheckResult {
-  return {
-    checkedAt: result.checkedAt,
-    detail: result.detail || "未返回检测详情",
-    online: Boolean(result.online),
-  }
-}
-
 export async function listAgentConversations(keyword?: string) {
   const payload = await agentDebugApi.listAgentConversations(
     keyword ? { keyword } : undefined,
@@ -167,8 +137,9 @@ export async function getAgentConversationDetail(id: number) {
   return normalizeConversationDetail(unwrapGenerated(payload, {}))
 }
 
-export async function createAgentConversation(model?: string) {
+export async function createAgentConversation(agentInstanceId: number, model?: string) {
   const payload = await agentDebugApi.createAgentConversation({
+    agentInstanceId,
     model: model || undefined,
   })
   const conversation = unwrapGenerated(payload, {})
@@ -181,18 +152,6 @@ export async function createAgentConversation(model?: string) {
 export async function deleteAgentConversation(id: number) {
   const payload = await agentDebugApi.deleteAgentConversation({ id })
   unwrapGenerated(payload, undefined)
-}
-
-export async function checkAgentConnection(payload: ConnectionPayload) {
-  const result = await agentDebugApi.checkAgentConnection(payload)
-  return normalizeConnectionCheck(unwrapGenerated(result, {}))
-}
-
-export async function listAgentModels(payload: ConnectionPayload) {
-  const result = await agentDebugApi.listAgentModels(payload)
-  return unwrapGenerated(result, [])
-    .map(normalizeModel)
-    .filter((model): model is ModelOption => model != null)
 }
 
 function normalizeToolCallDeltas(
@@ -346,8 +305,7 @@ export async function streamAgentChat(
 
   const response = await fetch("/api/admin/agent/chat/stream", {
     body: JSON.stringify({
-      apiKey: params.apiKey,
-      baseUrl: params.baseUrl,
+      agentInstanceId: params.agentInstanceId,
       conversationId: params.conversationId,
       message: params.message,
       model: params.model,
@@ -414,7 +372,7 @@ export async function streamAgentChat(
 
         handleJsonChunk(jsonPayload, callbacks)
       } catch {
-        // Keep the stream resilient when Hermes emits non-JSON keepalive chunks.
+        // Hermes 可能发送 keepalive 或非 JSON 片段，这里保持流式容错。
       }
     }
   }

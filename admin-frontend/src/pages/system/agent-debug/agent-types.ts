@@ -33,6 +33,8 @@ export type AgentConversationSummary = {
   id: number
   title: string
   model?: string
+  agentInstanceId?: number
+  agentInstanceName?: string
   messageCount: number
   lastMessageAt?: string
   createTime?: string
@@ -49,6 +51,8 @@ export type AgentMessageRecord = {
   content?: string
   reasoningContent?: string
   toolCalls?: ToolCallItem[]
+  agentInstanceId?: number
+  agentInstanceNameSnapshot?: string
   model?: string
   errorMessage?: string
   messageOrder?: number

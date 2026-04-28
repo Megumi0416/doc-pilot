@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from "react"
 import type { ChangeEvent, FormEvent } from "react"
+import { useSearchParams } from "react-router-dom"
 import {
   ArrowDown,
   Bot,
   CheckCircle2,
   ChevronDown,
-  KeyRound,
   Menu,
   MessageSquarePlus,
   PanelLeftOpen,
@@ -13,7 +13,6 @@ import {
   RefreshCw,
   Search,
   SendHorizontal,
-  Server,
   Settings2,
   Sparkles,
   Square,
@@ -23,30 +22,35 @@ import {
   X,
 } from "lucide-react"
 import {
-  checkAgentConnection,
   createAgentConversation,
   deleteAgentConversation,
   getAgentConversationDetail,
   listAgentConversations,
-  listAgentModels,
   streamAgentChat,
 } from "./agent-debug/agent-api"
 import { MessageCard } from "./agent-debug/components/MessageCard"
+import {
+  checkManagedAgentInstance,
+  listManagedAgentInstanceModels,
+  listManagedAgentInstances,
+} from "./agent-management/agent-api"
+import type {
+  AgentInstanceModelOption,
+  AgentInstanceRecord,
+} from "./agent-management/agent-types"
 import type {
   AgentConversationDetail,
   AgentConversationSummary,
   AgentMessageRecord,
   ChatMessage,
   HealthStatus,
-  ModelOption,
   ToolCallDelta,
   ToolCallItem,
   ToolProgressEvent,
 } from "./agent-debug/agent-types"
 import "./agent-debug/agent-debug.css"
 
-const DEFAULT_BASE_URL = "http://127.0.0.1:7891"
-const STORAGE_BASE_URL_KEY = "admin-agent-debug:base-url"
+const STORAGE_AGENT_INSTANCE_ID_KEY = "admin-agent-debug:instance-id"
 const STORAGE_MODEL_KEY = "admin-agent-debug:model"
 const QUICK_PROMPTS = ["生成照片请求", "流式 Markdown 组件库", "网络搜索原理解析"]
 
@@ -69,6 +73,12 @@ function getStoredValue(key: string, fallback: string): string {
     return fallback
   }
   return window.localStorage.getItem(key) || fallback
+}
+
+function getStoredNumber(key: string): number | null {
+  const rawValue = getStoredValue(key, "")
+  const parsed = Number(rawValue)
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : null
 }
 
 function parseDateValue(value?: string): number {
@@ -110,6 +120,43 @@ function statusIcon(status: HealthStatus) {
       return WifiOff
     default:
       return Bot
+  }
+}
+
+function mapAgentInstanceHealth(instance?: AgentInstanceRecord | null): HealthStatus {
+  if (!instance) {
+    return {
+      detail: "请选择一个已登记的 Agent 实例。",
+      state: "idle",
+    }
+  }
+
+  if (instance.healthStatus === "ONLINE") {
+    return {
+      checkedAt: instance.lastHealthCheckedAt
+        ? parseDateValue(instance.lastHealthCheckedAt)
+        : undefined,
+      detail: instance.lastHealthMessage || "最近一次健康检测在线。",
+      state: "online",
+    }
+  }
+
+  if (instance.healthStatus === "OFFLINE" || instance.healthStatus === "ERROR") {
+    return {
+      checkedAt: instance.lastHealthCheckedAt
+        ? parseDateValue(instance.lastHealthCheckedAt)
+        : undefined,
+      detail: instance.lastHealthMessage || "最近一次健康检测异常。",
+      state: "offline",
+    }
+  }
+
+  return {
+    checkedAt: instance.lastHealthCheckedAt
+      ? parseDateValue(instance.lastHealthCheckedAt)
+      : undefined,
+    detail: instance.lastHealthMessage || "该实例尚未执行健康检测。",
+    state: "idle",
   }
 }
 
@@ -221,12 +268,14 @@ function failToolCalls(toolCalls: ToolCallItem[]): ToolCallItem[] {
 }
 
 export default function AgentDebugPage() {
-  const [apiBaseUrl, setApiBaseUrl] = useState(() =>
-    getStoredValue(STORAGE_BASE_URL_KEY, DEFAULT_BASE_URL),
-  )
-  const [apiKey, setApiKey] = useState("")
+  const [searchParams] = useSearchParams()
+  const requestedInstanceId = Number(searchParams.get("instanceId"))
   const [draftModel, setDraftModel] = useState(() =>
     getStoredValue(STORAGE_MODEL_KEY, ""),
+  )
+  const [agentInstances, setAgentInstances] = useState<AgentInstanceRecord[]>([])
+  const [selectedAgentInstanceId, setSelectedAgentInstanceId] = useState<number | null>(() =>
+    getStoredNumber(STORAGE_AGENT_INSTANCE_ID_KEY),
   )
   const [conversations, setConversations] = useState<AgentConversationSummary[]>([])
   const [activeConversationId, setActiveConversationId] = useState<number | null>(null)
@@ -234,14 +283,15 @@ export default function AgentDebugPage() {
   const [input, setInput] = useState("")
   const [searchTerm, setSearchTerm] = useState("")
   const [sidebarOpen, setSidebarOpen] = useState(false)
-  const [models, setModels] = useState<ModelOption[]>([])
+  const [models, setModels] = useState<AgentInstanceModelOption[]>([])
   const [modelsError, setModelsError] = useState("")
+  const [loadingAgentInstances, setLoadingAgentInstances] = useState(false)
   const [loadingModels, setLoadingModels] = useState(false)
   const [loadingConversations, setLoadingConversations] = useState(false)
   const [isStreaming, setIsStreaming] = useState(false)
   const [showScrollToBottom, setShowScrollToBottom] = useState(false)
   const [health, setHealth] = useState<HealthStatus>({
-    detail: "尚未检测 Hermes 连接。",
+    detail: "请选择一个已登记的 Agent 实例。",
     state: "idle",
   })
   const [bannerMessage, setBannerMessage] = useState("")
@@ -257,9 +307,19 @@ export default function AgentDebugPage() {
       null,
     [activeConversationId, conversations],
   )
+  const selectedAgentInstance = useMemo(
+    () =>
+      agentInstances.find((instance) => instance.id === selectedAgentInstanceId) ?? null,
+    [agentInstances, selectedAgentInstanceId],
+  )
   const hasMessages = messages.length > 0
-  const selectedModel = draftModel.trim()
-  const canSubmit = Boolean(input.trim()) && Boolean(selectedModel) && !isStreaming
+  const selectedModel =
+    draftModel.trim() || selectedAgentInstance?.defaultModel?.trim() || ""
+  const canSubmit =
+    Boolean(input.trim()) &&
+    Boolean(selectedAgentInstanceId) &&
+    Boolean(selectedModel) &&
+    !isStreaming
   const StatusIcon = statusIcon(health)
   const filteredConversations = useMemo(() => {
     const needle = searchTerm.trim().toLowerCase()
@@ -279,20 +339,40 @@ export default function AgentDebugPage() {
   }, [conversations, searchTerm])
 
   useEffect(() => {
-    window.localStorage.setItem(STORAGE_BASE_URL_KEY, apiBaseUrl)
-  }, [apiBaseUrl])
-
-  useEffect(() => {
     window.localStorage.setItem(STORAGE_MODEL_KEY, draftModel)
   }, [draftModel])
 
   useEffect(() => {
-    void loadInitialConversations()
+    if (selectedAgentInstanceId) {
+      window.localStorage.setItem(
+        STORAGE_AGENT_INSTANCE_ID_KEY,
+        String(selectedAgentInstanceId),
+      )
+    } else {
+      window.localStorage.removeItem(STORAGE_AGENT_INSTANCE_ID_KEY)
+    }
+  }, [selectedAgentInstanceId])
+
+  useEffect(() => {
+    void loadInitialData()
   }, [])
 
   useEffect(() => {
     activeConversationIdRef.current = activeConversationId
   }, [activeConversationId])
+
+  useEffect(() => {
+    setHealth(mapAgentInstanceHealth(selectedAgentInstance))
+  }, [selectedAgentInstance])
+
+  useEffect(() => {
+    if (!selectedAgentInstanceId || !selectedAgentInstance) {
+      setModels([])
+      setModelsError("")
+      return
+    }
+    void loadModels(selectedAgentInstanceId)
+  }, [selectedAgentInstance, selectedAgentInstanceId])
 
   useEffect(() => {
     window.requestAnimationFrame(updateScrollToBottomVisibility)
@@ -311,6 +391,45 @@ export default function AgentDebugPage() {
     textarea.style.height = `${nextHeight}px`
     textarea.style.overflowY = textarea.scrollHeight > maxHeight ? "auto" : "hidden"
   }, [hasMessages, input])
+
+  function syncSelectedAgentInstance(
+    instances: AgentInstanceRecord[],
+    preferredId?: number | null,
+  ) {
+    const candidateIds = [
+      preferredId,
+      selectedAgentInstanceId,
+      Number.isFinite(requestedInstanceId) && requestedInstanceId > 0
+        ? requestedInstanceId
+        : null,
+      getStoredNumber(STORAGE_AGENT_INSTANCE_ID_KEY),
+      instances[0]?.id ?? null,
+    ]
+    const nextSelectedId = candidateIds.find(
+      (candidateId) =>
+        candidateId != null &&
+        instances.some((instance) => instance.id === candidateId),
+    ) ?? null
+    setSelectedAgentInstanceId(nextSelectedId)
+  }
+
+  async function loadAgentInstances(preferredId?: number | null) {
+    setLoadingAgentInstances(true)
+    try {
+      const nextInstances = await listManagedAgentInstances({ enabled: true })
+      setAgentInstances(nextInstances)
+      syncSelectedAgentInstance(nextInstances, preferredId)
+    } catch (error) {
+      setBannerMessage(error instanceof Error ? error.message : "实例加载失败")
+    } finally {
+      setLoadingAgentInstances(false)
+    }
+  }
+
+  async function loadInitialData() {
+    await loadAgentInstances()
+    await loadInitialConversations()
+  }
 
   async function loadInitialConversations() {
     setLoadingConversations(true)
@@ -342,8 +461,11 @@ export default function AgentDebugPage() {
   async function loadConversation(conversationId: number) {
     const detail = await getAgentConversationDetail(conversationId)
     setMessages(mapDetailMessages(detail))
-    if (detail.model && !selectedModel) {
+    if (detail.model) {
       setDraftModel(detail.model)
+    }
+    if (detail.agentInstanceId) {
+      setSelectedAgentInstanceId(detail.agentInstanceId)
     }
     window.requestAnimationFrame(() => scrollMessagesToBottom("auto"))
   }
@@ -360,8 +482,11 @@ export default function AgentDebugPage() {
     ) {
       setMessages(persistedMessages)
     }
-    if (detail.model && !selectedModel) {
+    if (detail.model) {
       setDraftModel(detail.model)
+    }
+    if (detail.agentInstanceId) {
+      setSelectedAgentInstanceId(detail.agentInstanceId)
     }
   }
 
@@ -394,9 +519,16 @@ export default function AgentDebugPage() {
     if (isStreaming) {
       stopStreaming()
     }
+    if (!selectedAgentInstanceId) {
+      setBannerMessage("请先选择一个已启用的 Agent 实例。")
+      return
+    }
 
     try {
-      const conversation = await createAgentConversation(selectedModel)
+      const conversation = await createAgentConversation(
+        selectedAgentInstanceId,
+        draftModel.trim() || undefined,
+      )
       setConversations((current) => [conversation, ...current])
       setActiveConversationId(conversation.id)
       activeConversationIdRef.current = conversation.id
@@ -456,19 +588,35 @@ export default function AgentDebugPage() {
   }
 
   async function runHealthCheck() {
+    if (!selectedAgentInstanceId || !selectedAgentInstance) {
+      setBannerMessage("请先选择一个已启用的 Agent 实例。")
+      return
+    }
+
     setHealth({
-      detail: `正在检测 ${apiBaseUrl} ...`,
+      detail: `正在检测 ${selectedAgentInstance.baseUrl} ...`,
       state: "checking",
     })
 
     try {
-      const status = await checkAgentConnection({ apiKey, baseUrl: apiBaseUrl })
+      const status = await checkManagedAgentInstance(selectedAgentInstanceId)
+      setAgentInstances((current) => current.map((instance) => (
+        instance.id === selectedAgentInstanceId
+          ? {
+              ...instance,
+              healthStatus: status.healthStatus,
+              lastHealthCheckedAt: status.checkedAt,
+              lastHealthLatencyMs: status.latencyMs,
+              lastHealthMessage: status.message,
+            }
+          : instance
+      )))
       setHealth({
-        checkedAt: Date.now(),
-        detail: status.detail,
-        state: status.online ? "online" : "offline",
+        checkedAt: status.checkedAt ? parseDateValue(status.checkedAt) : Date.now(),
+        detail: status.message,
+        state: status.healthStatus === "ONLINE" ? "online" : "offline",
       })
-      if (status.online) {
+      if (status.healthStatus === "ONLINE") {
         setBannerMessage("")
       }
     } catch (error) {
@@ -480,12 +628,18 @@ export default function AgentDebugPage() {
     }
   }
 
-  async function loadModels() {
+  async function loadModels(agentInstanceId = selectedAgentInstanceId) {
+    if (!agentInstanceId) {
+      setModels([])
+      setModelsError("")
+      return
+    }
+
     setLoadingModels(true)
     setModelsError("")
 
     try {
-      const nextModels = await listAgentModels({ apiKey, baseUrl: apiBaseUrl })
+      const nextModels = await listManagedAgentInstanceModels(agentInstanceId)
       setModels(nextModels)
       if (!selectedModel && nextModels[0]) {
         setDraftModel(nextModels[0].id)
@@ -500,7 +654,8 @@ export default function AgentDebugPage() {
 
   async function refreshConnection() {
     await runHealthCheck()
-    await loadModels()
+    await loadModels(selectedAgentInstanceId)
+    await loadAgentInstances(selectedAgentInstanceId)
   }
 
   function stopStreaming() {
@@ -513,7 +668,13 @@ export default function AgentDebugPage() {
     if (activeConversationId) {
       return activeConversationId
     }
-    const conversation = await createAgentConversation(selectedModel)
+    if (!selectedAgentInstanceId) {
+      throw new Error("请先选择一个已启用的 Agent 实例。")
+    }
+    const conversation = await createAgentConversation(
+      selectedAgentInstanceId,
+      draftModel.trim() || undefined,
+    )
     setConversations((current) => [conversation, ...current])
     setActiveConversationId(conversation.id)
     activeConversationIdRef.current = conversation.id
@@ -538,6 +699,11 @@ export default function AgentDebugPage() {
     const content = input.trim()
 
     if (!content || isStreaming) {
+      return
+    }
+
+    if (!selectedAgentInstanceId) {
+      setBannerMessage("请先选择一个已启用的 Agent 实例。")
       return
     }
 
@@ -592,8 +758,7 @@ export default function AgentDebugPage() {
     try {
       await streamAgentChat(
         {
-          apiKey,
-          baseUrl: apiBaseUrl,
+          agentInstanceId: selectedAgentInstanceId,
           conversationId,
           message: content,
           model: selectedModel,
@@ -860,28 +1025,27 @@ export default function AgentDebugPage() {
               <div className="settings-stack">
                 <label className="settings-field">
                   <span>
-                    <Server size={14} />
-                    Hermes API
+                    <Bot size={14} />
+                    Agent实例
                   </span>
-                  <input
-                    onChange={(baseUrlEvent) => setApiBaseUrl(baseUrlEvent.target.value)}
-                    placeholder="http://127.0.0.1:7891"
-                    value={apiBaseUrl}
-                  />
-                </label>
-
-                <label className="settings-field">
-                  <span>
-                    <KeyRound size={14} />
-                    API Key
-                  </span>
-                  <input
-                    autoComplete="off"
-                    onChange={(apiKeyEvent) => setApiKey(apiKeyEvent.target.value)}
-                    placeholder="sk-... 或 Bearer xxxxx"
-                    type="password"
-                    value={apiKey}
-                  />
+                  <select
+                    onChange={(event) => {
+                      const nextId = Number(event.target.value)
+                      setSelectedAgentInstanceId(
+                        Number.isFinite(nextId) && nextId > 0 ? nextId : null,
+                      )
+                    }}
+                    value={selectedAgentInstanceId ? String(selectedAgentInstanceId) : ""}
+                  >
+                    <option value="">
+                      {loadingAgentInstances ? "加载实例中..." : "请选择已启用实例"}
+                    </option>
+                    {agentInstances.map((instance) => (
+                      <option key={instance.id} value={String(instance.id)}>
+                        {instance.name} · {instance.code}
+                      </option>
+                    ))}
+                  </select>
                 </label>
 
                 <label className="settings-field">
@@ -891,7 +1055,11 @@ export default function AgentDebugPage() {
                   </span>
                   <input
                     onChange={(modelEvent) => setDraftModel(modelEvent.target.value)}
-                    placeholder="例如：gpt-4.1 / qwen / hermes"
+                    placeholder={
+                      selectedAgentInstance?.defaultModel
+                        ? `默认：${selectedAgentInstance.defaultModel}`
+                        : "例如：gpt-4.1 / qwen / hermes"
+                    }
                     value={draftModel}
                   />
                 </label>
@@ -910,7 +1078,15 @@ export default function AgentDebugPage() {
                 {modelsError ? (
                   <p className="settings-error">{modelsError}</p>
                 ) : (
-                  <p className="settings-note">{apiBaseUrl}</p>
+                  <p className="settings-note">
+                    {selectedAgentInstance
+                      ? `${selectedAgentInstance.baseUrl}${
+                          selectedAgentInstance.apiKeyMask
+                            ? ` · ${selectedAgentInstance.apiKeyMask}`
+                            : ""
+                        }`
+                      : "请先到 Agent 管理页登记并启用实例"}
+                  </p>
                 )}
               </div>
             </details>
@@ -919,7 +1095,7 @@ export default function AgentDebugPage() {
               <span className="profile-avatar">A</span>
               <span>
                 <strong>Admin Agent</strong>
-                <small>当前配置仅本页使用</small>
+                <small>{selectedAgentInstance ? "实例选择来自后台管理" : "请选择可用实例"}</small>
               </span>
             </div>
           </div>
@@ -937,7 +1113,7 @@ export default function AgentDebugPage() {
                 <Menu size={19} />
               </button>
               <button className="model-menu-button" type="button">
-                <span>{selectedModel || "Hermes Chat"}</span>
+                <span>{selectedAgentInstance?.name || "选择Agent实例"}</span>
                 <ChevronDown size={16} />
               </button>
             </div>
@@ -955,7 +1131,7 @@ export default function AgentDebugPage() {
               <button
                 aria-label="刷新模型"
                 className="icon-button"
-                onClick={loadModels}
+                onClick={() => void loadModels(selectedAgentInstanceId)}
                 type="button"
               >
                 <RefreshCw size={17} />
