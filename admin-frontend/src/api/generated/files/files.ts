@@ -1,4 +1,6 @@
 import type {
+  DeleteFilePermanentlyParams,
+  GetFileDetailParams,
   ListFilesParams,
   ListRecycleBinParams,
   RAdminFile,
@@ -7,6 +9,8 @@ import type {
   RPageAdminFile,
   RString,
   RVoid,
+  RecycleFileParams,
+  RestoreFileParams,
   UploadAvatarBody,
   UploadFileBody,
   UploadFileParams
@@ -21,30 +25,6 @@ type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
 
   export const getFiles = () => {
 /**
- * 从回收站恢复文件
- * @summary 恢复文件
- */
-const restoreFile = (
-    id: number,
- options?: SecondParameter<typeof customInstance<RVoid>>,) => {
-      return customInstance<RVoid>(
-      {url: `/api/admin/files/${id}/restore`, method: 'PUT'
-    },
-      options);
-    }
-  /**
- * 将文件移入回收站
- * @summary 移入回收站
- */
-const recycleFile = (
-    id: number,
- options?: SecondParameter<typeof customInstance<RVoid>>,) => {
-      return customInstance<RVoid>(
-      {url: `/api/admin/files/${id}/recycle`, method: 'PUT'
-    },
-      options);
-    }
-  /**
  * 上传文件到MinIO并记录到数据库（≤50MB）
  * @summary 通用文件上传
  */
@@ -75,6 +55,57 @@ const uploadAvatar = (
       options);
     }
   /**
+ * 从回收站恢复文件
+ * @summary 恢复文件
+ */
+const restoreFile = (
+    params: RestoreFileParams,
+ options?: SecondParameter<typeof customInstance<RVoid>>,) => {
+      return customInstance<RVoid>(
+      {url: `/api/admin/files/restore`, method: 'POST',
+        params
+    },
+      options);
+    }
+  /**
+ * 将文件移入回收站
+ * @summary 移入回收站
+ */
+const recycleFile = (
+    params: RecycleFileParams,
+ options?: SecondParameter<typeof customInstance<RVoid>>,) => {
+      return customInstance<RVoid>(
+      {url: `/api/admin/files/recycle`, method: 'POST',
+        params
+    },
+      options);
+    }
+  /**
+ * 立即彻底删除回收站中的所有文件（MinIO+数据库）
+ * @summary 清空回收站
+ */
+const emptyRecycleBin = (
+
+ options?: SecondParameter<typeof customInstance<RString>>,) => {
+      return customInstance<RString>(
+      {url: `/api/admin/files/recycle-bin/empty`, method: 'POST'
+    },
+      options);
+    }
+  /**
+ * 彻底删除文件（MinIO+数据库）
+ * @summary 彻底删除
+ */
+const deleteFilePermanently = (
+    params: DeleteFilePermanentlyParams,
+ options?: SecondParameter<typeof customInstance<RVoid>>,) => {
+      return customInstance<RVoid>(
+      {url: `/api/admin/files/delete`, method: 'POST',
+        params
+    },
+      options);
+    }
+  /**
  * 分页查询文件记录
  * @summary 文件列表
  */
@@ -84,30 +115,6 @@ const listFiles = (
       return customInstance<RPageAdminFile>(
       {url: `/api/admin/files`, method: 'GET',
         params
-    },
-      options);
-    }
-  /**
- * 获取单条文件记录详情
- * @summary 文件详情
- */
-const getFileDetail = (
-    id: number,
- options?: SecondParameter<typeof customInstance<RAdminFile>>,) => {
-      return customInstance<RAdminFile>(
-      {url: `/api/admin/files/${id}`, method: 'GET'
-    },
-      options);
-    }
-  /**
- * 彻底删除文件（MinIO+数据库）
- * @summary 彻底删除
- */
-const deleteFilePermanently = (
-    id: number,
- options?: SecondParameter<typeof customInstance<RVoid>>,) => {
-      return customInstance<RVoid>(
-      {url: `/api/admin/files/${id}`, method: 'DELETE'
     },
       options);
     }
@@ -125,14 +132,15 @@ const listRecycleBin = (
       options);
     }
   /**
- * 立即彻底删除回收站中的所有文件（MinIO+数据库）
- * @summary 清空回收站
+ * 获取单条文件记录详情
+ * @summary 文件详情
  */
-const emptyRecycleBin = (
-
- options?: SecondParameter<typeof customInstance<RString>>,) => {
-      return customInstance<RString>(
-      {url: `/api/admin/files/recycle-bin`, method: 'DELETE'
+const getFileDetail = (
+    params: GetFileDetailParams,
+ options?: SecondParameter<typeof customInstance<RAdminFile>>,) => {
+      return customInstance<RAdminFile>(
+      {url: `/api/admin/files/detail`, method: 'GET',
+        params
     },
       options);
     }
@@ -148,14 +156,14 @@ const listBuckets = (
     },
       options);
     }
-  return {restoreFile,recycleFile,uploadFile,uploadAvatar,listFiles,getFileDetail,deleteFilePermanently,listRecycleBin,emptyRecycleBin,listBuckets}};
-export type RestoreFileResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getFiles>['restoreFile']>>>
-export type RecycleFileResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getFiles>['recycleFile']>>>
+  return {uploadFile,uploadAvatar,restoreFile,recycleFile,emptyRecycleBin,deleteFilePermanently,listFiles,listRecycleBin,getFileDetail,listBuckets}};
 export type UploadFileResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getFiles>['uploadFile']>>>
 export type UploadAvatarResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getFiles>['uploadAvatar']>>>
-export type ListFilesResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getFiles>['listFiles']>>>
-export type GetFileDetailResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getFiles>['getFileDetail']>>>
-export type DeleteFilePermanentlyResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getFiles>['deleteFilePermanently']>>>
-export type ListRecycleBinResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getFiles>['listRecycleBin']>>>
+export type RestoreFileResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getFiles>['restoreFile']>>>
+export type RecycleFileResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getFiles>['recycleFile']>>>
 export type EmptyRecycleBinResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getFiles>['emptyRecycleBin']>>>
+export type DeleteFilePermanentlyResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getFiles>['deleteFilePermanently']>>>
+export type ListFilesResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getFiles>['listFiles']>>>
+export type ListRecycleBinResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getFiles>['listRecycleBin']>>>
+export type GetFileDetailResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getFiles>['getFileDetail']>>>
 export type ListBucketsResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getFiles>['listBuckets']>>>
