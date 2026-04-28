@@ -18,7 +18,7 @@ import { Badge } from '@/components/ui/badge'
 import { useToast } from '@/hooks/use-toast'
 import { Play, RefreshCw, Pencil, Eye } from 'lucide-react'
 import { getTasks } from '@/api/generated/tasks/tasks'
-import type { AdminTaskConfig, AdminTaskLog } from '@/api/generated/model'
+import type { AdminTaskConfig, AdminTaskLog, UpdateTaskConfigDTO } from '@/api/generated/model'
 import { TableSkeleton } from '@/components/skeletons'
 import cronstrue from 'cronstrue/i18n'
 
@@ -94,7 +94,8 @@ export default function TaskCenter() {
 
   const handleToggleEnabled = async (config: AdminTaskConfig) => {
     try {
-      const res = await tasksApi.updateTaskConfig(config.id!, { enabled: config.enabled === 1 ? 0 : 1 })
+      const updateData: UpdateTaskConfigDTO = { id: config.id!, enabled: config.enabled === 1 ? 0 : 1 }
+      const res = await tasksApi.updateTaskConfig(updateData)
       if (res.code === 200) { toast({ title: config.enabled === 1 ? '已停用' : '已启用' }); fetchConfigs() }
     } catch { toast({ title: '操作失败', variant: 'destructive' }) }
   }
@@ -109,7 +110,8 @@ export default function TaskCenter() {
     if (!editConfig?.id || !editCron.trim()) return
     setSaving(true)
     try {
-      const res = await tasksApi.updateTaskConfig(editConfig.id, { cronExpression: editCron, description: editDesc })
+      const updateData: UpdateTaskConfigDTO = { id: editConfig.id, cronExpression: editCron, description: editDesc }
+      const res = await tasksApi.updateTaskConfig(updateData)
       if (res.code === 200) { toast({ title: '保存成功，下次触发生效' }); setEditConfig(null); fetchConfigs() }
       else toast({ title: '保存失败', description: res.message, variant: 'destructive' })
     } catch { toast({ title: '保存失败', variant: 'destructive' }) }
@@ -119,7 +121,7 @@ export default function TaskCenter() {
   const handleRunManually = async (taskName: string) => {
     setRunning(taskName)
     try {
-      const res = await tasksApi.runTaskManually(taskName)
+      const res = await tasksApi.runTaskManually({ taskName })
       if (res.code === 200) { toast({ title: '任务已触发执行' }); fetchConfigs(); fetchLogs() }
       else toast({ title: '触发失败', description: res.message, variant: 'destructive' })
     } catch { toast({ title: '触发失败', variant: 'destructive' }) }
