@@ -1,5 +1,7 @@
 import type {
   CreateMenuDTO,
+  DeleteMenuParams,
+  GetMenuDetailParams,
   RListMenuVO,
   RMenuVO,
   RVoid,
@@ -16,14 +18,16 @@ type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
 
   export const getMenus = () => {
 /**
- * 获取菜单详情
- * @summary 菜单详情
+ * 创建新菜单
+ * @summary 创建菜单
  */
-const getMenuDetail = (
-    id: number,
- options?: SecondParameter<typeof customInstance<RMenuVO>>,) => {
-      return customInstance<RMenuVO>(
-      {url: `/api/admin/menus/${id}`, method: 'GET'
+const createMenu = (
+    createMenuDTO: BodyType<CreateMenuDTO>,
+ options?: SecondParameter<typeof customInstance<RVoid>>,) => {
+      return customInstance<RVoid>(
+      {url: `/api/admin/menus`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: createMenuDTO
     },
       options);
     }
@@ -32,25 +36,12 @@ const getMenuDetail = (
  * @summary 更新菜单
  */
 const updateMenu = (
-    id: number,
     updateMenuDTO: BodyType<UpdateMenuDTO>,
  options?: SecondParameter<typeof customInstance<RVoid>>,) => {
       return customInstance<RVoid>(
-      {url: `/api/admin/menus/${id}`, method: 'PUT',
+      {url: `/api/admin/menus/update`, method: 'POST',
       headers: {'Content-Type': 'application/json', },
       data: updateMenuDTO
-    },
-      options);
-    }
-  /**
- * 删除菜单及其子菜单
- * @summary 删除菜单
- */
-const deleteMenu = (
-    id: number,
- options?: SecondParameter<typeof customInstance<RVoid>>,) => {
-      return customInstance<RVoid>(
-      {url: `/api/admin/menus/${id}`, method: 'DELETE'
     },
       options);
     }
@@ -62,23 +53,22 @@ const sortMenus = (
     sortMenuDTO: BodyType<SortMenuDTO>,
  options?: SecondParameter<typeof customInstance<RVoid>>,) => {
       return customInstance<RVoid>(
-      {url: `/api/admin/menus/sort`, method: 'PUT',
+      {url: `/api/admin/menus/sort`, method: 'POST',
       headers: {'Content-Type': 'application/json', },
       data: sortMenuDTO
     },
       options);
     }
   /**
- * 创建新菜单
- * @summary 创建菜单
+ * 删除菜单及其子菜单
+ * @summary 删除菜单
  */
-const createMenu = (
-    createMenuDTO: BodyType<CreateMenuDTO>,
+const deleteMenu = (
+    params: DeleteMenuParams,
  options?: SecondParameter<typeof customInstance<RVoid>>,) => {
       return customInstance<RVoid>(
-      {url: `/api/admin/menus`, method: 'POST',
-      headers: {'Content-Type': 'application/json', },
-      data: createMenuDTO
+      {url: `/api/admin/menus/delete`, method: 'POST',
+        params
     },
       options);
     }
@@ -106,11 +96,24 @@ const getMenuTree = (
     },
       options);
     }
-  return {getMenuDetail,updateMenu,deleteMenu,sortMenus,createMenu,getUserMenuTree,getMenuTree}};
-export type GetMenuDetailResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getMenus>['getMenuDetail']>>>
-export type UpdateMenuResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getMenus>['updateMenu']>>>
-export type DeleteMenuResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getMenus>['deleteMenu']>>>
-export type SortMenusResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getMenus>['sortMenus']>>>
+  /**
+ * 获取菜单详情
+ * @summary 菜单详情
+ */
+const getMenuDetail = (
+    params: GetMenuDetailParams,
+ options?: SecondParameter<typeof customInstance<RMenuVO>>,) => {
+      return customInstance<RMenuVO>(
+      {url: `/api/admin/menus/detail`, method: 'GET',
+        params
+    },
+      options);
+    }
+  return {createMenu,updateMenu,sortMenus,deleteMenu,getUserMenuTree,getMenuTree,getMenuDetail}};
 export type CreateMenuResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getMenus>['createMenu']>>>
+export type UpdateMenuResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getMenus>['updateMenu']>>>
+export type SortMenusResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getMenus>['sortMenus']>>>
+export type DeleteMenuResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getMenus>['deleteMenu']>>>
 export type GetUserMenuTreeResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getMenus>['getUserMenuTree']>>>
 export type GetMenuTreeResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getMenus>['getMenuTree']>>>
+export type GetMenuDetailResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getMenus>['getMenuDetail']>>>

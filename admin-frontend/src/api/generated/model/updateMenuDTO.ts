@@ -3,6 +3,8 @@
  * 更新菜单请求
  */
 export interface UpdateMenuDTO {
+  /** 菜单ID */
+  id: number;
   /** 菜单名称 */
   name?: string;
   /** 路由路径 */
