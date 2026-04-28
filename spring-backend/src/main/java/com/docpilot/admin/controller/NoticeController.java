@@ -33,9 +33,9 @@ public class NoticeController {
         return R.ok(noticeService.getPage(pageNum, pageSize, keyword, type, status));
     }
 
-    @GetMapping("/{id:\\d+}")
+    @GetMapping("/detail")
     @Operation(operationId = "getNoticeDetail", summary = "公告详情", description = "获取单条公告详情")
-    public R<AdminNotice> getDetail(@PathVariable("id") Long id) {
+    public R<AdminNotice> getDetail(@RequestParam("id") Long id) {
         AdminNotice notice = noticeService.getById(id);
         if (notice == null) {
             return R.error(ResultCode.NOT_FOUND, "公告不存在");
@@ -49,36 +49,36 @@ public class NoticeController {
         return R.ok(noticeService.create(dto));
     }
 
-    @PutMapping("/{id:\\d+}")
+    @PostMapping("/update")
     @Operation(operationId = "updateNotice", summary = "编辑公告", description = "编辑公告（仅草稿状态）")
-    public R<AdminNotice> update(@PathVariable("id") Long id, @RequestBody @Valid UpdateNoticeDTO dto) {
-        return R.ok(noticeService.update(id, dto));
+    public R<AdminNotice> update(@RequestBody @Valid UpdateNoticeDTO dto) {
+        return R.ok(noticeService.update(dto.getId(), dto));
     }
 
-    @DeleteMapping("/{id:\\d+}")
+    @PostMapping("/delete")
     @Operation(operationId = "deleteNotice", summary = "删除公告", description = "删除公告")
-    public R<Void> delete(@PathVariable("id") Long id) {
+    public R<Void> delete(@RequestParam("id") Long id) {
         noticeService.delete(id);
         return R.ok();
     }
 
-    @PutMapping("/{id:\\d+}/publish")
+    @PostMapping("/publish")
     @Operation(operationId = "publishNotice", summary = "发布公告", description = "将草稿公告发布")
-    public R<Void> publish(@PathVariable("id") Long id) {
+    public R<Void> publish(@RequestParam("id") Long id) {
         noticeService.publish(id);
         return R.ok();
     }
 
-    @PutMapping("/{id:\\d+}/withdraw")
+    @PostMapping("/withdraw")
     @Operation(operationId = "withdrawNotice", summary = "撤回公告", description = "撤回已发布的公告")
-    public R<Void> withdraw(@PathVariable("id") Long id) {
+    public R<Void> withdraw(@RequestParam("id") Long id) {
         noticeService.withdraw(id);
         return R.ok();
     }
 
-    @PutMapping("/{id:\\d+}/top")
+    @PostMapping("/toggle-top")
     @Operation(operationId = "toggleNoticeTop", summary = "切换置顶", description = "切换公告置顶状态")
-    public R<Void> toggleTop(@PathVariable("id") Long id) {
+    public R<Void> toggleTop(@RequestParam("id") Long id) {
         noticeService.toggleTop(id);
         return R.ok();
     }
