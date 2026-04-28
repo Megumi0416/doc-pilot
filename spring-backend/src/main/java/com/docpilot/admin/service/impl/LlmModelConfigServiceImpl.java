@@ -1,7 +1,9 @@
 package com.docpilot.admin.service.impl;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.docpilot.admin.model.dto.llm.LlmModelConfigCreateDTO;
 import com.docpilot.admin.model.dto.llm.LlmModelConfigQueryDTO;
+import com.docpilot.admin.model.dto.llm.LlmModelConfigUpdateDTO;
 import com.docpilot.admin.model.vo.llm.LlmModelConfigDetailVO;
 import com.docpilot.admin.model.vo.llm.LlmModelConfigVO;
 import com.docpilot.admin.service.LlmModelConfigService;
@@ -9,8 +11,12 @@ import com.docpilot.common.BusinessException;
 import com.docpilot.common.ResultCode;
 import com.docpilot.domain.llm.mapper.LlmModelConfigMapper;
 import com.docpilot.domain.llm.model.entity.LlmModelConfig;
+import com.docpilot.infra.llm.LlmApiKeyCipher;
+import com.docpilot.infra.llm.LlmProtocolType;
+import com.docpilot.infra.llm.LlmRequestSupport;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 
@@ -18,7 +24,11 @@ import java.util.List;
 @RequiredArgsConstructor
 public class LlmModelConfigServiceImpl implements LlmModelConfigService {
 
+    private static final int DEFAULT_SORT_ORDER = 100;
+
     private final LlmModelConfigMapper llmModelConfigMapper;
+    private final LlmApiKeyCipher llmApiKeyCipher;
+    private final LlmRequestSupport llmRequestSupport = new LlmRequestSupport();
 
     @Override
     public List<LlmModelConfigVO> listModelConfigs(LlmModelConfigQueryDTO dto) {
@@ -62,6 +72,79 @@ public class LlmModelConfigServiceImpl implements LlmModelConfigService {
         return toModelConfigDetailVO(modelConfig);
     }
 
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public LlmModelConfigDetailVO createModelConfig(LlmModelConfigCreateDTO dto) {
+        if (dto == null) {
+            throw new BusinessException(ResultCode.PARAM_ERROR, "请求参数不能为空");
+        }
+
+        String provider = requireText(dto.getProvider(), "提供商不能为空");
+        String displayName = requireText(dto.getDisplayName(), "展示名称不能为空");
+        String modelName = requireText(dto.getModelName(), "模型名称不能为空");
+        String baseUrl = normalizeBaseUrl(dto.getBaseUrl());
+        String protocolType = normalizeProtocolType(dto.getProtocolType());
+
+        ensureUniqueConfig(provider, modelName, baseUrl, null);
+
+        LlmModelConfig modelConfig = new LlmModelConfig();
+        modelConfig.setProvider(provider);
+        modelConfig.setDisplayName(displayName);
+        modelConfig.setModelName(modelName);
+        modelConfig.setBaseUrl(baseUrl);
+        modelConfig.setApiKeyCipher(llmApiKeyCipher.encrypt(dto.getApiKey()));
+        modelConfig.setApiKeyMask(llmApiKeyCipher.mask(dto.getApiKey()));
+        modelConfig.setProtocolType(protocolType);
+        modelConfig.setRemark(normalize(dto.getRemark()));
+        modelConfig.setEnabled(dto.getEnabled() == null ? Boolean.TRUE : dto.getEnabled());
+        modelConfig.setSortOrder(resolveSortOrder(dto.getSortOrder()));
+        modelConfig.setInputPointsPer1kToken(resolvePoints(dto.getInputPointsPer1kToken()));
+        modelConfig.setOutputPointsPer1kToken(resolvePoints(dto.getOutputPointsPer1kToken()));
+        llmModelConfigMapper.insert(modelConfig);
+        return getModelConfigDetail(modelConfig.getId());
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public LlmModelConfigDetailVO updateModelConfig(LlmModelConfigUpdateDTO dto) {
+        if (dto == null || dto.getId() == null) {
+            throw new BusinessException(ResultCode.PARAM_ERROR, "模型配置ID不能为空");
+        }
+
+        LlmModelConfig modelConfig = getActiveModelConfig(dto.getId());
+        String provider = requireText(dto.getProvider(), "提供商不能为空");
+        String displayName = requireText(dto.getDisplayName(), "展示名称不能为空");
+        String modelName = requireText(dto.getModelName(), "模型名称不能为空");
+        String baseUrl = normalizeBaseUrl(dto.getBaseUrl());
+        String protocolType = normalizeProtocolType(dto.getProtocolType());
+
+        ensureUniqueConfig(provider, modelName, baseUrl, modelConfig.getId());
+
+        modelConfig.setProvider(provider);
+        modelConfig.setDisplayName(displayName);
+        modelConfig.setModelName(modelName);
+        modelConfig.setBaseUrl(baseUrl);
+        modelConfig.setProtocolType(protocolType);
+        modelConfig.setRemark(normalize(dto.getRemark()));
+        modelConfig.setEnabled(dto.getEnabled() == null ? modelConfig.getEnabled() : dto.getEnabled());
+        modelConfig.setSortOrder(dto.getSortOrder() == null ? modelConfig.getSortOrder() : resolveSortOrder(dto.getSortOrder()));
+        modelConfig.setInputPointsPer1kToken(dto.getInputPointsPer1kToken() == null
+            ? modelConfig.getInputPointsPer1kToken()
+            : resolvePoints(dto.getInputPointsPer1kToken()));
+        modelConfig.setOutputPointsPer1kToken(dto.getOutputPointsPer1kToken() == null
+            ? modelConfig.getOutputPointsPer1kToken()
+            : resolvePoints(dto.getOutputPointsPer1kToken()));
+
+        String apiKey = normalize(dto.getApiKey());
+        if (apiKey != null) {
+            modelConfig.setApiKeyCipher(llmApiKeyCipher.encrypt(apiKey));
+            modelConfig.setApiKeyMask(llmApiKeyCipher.mask(apiKey));
+        }
+
+        llmModelConfigMapper.updateById(modelConfig);
+        return getModelConfigDetail(modelConfig.getId());
+    }
+
     private LlmModelConfig getActiveModelConfig(Long id) {
         if (id == null) {
             throw new BusinessException(ResultCode.PARAM_ERROR, "模型配置ID不能为空");
@@ -71,6 +154,18 @@ public class LlmModelConfigServiceImpl implements LlmModelConfigService {
             throw new BusinessException(ResultCode.NOT_FOUND, "模型配置不存在");
         }
         return modelConfig;
+    }
+
+    private void ensureUniqueConfig(String provider, String modelName, String baseUrl, Long excludedId) {
+        LlmModelConfig existing = llmModelConfigMapper.selectOne(new LambdaQueryWrapper<LlmModelConfig>()
+            .eq(LlmModelConfig::getProvider, provider)
+            .eq(LlmModelConfig::getModelName, modelName)
+            .eq(LlmModelConfig::getBaseUrl, baseUrl)
+            .ne(excludedId != null, LlmModelConfig::getId, excludedId)
+            .last("limit 1"));
+        if (existing != null) {
+            throw new BusinessException(ResultCode.PARAM_ERROR, "相同提供商、模型名和地址的配置已存在");
+        }
     }
 
     private LlmModelConfigVO toModelConfigVO(LlmModelConfig modelConfig) {
@@ -119,5 +214,40 @@ public class LlmModelConfigServiceImpl implements LlmModelConfigService {
         }
         String trimmed = value.trim();
         return trimmed.isEmpty() ? null : trimmed;
+    }
+
+    private String requireText(String value, String message) {
+        String normalized = normalize(value);
+        if (normalized == null) {
+            throw new BusinessException(ResultCode.PARAM_ERROR, message);
+        }
+        return normalized;
+    }
+
+    private String normalizeBaseUrl(String rawBaseUrl) {
+        try {
+            return llmRequestSupport.normalizeBaseUrl(requireText(rawBaseUrl, "模型 API 地址不能为空"));
+        } catch (BusinessException e) {
+            throw e;
+        } catch (Exception e) {
+            throw new BusinessException(ResultCode.PARAM_ERROR, e.getMessage());
+        }
+    }
+
+    private String normalizeProtocolType(String protocolType) {
+        String normalized = requireText(protocolType, "协议类型不能为空").toUpperCase();
+        try {
+            return LlmProtocolType.valueOf(normalized).name();
+        } catch (IllegalArgumentException e) {
+            throw new BusinessException(ResultCode.PARAM_ERROR, "协议类型不正确");
+        }
+    }
+
+    private Integer resolveSortOrder(Integer sortOrder) {
+        return sortOrder == null ? DEFAULT_SORT_ORDER : sortOrder;
+    }
+
+    private Long resolvePoints(Long points) {
+        return points == null || points < 0 ? 0L : points;
     }
 }
