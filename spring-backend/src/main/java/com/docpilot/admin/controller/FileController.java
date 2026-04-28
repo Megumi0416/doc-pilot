@@ -49,29 +49,29 @@ public class FileController {
         return R.ok(fileService.listFiles(pageNum, pageSize, bucket, category, status, keyword));
     }
 
-    @GetMapping("/{id:\\d+}")
+    @GetMapping("/detail")
     @Operation(operationId = "getFileDetail", summary = "文件详情", description = "获取单条文件记录详情")
-    public R<AdminFile> getDetail(@PathVariable("id") Long id) {
+    public R<AdminFile> getDetail(@RequestParam("id") Long id) {
         return R.ok(fileService.getById(id));
     }
 
-    @PutMapping("/{id:\\d+}/recycle")
+    @PostMapping("/recycle")
     @Operation(operationId = "recycleFile", summary = "移入回收站", description = "将文件移入回收站")
-    public R<Void> recycle(@PathVariable("id") Long id) {
+    public R<Void> recycle(@RequestParam("id") Long id) {
         fileService.recycleFile(id);
         return R.ok();
     }
 
-    @PutMapping("/{id:\\d+}/restore")
+    @PostMapping("/restore")
     @Operation(operationId = "restoreFile", summary = "恢复文件", description = "从回收站恢复文件")
-    public R<Void> restore(@PathVariable("id") Long id) {
+    public R<Void> restore(@RequestParam("id") Long id) {
         fileService.restoreFile(id);
         return R.ok();
     }
 
-    @DeleteMapping("/{id:\\d+}")
+    @PostMapping("/delete")
     @Operation(operationId = "deleteFilePermanently", summary = "彻底删除", description = "彻底删除文件（MinIO+数据库）")
-    public R<Void> deletePermanently(@PathVariable("id") Long id) {
+    public R<Void> deletePermanently(@RequestParam("id") Long id) {
         fileService.deleteFilePermanently(id);
         return R.ok();
     }
@@ -85,7 +85,7 @@ public class FileController {
         return R.ok(fileService.listRecycleBin(pageNum, pageSize));
     }
 
-    @DeleteMapping("/recycle-bin")
+    @PostMapping("/recycle-bin/empty")
     @Operation(operationId = "emptyRecycleBin", summary = "清空回收站", description = "立即彻底删除回收站中的所有文件（MinIO+数据库）")
     public R<String> emptyRecycleBin() {
         return R.ok(fileService.emptyRecycleBinAll());
