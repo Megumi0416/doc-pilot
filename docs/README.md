@@ -78,6 +78,7 @@
 - [DESIGN_SUPABASE_OAUTH_INTEGRATION.md](./DESIGN_SUPABASE_OAUTH_INTEGRATION.md) — Supabase OAuth 集成方案：GitHub/Google 第三方登录、Supabase 做中转代理、用户数据自管、无密码账户策略
 - [DESIGN_CREDIT_SYSTEM.md](./DESIGN_CREDIT_SYSTEM.md) — 积分系统与CDK激活码：积分充值/消费/退款、CDK批量生成与作废、前后台积分管理
 - [DESIGN_ADMIN_AGENT_DEBUG_CONSOLE.md](./DESIGN_ADMIN_AGENT_DEBUG_CONSOLE.md) — 后台 Agent 调试台集成方案：Hermes 代理、会话持久化、左侧抽屉式会话栏与 admin 页面接入
+- [DESIGN_ADMIN_AGENT_MANAGEMENT.md](./DESIGN_ADMIN_AGENT_MANAGEMENT.md) — 后台 Agent 管理方案：Hermes Agent 实例管理、集群概览、API Key 加密存储与调试台实例选择改造
 
 ---
 
