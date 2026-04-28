@@ -8,6 +8,10 @@ import lombok.Data;
 @Data
 public class UpdateFrontUserStatusDTO {
 
+    @NotNull(message = "用户ID不能为空")
+    @Schema(description = "用户ID", example = "1")
+    private Long id;
+
     @NotNull(message = "状态不能为空")
     @Schema(description = "状态（1-正常 0-禁用）", example = "1")
     private Integer status;

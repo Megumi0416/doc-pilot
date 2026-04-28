@@ -15,12 +15,8 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
-import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PatchMapping;
-import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -48,16 +44,16 @@ public class FrontUserController {
         return R.ok(frontUserAdminService.listFrontUsers(pageNum, pageSize, keyword, status, provider));
     }
 
-    @GetMapping("/{id:\\d+}")
+    @GetMapping("/detail")
     @Operation(operationId = "getFrontUserDetail", summary = "前台用户详情", description = "获取前台用户详情和第三方绑定")
-    public R<FrontUserDetailVO> getFrontUserDetail(@PathVariable("id") Long id) {
+    public R<FrontUserDetailVO> getFrontUserDetail(@RequestParam("id") Long id) {
         return R.ok(frontUserAdminService.getFrontUserDetail(id));
     }
 
-    @GetMapping("/{id:\\d+}/oauth-bindings")
+    @GetMapping("/oauth-bindings")
     @Operation(operationId = "listFrontUserOAuthBindings", summary = "前台用户第三方绑定", description = "获取前台用户第三方绑定列表")
-    public R<List<FrontUserOAuthBindingVO>> listOAuthBindings(@PathVariable("id") Long id) {
-        return R.ok(frontUserAdminService.listOAuthBindings(id));
+    public R<List<FrontUserOAuthBindingVO>> listOAuthBindings(@RequestParam("userId") Long userId) {
+        return R.ok(frontUserAdminService.listOAuthBindings(userId));
     }
 
     @PostMapping
@@ -66,36 +62,36 @@ public class FrontUserController {
         return R.ok(frontUserAdminService.createFrontUser(dto));
     }
 
-    @PutMapping("/{id:\\d+}")
+    @PostMapping("/update")
     @Operation(operationId = "updateFrontUser", summary = "更新前台用户", description = "更新前台用户资料")
-    public R<FrontUserVO> updateFrontUser(@PathVariable("id") Long id, @RequestBody @Valid UpdateFrontUserDTO dto) {
-        return R.ok(frontUserAdminService.updateFrontUser(id, dto));
+    public R<FrontUserVO> updateFrontUser(@RequestBody @Valid UpdateFrontUserDTO dto) {
+        return R.ok(frontUserAdminService.updateFrontUser(dto.getId(), dto));
     }
 
-    @PatchMapping("/{id:\\d+}/status")
+    @PostMapping("/update-status")
     @Operation(operationId = "updateFrontUserStatus", summary = "更新前台用户状态", description = "启用或禁用前台用户")
-    public R<Void> updateFrontUserStatus(@PathVariable("id") Long id, @RequestBody @Valid UpdateFrontUserStatusDTO dto) {
-        frontUserAdminService.updateFrontUserStatus(id, dto);
+    public R<Void> updateFrontUserStatus(@RequestBody @Valid UpdateFrontUserStatusDTO dto) {
+        frontUserAdminService.updateFrontUserStatus(dto.getId(), dto);
         return R.ok();
     }
 
-    @PatchMapping("/{id:\\d+}/password")
+    @PostMapping("/reset-password")
     @Operation(operationId = "resetFrontUserPassword", summary = "重置前台用户密码", description = "后台重置前台用户密码")
-    public R<Void> resetFrontUserPassword(@PathVariable("id") Long id, @RequestBody @Valid ResetFrontUserPasswordDTO dto) {
-        frontUserAdminService.resetFrontUserPassword(id, dto);
+    public R<Void> resetFrontUserPassword(@RequestBody @Valid ResetFrontUserPasswordDTO dto) {
+        frontUserAdminService.resetFrontUserPassword(dto.getId(), dto);
         return R.ok();
     }
 
-    @DeleteMapping("/{id:\\d+}")
+    @PostMapping("/delete")
     @Operation(operationId = "deleteFrontUser", summary = "删除前台用户", description = "删除单个前台用户")
-    public R<Void> deleteFrontUser(@PathVariable("id") Long id) {
+    public R<Void> deleteFrontUser(@RequestParam("id") Long id) {
         frontUserAdminService.deleteFrontUser(id);
         return R.ok();
     }
 
-    @DeleteMapping
+    @PostMapping("/batch-delete")
     @Operation(operationId = "deleteFrontUsersBatch", summary = "批量删除前台用户", description = "批量删除前台用户")
-    public R<Void> deleteFrontUsersBatch(@RequestParam("ids") List<Long> ids) {
+    public R<Void> deleteFrontUsersBatch(@RequestBody List<Long> ids) {
         if (ids == null || ids.isEmpty()) {
             return R.error(ResultCode.PARAM_ERROR, "用户ID列表不能为空");
         }
