@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react"
+import { useNavigate } from "react-router-dom"
 import {
   BadgeCheck,
   DatabaseZap,
@@ -152,6 +153,7 @@ function parseStoredModelOptions(rawValue?: string): LlmModelOption[] {
 
 export default function LlmModelManagementPage() {
   const { toast } = useToast()
+  const navigate = useNavigate()
   const [records, setRecords] = useState<LlmModelConfigRecord[]>([])
   const [loading, setLoading] = useState(false)
   const [keyword, setKeyword] = useState("")
@@ -424,6 +426,10 @@ export default function LlmModelManagementPage() {
           </p>
         </div>
         <div className="flex items-center gap-3">
+          <Button onClick={() => navigate("/llm/playground")} variant="outline">
+            <PlugZap className="mr-2 h-4 w-4" />
+            打开 Playground
+          </Button>
           <Button disabled={loading} onClick={() => void loadPageData()} variant="outline">
             <RefreshCw className={`mr-2 h-4 w-4 ${loading ? "animate-spin" : ""}`} />
             刷新数据

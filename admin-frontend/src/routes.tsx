@@ -21,6 +21,7 @@ import CreditTransactions from "@/pages/business/CreditTransactions"
 import AgentManagementPage from "@/pages/system/AgentManagementPage"
 import AgentDebugPage from "@/pages/system/AgentDebugPage"
 import LlmModelManagementPage from "@/pages/system/LlmModelManagementPage"
+import LlmPlaygroundPage from "@/pages/system/LlmPlaygroundPage"
 
 export interface RouteConfig {
   path: string
@@ -51,6 +52,7 @@ export const appRoutes: RouteConfig[] = [
   { path: "/monitor/online", title: "在线用户", icon: "Monitor", element: <OnlineUsers /> },
   { path: "/system/settings", title: "系统设置", icon: "Settings", element: <SystemSettings /> },
   { path: "/llm/models", title: "模型管理", icon: "Sparkles", element: <LlmModelManagementPage /> },
+  { path: "/llm/playground", title: "模型Playground", icon: "MessageSquareCode", element: <LlmPlaygroundPage /> },
   { path: "/agent/agents", title: "Agent管理", icon: "Network", element: <AgentManagementPage /> },
   { path: "/agent/agent-debug", title: "Agent调试", icon: "Bot", element: <AgentDebugPage /> },
   { path: "/business/front-users", title: "前台用户", icon: "Users", element: <FrontUserManagement /> },
