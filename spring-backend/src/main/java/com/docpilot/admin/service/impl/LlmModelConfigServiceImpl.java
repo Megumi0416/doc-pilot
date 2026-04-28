@@ -1,9 +1,13 @@
 package com.docpilot.admin.service.impl;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.docpilot.admin.annotation.OperationLog;
 import com.docpilot.admin.model.dto.llm.LlmModelConfigCreateDTO;
+import com.docpilot.admin.model.dto.llm.LlmModelConfigDeleteDTO;
 import com.docpilot.admin.model.dto.llm.LlmModelConfigQueryDTO;
 import com.docpilot.admin.model.dto.llm.LlmModelConfigUpdateDTO;
+import com.docpilot.admin.model.dto.llm.LlmModelConfigUpdateEnabledDTO;
+import com.docpilot.admin.model.enums.OperationType;
 import com.docpilot.admin.model.vo.llm.LlmModelConfigDetailVO;
 import com.docpilot.admin.model.vo.llm.LlmModelConfigVO;
 import com.docpilot.admin.service.LlmModelConfigService;
@@ -74,6 +78,7 @@ public class LlmModelConfigServiceImpl implements LlmModelConfigService {
 
     @Override
     @Transactional(rollbackFor = Exception.class)
+    @OperationLog(module = "模型配置", type = OperationType.CREATE, description = "创建模型配置")
     public LlmModelConfigDetailVO createModelConfig(LlmModelConfigCreateDTO dto) {
         if (dto == null) {
             throw new BusinessException(ResultCode.PARAM_ERROR, "请求参数不能为空");
@@ -106,6 +111,7 @@ public class LlmModelConfigServiceImpl implements LlmModelConfigService {
 
     @Override
     @Transactional(rollbackFor = Exception.class)
+    @OperationLog(module = "模型配置", type = OperationType.UPDATE, description = "更新模型配置")
     public LlmModelConfigDetailVO updateModelConfig(LlmModelConfigUpdateDTO dto) {
         if (dto == null || dto.getId() == null) {
             throw new BusinessException(ResultCode.PARAM_ERROR, "模型配置ID不能为空");
@@ -143,6 +149,35 @@ public class LlmModelConfigServiceImpl implements LlmModelConfigService {
 
         llmModelConfigMapper.updateById(modelConfig);
         return getModelConfigDetail(modelConfig.getId());
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    @OperationLog(module = "模型配置", type = OperationType.UPDATE, description = "更新模型配置启用状态")
+    public void updateModelConfigEnabled(LlmModelConfigUpdateEnabledDTO dto) {
+        if (dto == null || dto.getId() == null) {
+            throw new BusinessException(ResultCode.PARAM_ERROR, "模型配置ID不能为空");
+        }
+        if (dto.getEnabled() == null) {
+            throw new BusinessException(ResultCode.PARAM_ERROR, "启用状态不能为空");
+        }
+
+        LlmModelConfig modelConfig = getActiveModelConfig(dto.getId());
+        modelConfig.setEnabled(dto.getEnabled());
+        llmModelConfigMapper.updateById(modelConfig);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    @OperationLog(module = "模型配置", type = OperationType.DELETE, description = "删除模型配置")
+    public void deleteModelConfig(LlmModelConfigDeleteDTO dto) {
+        if (dto == null || dto.getId() == null) {
+            throw new BusinessException(ResultCode.PARAM_ERROR, "模型配置ID不能为空");
+        }
+
+        LlmModelConfig modelConfig = getActiveModelConfig(dto.getId());
+        modelConfig.setIsDeleted(1);
+        llmModelConfigMapper.updateById(modelConfig);
     }
 
     private LlmModelConfig getActiveModelConfig(Long id) {

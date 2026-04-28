@@ -1,8 +1,10 @@
 package com.docpilot.admin.service;
 
 import com.docpilot.admin.model.dto.llm.LlmModelConfigCreateDTO;
+import com.docpilot.admin.model.dto.llm.LlmModelConfigDeleteDTO;
 import com.docpilot.admin.model.dto.llm.LlmModelConfigQueryDTO;
 import com.docpilot.admin.model.dto.llm.LlmModelConfigUpdateDTO;
+import com.docpilot.admin.model.dto.llm.LlmModelConfigUpdateEnabledDTO;
 import com.docpilot.admin.model.vo.llm.LlmModelConfigDetailVO;
 import com.docpilot.admin.model.vo.llm.LlmModelConfigVO;
 
@@ -17,4 +19,8 @@ public interface LlmModelConfigService {
     LlmModelConfigDetailVO createModelConfig(LlmModelConfigCreateDTO dto);
 
     LlmModelConfigDetailVO updateModelConfig(LlmModelConfigUpdateDTO dto);
+
+    void updateModelConfigEnabled(LlmModelConfigUpdateEnabledDTO dto);
+
+    void deleteModelConfig(LlmModelConfigDeleteDTO dto);
 }

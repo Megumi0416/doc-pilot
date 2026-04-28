@@ -1,8 +1,10 @@
 package com.docpilot.admin.controller;
 
 import com.docpilot.admin.model.dto.llm.LlmModelConfigCreateDTO;
+import com.docpilot.admin.model.dto.llm.LlmModelConfigDeleteDTO;
 import com.docpilot.admin.model.dto.llm.LlmModelConfigQueryDTO;
 import com.docpilot.admin.model.dto.llm.LlmModelConfigUpdateDTO;
+import com.docpilot.admin.model.dto.llm.LlmModelConfigUpdateEnabledDTO;
 import com.docpilot.admin.model.vo.llm.LlmModelConfigDetailVO;
 import com.docpilot.admin.model.vo.llm.LlmModelConfigVO;
 import com.docpilot.admin.service.LlmModelConfigService;
@@ -60,5 +62,19 @@ public class LlmModelConfigController {
     @Operation(operationId = "updateLlmModelConfig", summary = "更新模型配置")
     public R<LlmModelConfigDetailVO> updateModelConfig(@RequestBody @Valid LlmModelConfigUpdateDTO dto) {
         return R.ok(llmModelConfigService.updateModelConfig(dto));
+    }
+
+    @PostMapping("/model/update-enabled")
+    @Operation(operationId = "updateLlmModelConfigEnabled", summary = "更新模型配置启用状态")
+    public R<Void> updateModelConfigEnabled(@RequestBody @Valid LlmModelConfigUpdateEnabledDTO dto) {
+        llmModelConfigService.updateModelConfigEnabled(dto);
+        return R.ok();
+    }
+
+    @PostMapping("/model/delete")
+    @Operation(operationId = "deleteLlmModelConfig", summary = "删除模型配置")
+    public R<Void> deleteModelConfig(@RequestBody @Valid LlmModelConfigDeleteDTO dto) {
+        llmModelConfigService.deleteModelConfig(dto);
+        return R.ok();
     }
 }
