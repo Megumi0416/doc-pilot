@@ -45,7 +45,7 @@
 
 ## 3. 总体方案
 
-本次采用“前端高保真迁移 demo + 后端代理转发 + 后端持久化会话”的方案。
+本次采用“前端高保真迁移 demo + 后端共享 Agent 核心能力 + admin 边界先行接入”的方案。
 
 ### 3.1 前端职责
 
@@ -66,13 +66,24 @@
 
 ### 3.2 后端职责
 
-`spring-backend` 的 `admin` 边界负责：
+`spring-backend` 采用“共享 Agent 核心能力 + 各端边界独立接入”的方式实现：
 
-- 对 Hermes API 做服务端代理，替代 demo 的 Vite 运行时代理
-- 持久化管理员自己的会话与消息记录
-- 根据当前登录管理员隔离数据
-- 在发送消息时自动拼接历史上下文
-- 将 Hermes 的流式返回原样转发为前端可消费的 SSE/流式响应
+- `com.docpilot.domain.agent`
+  - 放前后台都可能复用的 Agent 核心数据模型与 Mapper
+  - 当前包含会话、消息等持久化对象
+  - 不放 admin/web 专属 DTO、VO、Service、Controller
+- `com.docpilot.infra.agent`
+  - 放 Hermes API 接入、目标地址校验、HTTP Client、流式读取与转发等基础设施能力
+  - 不绑定 admin 登录态或 web 登录态
+- `com.docpilot.common`
+  - 继续只放通用协议、异常、分页等技术共性
+  - 不放 Agent 会话、消息等业务模型
+- `com.docpilot.admin`
+  - 本次先实现后台 Agent 调试台接口
+  - 负责根据当前管理员写入 `owner_type = ADMIN`、`owner_id = 当前管理员ID`
+  - 负责后台权限、DTO/VO、Controller 与 Service 编排
+
+后续 `web` 业务端接入 Agent 能力时，应新增 `com.docpilot.web` 边界下的接口与 Service，复用 `domain.agent` 与 `infra.agent`，但不复用后台登录态、后台权限模型或后台 DTO/VO。
 
 ## 4. 页面与交互设计
 
@@ -152,14 +163,19 @@
 
 ## 5. 数据模型设计
 
+Agent 会话与消息后续需要被后台调试台和业务前台共同使用，因此数据模型放在 `domain/agent`，表名不使用 `admin_` 前缀。
+后台调试台只通过 `owner_type`、`owner_id`、`scene` 约束自己的数据范围。
+
 ## 5.1 会话表
 
-新增表：`admin_agent_conversation`
+新增表：`agent_conversation`
 
 建议字段：
 
 - `id`
-- `admin_user_id`：所属管理员 ID
+- `owner_type`：会话归属类型，当前后台调试台使用 `ADMIN`，后续业务端可扩展为 `WEB`
+- `owner_id`：归属主体 ID，后台为管理员 ID，业务端为业务用户 ID
+- `scene`：会话场景，必填，用于区分不同 Agent 使用入口；当前后台调试台使用 `ADMIN_DEBUG`
 - `title`：会话标题
 - `model`：该会话最近使用模型
 - `message_count`：消息数量，便于列表展示
@@ -171,11 +187,13 @@
 说明：
 
 - 会话标题在首次用户提问后自动生成，可后续支持重命名
-- 每个管理员只能看到自己的会话
+- 后台调试台按 `owner_type = ADMIN`、`owner_id = 当前管理员ID`、`scene = ADMIN_DEBUG` 隔离会话
+- 后续前台业务端应使用自己的 `owner_type`、`owner_id` 与 `scene`，不要复用后台会话边界
+- 建议增加联合索引：`idx_owner_scene_last_message(owner_type, owner_id, scene, last_message_at)`
 
 ## 5.2 消息表
 
-新增表：`admin_agent_message`
+新增表：`agent_message`
 
 建议字段：
 
@@ -197,6 +215,8 @@
 - 不单独拆工具调用子表，先使用 JSON 存储，降低一期复杂度
 - 后端在流式返回完成后落库最终内容
 - 若中途停止或失败，允许保存部分输出与错误信息
+- 消息归属通过 `conversation_id` 关联会话表，不在消息表重复保存 owner 信息
+- 建议增加联合索引：`idx_conversation_order(conversation_id, message_order)`
 
 ## 5.3 连接配置存储策略
 
@@ -218,9 +238,16 @@
 
 ## 6. 后端接口设计
 
-接口统一归类到 `com.docpilot.admin.controller`，前缀统一为：
+本次对外暴露的是后台调试台接口，Controller 统一归类到 `com.docpilot.admin.controller`，前缀统一为：
 
 - `/api/admin/agent/**`
+
+说明：
+
+- Controller/DTO/VO 属于 admin 边界
+- 会话与消息实体、Mapper 属于 `domain/agent`
+- Hermes 请求、地址校验、流式代理属于 `infra/agent`
+- 后台接口固定写入 `owner_type = ADMIN`、`scene = ADMIN_DEBUG`，不允许前端传入覆盖
 
 遵循项目约束：
 
@@ -277,7 +304,7 @@
 
 行为：
 
-1. 校验当前会话归属当前管理员
+1. 校验当前会话满足 `owner_type = ADMIN`、`owner_id = 当前管理员ID`、`scene = ADMIN_DEBUG`
 2. 将用户消息先写入数据库
 3. 查询当前会话历史消息，构造 Hermes 请求上下文
 4. 调用 Hermes `/v1/chat/completions`
@@ -330,8 +357,10 @@ demo 目前通过前端开发服务器代理 Hermes。本次改为后端实现�
 
 ## 9.1 数据隔离
 
-- 会话和消息严格按 `admin_user_id` 隔离
+- 后台调试台会话严格按 `owner_type = ADMIN`、`owner_id = 当前管理员ID`、`scene = ADMIN_DEBUG` 隔离
+- 消息访问必须先校验所属会话，不能只按 `conversation_id` 直接读取
 - 非所属管理员访问会话详情或发送消息时返回无权限/不存在
+- 后续业务端必须使用自己的 owner 与 scene 过滤条件，不能复用后台调试场景数据
 
 ## 9.2 Hermes 地址校验
 
@@ -405,8 +434,8 @@ demo 目前通过前端开发服务器代理 Hermes。本次改为后端实现�
 
 需要新增一个 Flyway 脚本，创建：
 
-- `admin_agent_conversation`
-- `admin_agent_message`
+- `agent_conversation`
+- `agent_message`
 
 ## 11.2 权限同步
 
@@ -428,12 +457,14 @@ demo 目前通过前端开发服务器代理 Hermes。本次改为后端实现�
 建议按以下顺序落地：
 
 1. 新建设计文档并确认方案
-2. 后端增加表结构、实体、Mapper、Service、Controller
-3. 完成 Hermes 普通请求与流式代理
-4. 完成会话/消息持久化
-5. `admin-frontend` 新增页面与路由
-6. 接入会话列表、发送消息、流式展示、左侧抽屉
-7. 后端编译与前端构建验证
+2. 后端增加 `agent_conversation`、`agent_message` 表结构
+3. 在 `domain/agent` 增加实体与 Mapper
+4. 在 `infra/agent` 完成 Hermes 普通请求与流式代理基础设施
+5. 在 `admin` 边界完成后台调试台 Service、Controller、DTO/VO
+6. 完成会话/消息持久化与后台 owner/scene 隔离
+7. `admin-frontend` 新增页面与路由
+8. 接入会话列表、发送消息、流式展示、左侧抽屉
+9. 后端编译与前端构建验证
 
 ## 13. 当前决策总结
 
@@ -442,7 +473,9 @@ demo 目前通过前端开发服务器代理 Hermes。本次改为后端实现�
 - 以 `admin-frontend` 为唯一前端集成目标
 - 不搬 demo 工程壳，但高保真迁移其聊天 UI 与样式
 - 左侧采用隐藏触发按钮 + demo 风格滑出式会话栏
-- 会话与消息持久化放后端 admin 模块
+- 会话与消息持久化放 `domain/agent`，不放后端 admin 专属模型
+- Hermes API 接入与流式代理基础设施放 `infra/agent`
+- 后台调试台固定使用 `owner_type = ADMIN`、`scene = ADMIN_DEBUG`
 - Hermes 代理从前端 Vite 插件迁移到 Spring Boot 后端
 - API Key 一期不落库，只随当次请求传输
 - 上下文由后端按会话历史统一拼接
