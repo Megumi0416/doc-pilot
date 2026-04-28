@@ -1,10 +1,20 @@
-import { AXIOS_INSTANCE } from "@/api/custom-instance"
+import { getAgentDebug } from "@/api/generated/agent-debug/agent-debug"
+import type {
+  AgentConnectionCheckVO as GeneratedConnectionCheck,
+  AgentConversationDetailVO as GeneratedConversationDetail,
+  AgentConversationSummaryVO as GeneratedConversationSummary,
+  AgentMessageVO as GeneratedMessage,
+  AgentModelVO as GeneratedModel,
+  AgentToolCallVO as GeneratedToolCall,
+} from "@/api/generated/model"
 import { useAuthStore } from "@/store/auth"
 import type {
   AgentConversationDetail,
   AgentConversationSummary,
+  AgentMessageRecord,
   ModelOption,
   ToolCallDelta,
+  ToolCallItem,
   ToolProgressEvent,
 } from "./agent-types"
 
@@ -40,6 +50,8 @@ export type ConnectionCheckResult = {
   checkedAt?: string
 }
 
+const agentDebugApi = getAgentDebug()
+
 function readString(value: unknown): string {
   return typeof value === "string" ? value : ""
 }
@@ -50,55 +62,137 @@ function readRecord(value: unknown): Record<string, unknown> | null {
     : null
 }
 
-async function unwrap<T>(request: Promise<{ data: ApiResponse<T> }>): Promise<T> {
-  const response = await request
-  const payload = response.data
+function unwrapGenerated<T>(
+  payload: { code?: number; message?: string; data?: T },
+  fallback: T,
+): T {
   if (payload.code !== 200) {
     throw new Error(payload.message || "请求失败")
   }
-  return payload.data as T
+  return payload.data ?? fallback
+}
+
+function normalizeToolCall(toolCall: GeneratedToolCall): ToolCallItem {
+  return {
+    anchorOffset: toolCall.anchorOffset,
+    argumentsText: toolCall.argumentsText ?? "",
+    createdAt: toolCall.createdAt ?? Date.now(),
+    id:
+      toolCall.id ||
+      `tool-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+    name: toolCall.name || "tool",
+    preview: toolCall.preview,
+    source: toolCall.source === "progress" ? "progress" : "tool_call",
+    status:
+      toolCall.status === "pending" ||
+      toolCall.status === "running" ||
+      toolCall.status === "complete" ||
+      toolCall.status === "error"
+        ? toolCall.status
+        : "complete",
+    streamIndex: toolCall.streamIndex,
+    updatedAt: toolCall.updatedAt ?? Date.now(),
+  }
+}
+
+function normalizeMessage(message: GeneratedMessage): AgentMessageRecord {
+  return {
+    content: message.content,
+    createTime: message.createTime,
+    errorMessage: message.errorMessage,
+    id: message.id ?? 0,
+    messageOrder: message.messageOrder,
+    model: message.model,
+    reasoningContent: message.reasoningContent,
+    role: message.role === "user" ? "user" : "assistant",
+    toolCalls: (message.toolCalls ?? []).map(normalizeToolCall),
+  }
+}
+
+function normalizeConversationSummary(
+  conversation: GeneratedConversationSummary,
+): AgentConversationSummary {
+  return {
+    createTime: conversation.createTime,
+    id: conversation.id ?? 0,
+    lastMessageAt: conversation.lastMessageAt,
+    messageCount: conversation.messageCount ?? 0,
+    model: conversation.model,
+    title: conversation.title || "新会话",
+    updateTime: conversation.updateTime,
+  }
+}
+
+function normalizeConversationDetail(
+  conversation: GeneratedConversationDetail,
+): AgentConversationDetail {
+  return {
+    ...normalizeConversationSummary(conversation),
+    messages: (conversation.messages ?? []).map(normalizeMessage),
+  }
+}
+
+function normalizeModel(model: GeneratedModel): ModelOption | null {
+  if (!model.id) {
+    return null
+  }
+
+  return {
+    id: model.id,
+    label: model.label || model.id,
+  }
+}
+
+function normalizeConnectionCheck(
+  result: GeneratedConnectionCheck,
+): ConnectionCheckResult {
+  return {
+    checkedAt: result.checkedAt,
+    detail: result.detail || "未返回检测详情",
+    online: Boolean(result.online),
+  }
 }
 
 export async function listAgentConversations(keyword?: string) {
-  return unwrap<AgentConversationSummary[]>(
-    AXIOS_INSTANCE.get("/api/admin/agent/conversations", {
-      params: keyword ? { keyword } : undefined,
-    }),
+  const payload = await agentDebugApi.listAgentConversations(
+    keyword ? { keyword } : undefined,
   )
+  return unwrapGenerated(payload, [])
+    .filter((conversation) => conversation.id != null)
+    .map(normalizeConversationSummary)
 }
 
 export async function getAgentConversationDetail(id: number) {
-  return unwrap<AgentConversationDetail>(
-    AXIOS_INSTANCE.get("/api/admin/agent/conversation/detail", {
-      params: { id },
-    }),
-  )
+  const payload = await agentDebugApi.getAgentConversationDetail({ id })
+  return normalizeConversationDetail(unwrapGenerated(payload, {}))
 }
 
 export async function createAgentConversation(model?: string) {
-  return unwrap<AgentConversationSummary>(
-    AXIOS_INSTANCE.post("/api/admin/agent/conversation/create", {
-      model: model || undefined,
-    }),
-  )
+  const payload = await agentDebugApi.createAgentConversation({
+    model: model || undefined,
+  })
+  const conversation = unwrapGenerated(payload, {})
+  if (conversation.id == null) {
+    throw new Error("创建会话失败")
+  }
+  return normalizeConversationSummary(conversation)
 }
 
 export async function deleteAgentConversation(id: number) {
-  await unwrap<void>(
-    AXIOS_INSTANCE.post("/api/admin/agent/conversation/delete", { id }),
-  )
+  const payload = await agentDebugApi.deleteAgentConversation({ id })
+  unwrapGenerated(payload, undefined)
 }
 
 export async function checkAgentConnection(payload: ConnectionPayload) {
-  return unwrap<ConnectionCheckResult>(
-    AXIOS_INSTANCE.post("/api/admin/agent/connection/check", payload),
-  )
+  const result = await agentDebugApi.checkAgentConnection(payload)
+  return normalizeConnectionCheck(unwrapGenerated(result, {}))
 }
 
 export async function listAgentModels(payload: ConnectionPayload) {
-  return unwrap<ModelOption[]>(
-    AXIOS_INSTANCE.post("/api/admin/agent/connection/models", payload),
-  )
+  const result = await agentDebugApi.listAgentModels(payload)
+  return unwrapGenerated(result, [])
+    .map(normalizeModel)
+    .filter((model): model is ModelOption => model != null)
 }
 
 function normalizeToolCallDeltas(
