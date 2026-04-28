@@ -80,6 +80,7 @@
 - [DESIGN_CREDIT_SYSTEM.md](./DESIGN_CREDIT_SYSTEM.md) — 积分系统与CDK激活码：积分充值/消费/退款、CDK批量生成与作废、前后台积分管理
 - [DESIGN_ADMIN_AGENT_DEBUG_CONSOLE.md](./DESIGN_ADMIN_AGENT_DEBUG_CONSOLE.md) — 后台 Agent 调试台集成方案：Hermes 代理、会话持久化、左侧抽屉式会话栏与 admin 页面接入
 - [DESIGN_ADMIN_AGENT_MANAGEMENT.md](./DESIGN_ADMIN_AGENT_MANAGEMENT.md) — 后台 Agent 管理方案：Hermes Agent 实例管理、集群概览、API Key 加密存储与调试台实例选择改造
+- [DESIGN_LLM_MODEL_CENTER_AND_PLAYGROUND.md](./DESIGN_LLM_MODEL_CENTER_AND_PLAYGROUND.md) — 大模型管理与通用 Playground 方案：模型配置中心、协议抽象、自动发现、admin/web 双端使用与本地会话式聊天页
 
 ---
 
