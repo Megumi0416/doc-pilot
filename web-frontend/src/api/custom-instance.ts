@@ -18,6 +18,12 @@ export const AXIOS_INSTANCE = Axios.create({
 
 AXIOS_INSTANCE.interceptors.request.use(
   (config: InternalAxiosRequestConfig) => {
+    if (typeof FormData !== 'undefined' && config.data instanceof FormData && config.headers) {
+      config.headers.delete?.('Content-Type')
+      config.headers.delete?.('content-type')
+      config.headers.set?.('Content-Type', undefined)
+    }
+
     const session = getAuthSession()
     if (session?.accessToken && config.headers && !config.headers.Authorization) {
       config.headers.Authorization = `Bearer ${session.accessToken}`
