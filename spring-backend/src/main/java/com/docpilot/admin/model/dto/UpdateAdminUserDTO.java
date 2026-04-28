@@ -1,11 +1,16 @@
 package com.docpilot.admin.model.dto;
 
 import io.swagger.v3.oas.annotations.media.Schema;
+import jakarta.validation.constraints.NotNull;
 import lombok.Data;
 
 @Schema(description = "更新用户DTO")
 @Data
 public class UpdateAdminUserDTO {
+
+    @NotNull(message = "用户ID不能为空")
+    @Schema(description = "用户ID")
+    private Long id;
 
     @Schema(description = "昵称", example = "管理员")
     private String nickname;

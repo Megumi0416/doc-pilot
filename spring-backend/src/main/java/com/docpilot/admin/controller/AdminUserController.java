@@ -42,9 +42,9 @@ public class AdminUserController {
         return R.ok(voPage);
     }
 
-    @GetMapping("/{id:\\d+}")
+    @GetMapping("/detail")
     @Operation(operationId = "getUserDetail", summary = "用户详情", description = "获取单个用户详情")
-    public R<AdminUserVO> getDetail(@PathVariable("id") Long id) {
+    public R<AdminUserVO> getDetail(@RequestParam("id") Long id) {
         AdminUser user = adminUserService.getUserById(id);
         if (user == null) {
             return R.error(ResultCode.NOT_FOUND, "用户不存在");
@@ -59,26 +59,23 @@ public class AdminUserController {
         return R.ok(convertToVO(user));
     }
 
-    @PutMapping("/{id:\\d+}")
+    @PostMapping("/update")
     @Operation(operationId = "updateUser", summary = "更新用户", description = "更新用户信息")
-    public R<AdminUserVO> update(
-        @PathVariable("id") Long id,
-        @RequestBody @Valid UpdateAdminUserDTO dto
-    ) {
-        AdminUser user = adminUserService.updateUser(id, dto);
+    public R<AdminUserVO> update(@RequestBody @Valid UpdateAdminUserDTO dto) {
+        AdminUser user = adminUserService.updateUser(dto.getId(), dto);
         return R.ok(convertToVO(user));
     }
 
-    @DeleteMapping("/{id:\\d+}")
+    @PostMapping("/delete")
     @Operation(operationId = "deleteUser", summary = "删除用户", description = "删除单个用户")
-    public R<Void> delete(@PathVariable("id") Long id) {
+    public R<Void> delete(@RequestParam("id") Long id) {
         adminUserService.deleteUser(id);
         return R.ok();
     }
 
-    @DeleteMapping
+    @PostMapping("/batch-delete")
     @Operation(operationId = "deleteUsersBatch", summary = "批量删除用户", description = "批量删除用户")
-    public R<Void> deleteBatch(@RequestParam("ids") List<Long> ids) {
+    public R<Void> deleteBatch(@RequestBody List<Long> ids) {
         if (ids == null || ids.isEmpty()) {
             return R.error(ResultCode.PARAM_ERROR, "用户ID列表不能为空");
         }
