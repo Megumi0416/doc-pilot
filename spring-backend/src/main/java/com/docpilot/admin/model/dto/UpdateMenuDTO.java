@@ -1,11 +1,16 @@
 package com.docpilot.admin.model.dto;
 
 import io.swagger.v3.oas.annotations.media.Schema;
+import jakarta.validation.constraints.NotNull;
 import lombok.Data;
 
 @Data
 @Schema(description = "更新菜单请求")
 public class UpdateMenuDTO {
+
+    @NotNull(message = "菜单ID不能为空")
+    @Schema(description = "菜单ID", example = "1")
+    private Long id;
 
     @Schema(description = "菜单名称", example = "用户管理")
     private String name;

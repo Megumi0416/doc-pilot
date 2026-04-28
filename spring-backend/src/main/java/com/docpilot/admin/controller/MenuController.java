@@ -35,9 +35,9 @@ public class MenuController {
         return R.ok(menuService.getUserMenuTree(SecurityUtils.getCurrentUserId()));
     }
 
-    @GetMapping("/{id:\\d+}")
+    @GetMapping("/detail")
     @Operation(operationId = "getMenuDetail", summary = "菜单详情", description = "获取菜单详情")
-    public R<MenuVO> getDetail(@PathVariable("id") Long id) {
+    public R<MenuVO> getDetail(@RequestParam("id") Long id) {
         return R.ok(menuService.getMenuById(id));
     }
 
@@ -48,25 +48,24 @@ public class MenuController {
         return R.ok();
     }
 
-    @PutMapping("/{id:\\d+}")
+    @PostMapping("/update")
     @Operation(operationId = "updateMenu", summary = "更新菜单", description = "更新菜单信息")
-    public R<Void> update(@PathVariable("id") Long id, @RequestBody @Valid UpdateMenuDTO dto) {
-        menuService.updateMenu(id, dto);
+    public R<Void> update(@RequestBody @Valid UpdateMenuDTO dto) {
+        menuService.updateMenu(dto.getId(), dto);
         return R.ok();
     }
 
-    @DeleteMapping("/{id:\\d+}")
+    @PostMapping("/delete")
     @Operation(operationId = "deleteMenu", summary = "删除菜单", description = "删除菜单及其子菜单")
-    public R<Void> delete(@PathVariable("id") Long id) {
+    public R<Void> delete(@RequestParam("id") Long id) {
         menuService.deleteMenu(id);
         return R.ok();
     }
 
-    @PutMapping("/sort")
+    @PostMapping("/sort")
     @Operation(operationId = "sortMenus", summary = "批量排序菜单", description = "批量更新菜单排序值")
     public R<Void> sort(@RequestBody @Valid SortMenuDTO dto) {
         menuService.sortMenus(dto.getItems());
         return R.ok();
     }
 }
-
