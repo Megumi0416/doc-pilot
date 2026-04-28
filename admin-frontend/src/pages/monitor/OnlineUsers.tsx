@@ -65,7 +65,7 @@ export default function OnlineUsers() {
     if (!kickTarget?.userId) return
     setKicking(true)
     try {
-      const res = await onlineApi.forceUserOffline(kickTarget.userId)
+      const res = await onlineApi.forceUserOffline({ userId: kickTarget.userId })
       if (res.code === 200) {
         toast({ title: `已将 ${kickTarget.username} 强制下线` })
         const kicked = kickTarget
