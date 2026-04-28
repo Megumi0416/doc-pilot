@@ -48,6 +48,7 @@ export * from './deleteNoticeParams';
 export * from './deleteRoleParams';
 export * from './deleteUserParams';
 export * from './fileUploadVO';
+export * from './forceUserOfflineParams';
 export * from './frontUserDetailVO';
 export * from './frontUserOAuthBindingVO';
 export * from './frontUserVO';
