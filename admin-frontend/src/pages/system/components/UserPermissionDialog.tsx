@@ -62,7 +62,7 @@ export default function UserPermissionDialog({ open, onOpenChange, userId, usern
     if (!userId) return
     setLoading(true)
     try {
-      const res = await permApi.getUserPermissions(userId)
+      const res = await permApi.getUserPermissions({ userId })
       if (res.code === 200 && res.data) {
         setData(res.data)
         setExpandedGroups(new Set(res.data.groups?.map(g => g.groupKey!).filter(Boolean) || []))
@@ -98,7 +98,7 @@ export default function UserPermissionDialog({ open, onOpenChange, userId, usern
         .filter(o => o.permissionId !== permId)
         .map(o => ({ permissionId: o.permissionId!, effect: o.effect! }))
       currentOverrides.push({ permissionId: permId, effect: editingEffect })
-      await permApi.syncUserOverrides(userId, { overrides: currentOverrides })
+      await permApi.syncUserOverrides({ userId, overrides: currentOverrides })
       toast({ title: '覆盖设置成功' })
       setEditingPermId(null)
       fetchData()
@@ -110,7 +110,7 @@ export default function UserPermissionDialog({ open, onOpenChange, userId, usern
   const handleDeleteOverride = async (overrideId: number) => {
     if (!userId) return
     try {
-      await permApi.removeUserPermissionOverride(userId, overrideId)
+      await permApi.removeUserPermissionOverride({ userId, overrideId })
       toast({ title: '覆盖已删除' })
       fetchData()
     } catch {

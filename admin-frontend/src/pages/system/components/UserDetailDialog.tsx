@@ -75,8 +75,8 @@ export default function UserDetailDialog({ open, onOpenChange, userId, username 
     setLoading(true)
     try {
       const [menuRes, permRes] = await Promise.all([
-        permApi.getUserMenuOverview(userId),
-        permApi.getUserPermissions(userId),
+        permApi.getUserMenuOverview({ userId }),
+        permApi.getUserPermissions({ userId }),
       ])
       if (menuRes.code === 200 && menuRes.data) {
         setMenuData(menuRes.data)

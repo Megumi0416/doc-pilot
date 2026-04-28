@@ -175,7 +175,7 @@ export default function UserManagement() {
     try {
       const [rolesRes, userRolesRes] = await Promise.all([
         rolesApi.listRoles({ pageNum: 1, pageSize: 100 }),
-        permApi.getUserRoles(user.id),
+        permApi.getUserRoles({ userId: user.id }),
       ])
       if (rolesRes.code === 200 && rolesRes.data) setAllRoles(rolesRes.data.records || [])
       if (userRolesRes.code === 200 && userRolesRes.data) {
@@ -201,7 +201,7 @@ export default function UserManagement() {
     if (!currentUserId) return
     setRoleLoading(true)
     try {
-      const res = await permApi.syncUserRoles(currentUserId, { roleIds: Array.from(userRoleIds) })
+      const res = await permApi.syncUserRoles({ userId: currentUserId, roleIds: Array.from(userRoleIds) })
       if (res.code === 200) { toast({ title: '角色分配成功' }); setRoleDialogOpen(false) }
       else toast({ title: '分配失败', description: res.message, variant: 'destructive' })
     } catch {
