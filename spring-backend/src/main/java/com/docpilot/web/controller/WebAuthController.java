@@ -31,7 +31,7 @@ public class WebAuthController {
         return R.ok(webAuthService.getCurrentUser());
     }
 
-    @PutMapping("/me")
+    @PostMapping("/update-profile")
     @Operation(operationId = "updateCurrentWebUser", summary = "修改当前前台用户基本信息")
     public R updateCurrentUser(@RequestBody @Valid WebUserProfileUpdateDTO webUserProfileUpdateDTO){
         webAuthService.updateCurrentUser(webUserProfileUpdateDTO);
