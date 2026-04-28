@@ -14,6 +14,20 @@ type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
 
   export const getSystemConfig = () => {
 /**
+ * 批量更新系统配置项
+ * @summary 批量更新配置
+ */
+const updateSystemConfigs = (
+    updateSystemConfigDTO: BodyType<UpdateSystemConfigDTO>,
+ options?: SecondParameter<typeof customInstance<RVoid>>,) => {
+      return customInstance<RVoid>(
+      {url: `/api/admin/system-config/update`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: updateSystemConfigDTO
+    },
+      options);
+    }
+  /**
  * 按分组返回所有系统配置项
  * @summary 查询所有配置
  */
@@ -22,20 +36,6 @@ const listSystemConfigs = (
  options?: SecondParameter<typeof customInstance<RListSystemConfigGroupVO>>,) => {
       return customInstance<RListSystemConfigGroupVO>(
       {url: `/api/admin/system-config`, method: 'GET'
-    },
-      options);
-    }
-  /**
- * 批量更新系统配置项
- * @summary 批量更新配置
- */
-const updateSystemConfigs = (
-    updateSystemConfigDTO: BodyType<UpdateSystemConfigDTO>,
- options?: SecondParameter<typeof customInstance<RVoid>>,) => {
-      return customInstance<RVoid>(
-      {url: `/api/admin/system-config`, method: 'PUT',
-      headers: {'Content-Type': 'application/json', },
-      data: updateSystemConfigDTO
     },
       options);
     }
@@ -51,7 +51,7 @@ const getPublicConfigs = (
     },
       options);
     }
-  return {listSystemConfigs,updateSystemConfigs,getPublicConfigs}};
-export type ListSystemConfigsResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getSystemConfig>['listSystemConfigs']>>>
+  return {updateSystemConfigs,listSystemConfigs,getPublicConfigs}};
 export type UpdateSystemConfigsResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getSystemConfig>['updateSystemConfigs']>>>
+export type ListSystemConfigsResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getSystemConfig>['listSystemConfigs']>>>
 export type GetPublicConfigsResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getSystemConfig>['getPublicConfigs']>>>
