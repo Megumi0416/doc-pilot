@@ -307,15 +307,14 @@ function handleToolProgressChunk(
   })
 }
 
-function handleAgentErrorChunk(
-  payload: Record<string, unknown>,
-  callbacks: StreamCallbacks,
-): void {
+function readPayloadErrorMessage(payload: Record<string, unknown>): string {
+  const errorRecord = readRecord(payload.error)
   const message =
+    readString(errorRecord?.message) ||
     readString(payload.message) ||
     readString(payload.error) ||
-    "Agent 请求失败"
-  callbacks.onError?.(message)
+    readString(payload.detail)
+  return message
 }
 
 async function extractFetchError(response: Response): Promise<string> {
@@ -388,7 +387,7 @@ export async function streamAgentChat(
       }
 
       if (parsed.data === "[DONE]") {
-        await reader.cancel().catch(() => undefined)
+        void reader.cancel().catch(() => undefined)
         return
       }
 
@@ -396,9 +395,18 @@ export async function streamAgentChat(
         const jsonPayload = JSON.parse(parsed.data) as Record<string, unknown>
 
         if (parsed.eventName === "agent.error") {
-          handleAgentErrorChunk(jsonPayload, callbacks)
-          continue
+          callbacks.onError?.(readPayloadErrorMessage(jsonPayload) || "Agent 请求失败")
+          void reader.cancel().catch(() => undefined)
+          return
         }
+
+        const payloadError = readPayloadErrorMessage(jsonPayload)
+        if (payloadError) {
+          callbacks.onError?.(payloadError)
+          void reader.cancel().catch(() => undefined)
+          return
+        }
+
         if (parsed.eventName === "hermes.tool.progress") {
           handleToolProgressChunk(jsonPayload, callbacks)
           continue

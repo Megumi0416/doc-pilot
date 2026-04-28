@@ -399,7 +399,8 @@ public class AgentDebugServiceImpl implements AgentDebugService {
         payload.put("message", message == null || message.isBlank() ? "Agent 请求失败" : message);
         try {
             String event = "event: agent.error\n"
-                + "data: " + objectMapper.writeValueAsString(payload) + "\n\n";
+                + "data: " + objectMapper.writeValueAsString(payload) + "\n\n"
+                + "data: [DONE]\n\n";
             outputStream.write(event.getBytes(StandardCharsets.UTF_8));
             outputStream.flush();
         } catch (IOException ignored) {
