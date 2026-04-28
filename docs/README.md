@@ -57,6 +57,7 @@
 
 > 记录功能升级的规划、变更内容、迁移方案等。
 
+- [UPDATE_ADMIN_API_METHOD_AND_PATH_NORMALIZATION.md](./UPDATE_ADMIN_API_METHOD_AND_PATH_NORMALIZATION.md) — admin 后端接口规范整改方案：仅处理 `/api/admin/**`，分模块推进 GET/POST 收敛、移除路径参数、细粒度 commit 与 generate/sync 协作流程
 - [UPDATE_NOTIFICATION_AND_MONITOR_SYSTEM.md](./UPDATE_NOTIFICATION_AND_MONITOR_SYSTEM.md) — 通知公告及系统监控功能：后端接口设计、前端页面规划、实施步骤
 - [UPDATE_MINIO_FILE_STORAGE.md](./UPDATE_MINIO_FILE_STORAGE.md) — MinIO 对象存储集成：文件上传、头像管理、桶存储后台管理
 - [UPDATE_FRONTEND_PREFERENCES.md](./UPDATE_FRONTEND_PREFERENCES.md) — 前端偏好设置：主题/通知/布局偏好、通知已读管理
