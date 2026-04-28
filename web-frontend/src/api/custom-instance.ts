@@ -132,9 +132,20 @@ export const customInstance = <T>(
   options?: AxiosRequestConfig,
 ): Promise<T> => {
   const { responseType, ...restConfig } = config
-  return AXIOS_INSTANCE({
+  const mergedConfig: AxiosRequestConfig = {
     ...restConfig,
     ...options,
+  }
+
+  // Let the browser set the multipart boundary automatically for FormData uploads.
+  if (typeof FormData !== 'undefined' && mergedConfig.data instanceof FormData) {
+    if (mergedConfig.headers && 'Content-Type' in mergedConfig.headers) {
+      delete (mergedConfig.headers as Record<string, unknown>)['Content-Type']
+    }
+  }
+
+  return AXIOS_INSTANCE({
+    ...mergedConfig,
   }).then(({ data }) => data)
 }
 
