@@ -14,24 +14,13 @@ type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
 
   export const getWebAuth = () => {
 /**
- * @summary 获取当前前台用户信息
- */
-const getCurrentWebUser = (
-
- options?: SecondParameter<typeof customInstance<RWebUserVO>>,) => {
-      return customInstance<RWebUserVO>(
-      {url: `/api/v1/auth/me`, method: 'GET'
-    },
-      options);
-    }
-  /**
  * @summary 修改当前前台用户基本信息
  */
 const updateCurrentWebUser = (
     webUserProfileUpdateDTO: BodyType<WebUserProfileUpdateDTO>,
  options?: SecondParameter<typeof customInstance<R>>,) => {
       return customInstance<R>(
-      {url: `/api/v1/auth/me`, method: 'PUT',
+      {url: `/api/v1/auth/update-profile`, method: 'POST',
       headers: {'Content-Type': 'application/json', },
       data: webUserProfileUpdateDTO
     },
@@ -48,7 +37,18 @@ const logoutWebUser = (
     },
       options);
     }
-  return {getCurrentWebUser,updateCurrentWebUser,logoutWebUser}};
-export type GetCurrentWebUserResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getWebAuth>['getCurrentWebUser']>>>
+  /**
+ * @summary 获取当前前台用户信息
+ */
+const getCurrentWebUser = (
+
+ options?: SecondParameter<typeof customInstance<RWebUserVO>>,) => {
+      return customInstance<RWebUserVO>(
+      {url: `/api/v1/auth/me`, method: 'GET'
+    },
+      options);
+    }
+  return {updateCurrentWebUser,logoutWebUser,getCurrentWebUser}};
 export type UpdateCurrentWebUserResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getWebAuth>['updateCurrentWebUser']>>>
 export type LogoutWebUserResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getWebAuth>['logoutWebUser']>>>
+export type GetCurrentWebUserResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getWebAuth>['getCurrentWebUser']>>>
