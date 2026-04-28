@@ -1,4 +1,5 @@
 import type {
+  GetPermissionDetailParams,
   ListPermissionsParams,
   RListPermissionGroupVO,
   RPagePermissionBaseVO,
@@ -26,18 +27,6 @@ const listPermissions = (
       options);
     }
   /**
- * 获取单个权限详情
- * @summary 权限详情
- */
-const getPermissionDetail = (
-    id: number,
- options?: SecondParameter<typeof customInstance<RPermissionBaseVO>>,) => {
-      return customInstance<RPermissionBaseVO>(
-      {url: `/api/admin/permissions/${id}`, method: 'GET'
-    },
-      options);
-    }
-  /**
  * 获取所有权限分组（用于角色分配选择）
  * @summary 权限分组列表
  */
@@ -49,7 +38,20 @@ const getPermissionGroups = (
     },
       options);
     }
-  return {listPermissions,getPermissionDetail,getPermissionGroups}};
+  /**
+ * 获取单个权限详情
+ * @summary 权限详情
+ */
+const getPermissionDetail = (
+    params: GetPermissionDetailParams,
+ options?: SecondParameter<typeof customInstance<RPermissionBaseVO>>,) => {
+      return customInstance<RPermissionBaseVO>(
+      {url: `/api/admin/permissions/detail`, method: 'GET',
+        params
+    },
+      options);
+    }
+  return {listPermissions,getPermissionGroups,getPermissionDetail}};
 export type ListPermissionsResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getPermissions>['listPermissions']>>>
-export type GetPermissionDetailResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getPermissions>['getPermissionDetail']>>>
 export type GetPermissionGroupsResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getPermissions>['getPermissionGroups']>>>
+export type GetPermissionDetailResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getPermissions>['getPermissionDetail']>>>

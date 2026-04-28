@@ -54,6 +54,7 @@ export * from './getAgentConversationDetailParams';
 export * from './getAgentInstanceDetailParams';
 export * from './getCdkDetailParams';
 export * from './getMenuDetailParams';
+export * from './getPermissionDetailParams';
 export * from './getRoleDetailParams';
 export * from './getRoleMenusParams';
 export * from './getRolePermissionsParams';
