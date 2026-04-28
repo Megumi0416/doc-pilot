@@ -16,7 +16,7 @@ import { Badge } from '@/components/ui/badge'
 import { useToast } from '@/hooks/use-toast'
 import { Plus, Search, RefreshCw, Pencil, Trash2, Send, Undo2, Pin } from 'lucide-react'
 import { getNotices } from '@/api/generated/notices/notices'
-import type { AdminNotice } from '@/api/generated/model'
+import type { AdminNotice, UpdateNoticeDTO } from '@/api/generated/model'
 import { TableSkeleton } from '@/components/skeletons'
 
 const MDEditor = lazy(() => import('@uiw/react-md-editor'))
@@ -99,7 +99,8 @@ export default function NoticeManagement() {
     setFormLoading(true)
     try {
       if (editingId) {
-        const res = await noticesApi.updateNotice(editingId, form)
+        const updateData: UpdateNoticeDTO = { id: editingId, ...form }
+        const res = await noticesApi.updateNotice(updateData)
         if (res.code === 200) { toast({ title: '更新成功' }); setDialogOpen(false); fetchNotices() }
         else toast({ title: '更新失败', description: res.message, variant: 'destructive' })
       } else {
@@ -118,7 +119,7 @@ export default function NoticeManagement() {
     if (!deletingId) return
     setDeleteLoading(true)
     try {
-      const res = await noticesApi.deleteNotice(deletingId)
+      const res = await noticesApi.deleteNotice({ id: deletingId })
       if (res.code === 200) { toast({ title: '删除成功' }); setDeleteOpen(false); fetchNotices() }
       else toast({ title: '删除失败', description: res.message, variant: 'destructive' })
     } catch {
@@ -130,7 +131,7 @@ export default function NoticeManagement() {
 
   const handlePublish = async (id: number) => {
     try {
-      const res = await noticesApi.publishNotice(id)
+      const res = await noticesApi.publishNotice({ id })
       if (res.code === 200) { toast({ title: '发布成功' }); fetchNotices() }
       else toast({ title: '发布失败', description: res.message, variant: 'destructive' })
     } catch { toast({ title: '发布失败', variant: 'destructive' }) }
@@ -138,7 +139,7 @@ export default function NoticeManagement() {
 
   const handleWithdraw = async (id: number) => {
     try {
-      const res = await noticesApi.withdrawNotice(id)
+      const res = await noticesApi.withdrawNotice({ id })
       if (res.code === 200) { toast({ title: '撤回成功' }); fetchNotices() }
       else toast({ title: '撤回失败', description: res.message, variant: 'destructive' })
     } catch { toast({ title: '撤回失败', variant: 'destructive' }) }
@@ -146,7 +147,7 @@ export default function NoticeManagement() {
 
   const handleToggleTop = async (id: number) => {
     try {
-      const res = await noticesApi.toggleNoticeTop(id)
+      const res = await noticesApi.toggleNoticeTop({ id })
       if (res.code === 200) { toast({ title: '操作成功' }); fetchNotices() }
       else toast({ title: '操作失败', description: res.message, variant: 'destructive' })
     } catch { toast({ title: '操作失败', variant: 'destructive' }) }
