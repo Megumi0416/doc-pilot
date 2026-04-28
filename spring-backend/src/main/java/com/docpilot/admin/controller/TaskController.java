@@ -35,10 +35,10 @@ public class TaskController {
         ));
     }
 
-    @PutMapping("/configs/{id:\\d+}")
+    @PostMapping("/configs/update")
     @Operation(operationId = "updateTaskConfig", summary = "修改任务配置", description = "修改Cron表达式或启用状态（实时生效）")
-    public R<Void> updateConfig(@PathVariable("id") Long id, @RequestBody @Valid UpdateTaskConfigDTO dto) {
-        AdminTaskConfig config = taskConfigMapper.selectById(id);
+    public R<Void> updateConfig(@RequestBody @Valid UpdateTaskConfigDTO dto) {
+        AdminTaskConfig config = taskConfigMapper.selectById(dto.getId());
         if (config == null) return R.error(404, "任务不存在");
         if (dto.getCronExpression() != null) config.setCronExpression(dto.getCronExpression());
         if (dto.getEnabled() != null) config.setEnabled(dto.getEnabled());
@@ -47,9 +47,9 @@ public class TaskController {
         return R.ok();
     }
 
-    @PostMapping("/{taskName}/run")
+    @PostMapping("/run")
     @Operation(operationId = "runTaskManually", summary = "手动触发任务", description = "立即执行指定任务")
-    public R<Void> runManually(@PathVariable("taskName") String taskName) {
+    public R<Void> runManually(@RequestParam("taskName") String taskName) {
         taskExecutorService.execute(taskName);
         return R.ok();
     }
@@ -70,9 +70,9 @@ public class TaskController {
         return R.ok(taskLogMapper.selectPage(page, query));
     }
 
-    @GetMapping("/logs/{id:\\d+}")
+    @GetMapping("/logs/detail")
     @Operation(operationId = "getTaskLogDetail", summary = "任务日志详情", description = "获取单条任务执行日志详情")
-    public R<AdminTaskLog> getLogDetail(@PathVariable("id") Long id) {
+    public R<AdminTaskLog> getLogDetail(@RequestParam("id") Long id) {
         return R.ok(taskLogMapper.selectById(id));
     }
 }
