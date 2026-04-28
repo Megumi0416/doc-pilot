@@ -1,4 +1,5 @@
 import type {
+  GetOperationLogDetailParams,
   ListOperationLogsParams,
   RAdminOperationLog,
   RPageAdminOperationLog
@@ -29,10 +30,11 @@ const listOperationLogs = (
  * @summary 操作日志详情
  */
 const getOperationLogDetail = (
-    id: number,
+    params: GetOperationLogDetailParams,
  options?: SecondParameter<typeof customInstance<RAdminOperationLog>>,) => {
       return customInstance<RAdminOperationLog>(
-      {url: `/api/admin/logs/operation/${id}`, method: 'GET'
+      {url: `/api/admin/logs/operation/detail`, method: 'GET',
+        params
     },
       options);
     }

@@ -1,4 +1,5 @@
 import type {
+  GetApiLogDetailParams,
   ListApiLogsParams,
   RAdminApiLog,
   RPageAdminApiLog
@@ -29,10 +30,11 @@ const listApiLogs = (
  * @summary API日志详情
  */
 const getApiLogDetail = (
-    id: number,
+    params: GetApiLogDetailParams,
  options?: SecondParameter<typeof customInstance<RAdminApiLog>>,) => {
       return customInstance<RAdminApiLog>(
-      {url: `/api/admin/logs/api/${id}`, method: 'GET'
+      {url: `/api/admin/logs/api/detail`, method: 'GET',
+        params
     },
       options);
     }

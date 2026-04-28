@@ -1,4 +1,5 @@
 import type {
+  GetLoginLogDetailParams,
   ListLoginLogsParams,
   RAdminLoginLog,
   RPageAdminLoginLog
@@ -29,10 +30,11 @@ const listLoginLogs = (
  * @summary 登录日志详情
  */
 const getLoginLogDetail = (
-    id: number,
+    params: GetLoginLogDetailParams,
  options?: SecondParameter<typeof customInstance<RAdminLoginLog>>,) => {
       return customInstance<RAdminLoginLog>(
-      {url: `/api/admin/logs/login/${id}`, method: 'GET'
+      {url: `/api/admin/logs/login/detail`, method: 'GET',
+        params
     },
       options);
     }

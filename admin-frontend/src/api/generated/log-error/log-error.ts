@@ -1,4 +1,5 @@
 import type {
+  GetErrorLogDetailParams,
   ListErrorLogsParams,
   RAdminErrorLog,
   RPageAdminErrorLog
@@ -29,10 +30,11 @@ const listErrorLogs = (
  * @summary 异常日志详情
  */
 const getErrorLogDetail = (
-    id: number,
+    params: GetErrorLogDetailParams,
  options?: SecondParameter<typeof customInstance<RAdminErrorLog>>,) => {
       return customInstance<RAdminErrorLog>(
-      {url: `/api/admin/logs/error/${id}`, method: 'GET'
+      {url: `/api/admin/logs/error/detail`, method: 'GET',
+        params
     },
       options);
     }
