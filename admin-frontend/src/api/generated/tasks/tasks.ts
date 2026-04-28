@@ -1,9 +1,11 @@
 import type {
+  GetTaskLogDetailParams,
   ListTaskLogsParams,
   RAdminTaskLog,
   RListAdminTaskConfig,
   RPageAdminTaskLog,
   RVoid,
+  RunTaskManuallyParams,
   UpdateTaskConfigDTO
 } from '../model';
 
@@ -16,29 +18,29 @@ type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
 
   export const getTasks = () => {
 /**
- * 修改Cron表达式或启用状态（实时生效）
- * @summary 修改任务配置
- */
-const updateTaskConfig = (
-    id: number,
-    updateTaskConfigDTO: BodyType<UpdateTaskConfigDTO>,
- options?: SecondParameter<typeof customInstance<RVoid>>,) => {
-      return customInstance<RVoid>(
-      {url: `/api/admin/tasks/configs/${id}`, method: 'PUT',
-      headers: {'Content-Type': 'application/json', },
-      data: updateTaskConfigDTO
-    },
-      options);
-    }
-  /**
  * 立即执行指定任务
  * @summary 手动触发任务
  */
 const runTaskManually = (
-    taskName: string,
+    params: RunTaskManuallyParams,
  options?: SecondParameter<typeof customInstance<RVoid>>,) => {
       return customInstance<RVoid>(
-      {url: `/api/admin/tasks/${taskName}/run`, method: 'POST'
+      {url: `/api/admin/tasks/run`, method: 'POST',
+        params
+    },
+      options);
+    }
+  /**
+ * 修改Cron表达式或启用状态（实时生效）
+ * @summary 修改任务配置
+ */
+const updateTaskConfig = (
+    updateTaskConfigDTO: BodyType<UpdateTaskConfigDTO>,
+ options?: SecondParameter<typeof customInstance<RVoid>>,) => {
+      return customInstance<RVoid>(
+      {url: `/api/admin/tasks/configs/update`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: updateTaskConfigDTO
     },
       options);
     }
@@ -60,10 +62,11 @@ const listTaskLogs = (
  * @summary 任务日志详情
  */
 const getTaskLogDetail = (
-    id: number,
+    params: GetTaskLogDetailParams,
  options?: SecondParameter<typeof customInstance<RAdminTaskLog>>,) => {
       return customInstance<RAdminTaskLog>(
-      {url: `/api/admin/tasks/logs/${id}`, method: 'GET'
+      {url: `/api/admin/tasks/logs/detail`, method: 'GET',
+        params
     },
       options);
     }
@@ -79,9 +82,9 @@ const listTaskConfigs = (
     },
       options);
     }
-  return {updateTaskConfig,runTaskManually,listTaskLogs,getTaskLogDetail,listTaskConfigs}};
-export type UpdateTaskConfigResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getTasks>['updateTaskConfig']>>>
+  return {runTaskManually,updateTaskConfig,listTaskLogs,getTaskLogDetail,listTaskConfigs}};
 export type RunTaskManuallyResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getTasks>['runTaskManually']>>>
+export type UpdateTaskConfigResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getTasks>['updateTaskConfig']>>>
 export type ListTaskLogsResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getTasks>['listTaskLogs']>>>
 export type GetTaskLogDetailResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getTasks>['getTaskLogDetail']>>>
 export type ListTaskConfigsResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getTasks>['listTaskConfigs']>>>
