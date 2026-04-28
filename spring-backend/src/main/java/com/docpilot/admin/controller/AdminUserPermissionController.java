@@ -30,15 +30,15 @@ public class AdminUserPermissionController {
     private final MenuService menuService;
     private final AdminUserMapper userMapper;
 
-    @GetMapping("/{id}/roles")
+    @GetMapping("/roles")
     @Operation(operationId = "getUserRoles", summary = "获取用户角色", description = "获取用户的角色列表")
-    public R<List<RoleBaseVO>> getUserRoles(@PathVariable("id") Long id) {
-        AdminUser user = userMapper.selectById(id);
+    public R<List<RoleBaseVO>> getUserRoles(@RequestParam("userId") Long userId) {
+        AdminUser user = userMapper.selectById(userId);
         if (user == null) {
             return R.error(ResultCode.NOT_FOUND, "用户不存在");
         }
 
-        List<AdminRole> roles = rbacService.getUserRoles(id);
+        List<AdminRole> roles = rbacService.getUserRoles(userId);
         List<RoleBaseVO> voList = roles.stream()
             .map(role -> {
                 RoleBaseVO vo = new RoleBaseVO();
@@ -55,69 +55,63 @@ public class AdminUserPermissionController {
         return R.ok(voList);
     }
 
-    @PostMapping("/{id}/roles")
+    @PostMapping("/roles")
     @Operation(operationId = "syncUserRoles", summary = "同步用户角色", description = "同步用户角色（全量替换，传入的为最终角色列表）")
-    public R<Void> assignUserRoles(
-        @PathVariable("id") Long id,
-        @RequestBody @Valid AssignRolesDTO dto
-    ) {
-        AdminUser user = userMapper.selectById(id);
+    public R<Void> assignUserRoles(@RequestBody @Valid AssignRolesDTO dto) {
+        AdminUser user = userMapper.selectById(dto.getUserId());
         if (user == null) {
             return R.error(ResultCode.NOT_FOUND, "用户不存在");
         }
-        rbacService.syncUserRoles(id, dto.getRoleIds());
+        rbacService.syncUserRoles(dto.getUserId(), dto.getRoleIds());
         return R.ok();
     }
 
-    @GetMapping("/{id}/menus")
+    @GetMapping("/menus")
     @Operation(operationId = "getUserMenuOverview", summary = "用户菜单总览", description = "获取用户所有菜单的完整视图（含来源、目录覆盖状态）")
-    public R<UserMenuOverviewVO> getUserMenuOverview(@PathVariable("id") Long id) {
-        AdminUser user = userMapper.selectById(id);
+    public R<UserMenuOverviewVO> getUserMenuOverview(@RequestParam("userId") Long userId) {
+        AdminUser user = userMapper.selectById(userId);
         if (user == null) {
             return R.error(ResultCode.NOT_FOUND, "用户不存在");
         }
-        return R.ok(menuService.getUserMenuOverview(id));
+        return R.ok(menuService.getUserMenuOverview(userId));
     }
 
-    @GetMapping("/{id}/permissions")
+    @GetMapping("/permissions")
     @Operation(operationId = "getUserPermissions", summary = "用户权限总览", description = "获取用户所有权限的完整视图（含来源、覆盖状态、操作ID）")
-    public R<UserPermissionOverviewVO> getUserPermissions(@PathVariable("id") Long id) {
-        AdminUser user = userMapper.selectById(id);
+    public R<UserPermissionOverviewVO> getUserPermissions(@RequestParam("userId") Long userId) {
+        AdminUser user = userMapper.selectById(userId);
         if (user == null) {
             return R.error(ResultCode.NOT_FOUND, "用户不存在");
         }
-        UserPermissionOverviewVO overview = rbacService.getUserPermissionOverview(id);
+        UserPermissionOverviewVO overview = rbacService.getUserPermissionOverview(userId);
         return R.ok(overview);
     }
 
-    @PutMapping("/{id}/permission-overrides")
+    @PostMapping("/permission-overrides")
     @Operation(operationId = "syncUserOverrides", summary = "同步用户权限覆盖", description = "同步用户权限覆盖（对比差异，批量增删改）")
-    public R<Void> syncUserOverrides(
-        @PathVariable("id") Long id,
-        @RequestBody @Valid SyncUserOverridesDTO dto
-    ) {
-        AdminUser user = userMapper.selectById(id);
+    public R<Void> syncUserOverrides(@RequestBody @Valid SyncUserOverridesDTO dto) {
+        AdminUser user = userMapper.selectById(dto.getUserId());
         if (user == null) {
             return R.error(ResultCode.NOT_FOUND, "用户不存在");
         }
-        rbacService.syncUserOverrides(id, dto);
+        rbacService.syncUserOverrides(dto.getUserId(), dto);
         return R.ok();
     }
 
-    @DeleteMapping("/{id}/permission-overrides/{overrideId}")
+    @PostMapping("/permission-overrides/delete")
     @Operation(operationId = "removeUserPermissionOverride", summary = "删除用户权限覆盖", description = "删除单个权限覆盖")
     public R<Void> removeUserPermissionOverride(
-        @PathVariable("id") Long id,
-        @PathVariable("overrideId") Long overrideId
+        @RequestParam("userId") Long userId,
+        @RequestParam("overrideId") Long overrideId
     ) {
-        rbacService.removeUserPermissionOverride(id, overrideId);
+        rbacService.removeUserPermissionOverride(userId, overrideId);
         return R.ok();
     }
 
-    @DeleteMapping("/{id}/permission-overrides")
+    @PostMapping("/permission-overrides/clear")
     @Operation(operationId = "clearUserPermissionOverrides", summary = "清除用户所有权限覆盖", description = "清除用户所有权限覆盖")
-    public R<Void> clearUserPermissionOverrides(@PathVariable("id") Long id) {
-        rbacService.clearUserPermissionOverrides(id);
+    public R<Void> clearUserPermissionOverrides(@RequestParam("userId") Long userId) {
+        rbacService.clearUserPermissionOverrides(userId);
         return R.ok();
     }
 }

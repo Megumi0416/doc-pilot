@@ -13,6 +13,10 @@ import java.util.List;
 @Data
 public class SyncUserOverridesDTO {
 
+    @NotNull(message = "用户ID不能为空")
+    @Schema(description = "用户ID")
+    private Long userId;
+
     @NotEmpty(message = "覆盖列表不能为空")
     @Valid
     @Schema(description = "覆盖列表")
