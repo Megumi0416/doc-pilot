@@ -55,9 +55,9 @@ public class ErrorLogController {
         return R.ok(errorLogMapper.selectPage(page, query));
     }
 
-    @GetMapping("/{id:\\d+}")
+    @GetMapping("/detail")
     @Operation(operationId = "getErrorLogDetail", summary = "异常日志详情", description = "获取单条异常日志详情")
-    public R<AdminErrorLog> getDetail(@PathVariable("id") Long id) {
+    public R<AdminErrorLog> getDetail(@RequestParam("id") Long id) {
         AdminErrorLog log = errorLogMapper.selectById(id);
         if (log == null) {
             return R.error(404, "日志不存在");

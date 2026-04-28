@@ -31,9 +31,9 @@ public class ApiLogController {
         return R.ok(apiLogMapper.selectPageWithApiName(page, keyword, method, startTime, endTime));
     }
 
-    @GetMapping("/{id:\\d+}")
+    @GetMapping("/detail")
     @Operation(operationId = "getApiLogDetail", summary = "API日志详情", description = "获取单条API日志详情")
-    public R<AdminApiLog> getDetail(@PathVariable("id") Long id) {
+    public R<AdminApiLog> getDetail(@RequestParam("id") Long id) {
         AdminApiLog log = apiLogMapper.selectByIdWithApiName(id);
         if (log == null) {
             return R.error(404, "日志不存在");

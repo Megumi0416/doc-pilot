@@ -51,9 +51,9 @@ public class LoginLogController {
         return R.ok(loginLogMapper.selectPage(page, query));
     }
 
-    @GetMapping("/{id:\\d+}")
+    @GetMapping("/detail")
     @Operation(operationId = "getLoginLogDetail", summary = "登录日志详情", description = "获取单条登录日志详情")
-    public R<AdminLoginLog> getDetail(@PathVariable("id") Long id) {
+    public R<AdminLoginLog> getDetail(@RequestParam("id") Long id) {
         AdminLoginLog log = loginLogMapper.selectById(id);
         if (log == null) {
             return R.error(404, "日志不存在");
