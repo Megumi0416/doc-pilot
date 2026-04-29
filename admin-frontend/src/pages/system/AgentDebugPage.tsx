@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react"
-import type { ChangeEvent, FormEvent } from "react"
+import type { CSSProperties, ChangeEvent, FormEvent } from "react"
 import { useSearchParams } from "react-router-dom"
 import {
   ArrowDown,
@@ -55,6 +55,17 @@ const STORAGE_AGENT_INSTANCE_ID_KEY = "admin-agent-debug:instance-id"
 const STORAGE_MODEL_KEY = "admin-agent-debug:model"
 const QUICK_PROMPTS = ["生成照片请求", "流式 Markdown 组件库", "网络搜索原理解析"]
 
+type ContextIndicatorStatus = "idle" | "loading" | "ready" | "error"
+
+type ContextIndicator = {
+  detail: string
+  label: string
+  show: boolean
+  status: ContextIndicatorStatus
+  style: CSSProperties
+  summary: string
+}
+
 function createUuidFallback(): string {
   const cryptoApi = globalThis.crypto
 
@@ -96,6 +107,140 @@ function formatConversationTime(value?: string): string {
     month: "numeric",
     day: "numeric",
   }).format(timestamp)
+}
+
+function formatCompactNumber(value?: number): string {
+  if (value == null) {
+    return "-"
+  }
+  return new Intl.NumberFormat("zh-CN", {
+    maximumFractionDigits: 1,
+    notation: value >= 10000 ? "compact" : "standard",
+  }).format(value)
+}
+
+function formatUsagePercent(value?: number): string {
+  if (value == null) {
+    return "--"
+  }
+  return `${new Intl.NumberFormat("zh-CN", {
+    maximumFractionDigits: 1,
+  }).format(value)}%`
+}
+
+function hasContextSnapshot(message?: ChatMessage | null): boolean {
+  return Boolean(
+    message &&
+      (message.contextUsagePercent != null || message.contextLength != null),
+  )
+}
+
+function findLatestAssistant(messages: ChatMessage[]): ChatMessage | null {
+  for (let index = messages.length - 1; index >= 0; index -= 1) {
+    const message = messages[index]
+    if (message?.role === "assistant") {
+      return message
+    }
+  }
+  return null
+}
+
+function findLatestContextSnapshot(messages: ChatMessage[]): ChatMessage | null {
+  for (let index = messages.length - 1; index >= 0; index -= 1) {
+    const message = messages[index]
+    if (message?.role === "assistant" && hasContextSnapshot(message)) {
+      return message
+    }
+  }
+  return null
+}
+
+function buildContextIndicator(
+  messages: ChatMessage[],
+  pendingRefresh: boolean,
+): ContextIndicator {
+  const latestAssistant = findLatestAssistant(messages)
+  const latestSnapshot = findLatestContextSnapshot(messages)
+  const latestAssistantHasSnapshot = hasContextSnapshot(latestAssistant)
+  const displayMessage = latestAssistantHasSnapshot ? latestAssistant : latestSnapshot
+  const usagePercent = displayMessage?.contextUsagePercent
+  const contextLength = displayMessage?.contextLength
+  const progress = Math.max(0, Math.min(100, usagePercent ?? 0))
+  const style = {
+    "--usage-progress": progress,
+  } as CSSProperties
+
+  if (pendingRefresh && !latestAssistantHasSnapshot) {
+    if (displayMessage) {
+      return {
+        detail: latestAssistant?.responseId
+          ? `当前回复完成后会按 ${latestAssistant.responseId} 自动刷新`
+          : "等待当前回复完成后自动刷新",
+        label:
+          usagePercent == null
+            ? "ctx"
+            : usagePercent >= 100
+              ? "99+"
+              : `${Math.max(0, Math.round(usagePercent))}`,
+        show: true,
+        status: "ready",
+        style,
+        summary: `沿用上一轮：${formatUsagePercent(usagePercent)} · 窗口 ${formatCompactNumber(contextLength)} tokens`,
+      }
+    }
+
+    return {
+      detail: latestAssistant?.responseId
+        ? `按 response.id ${latestAssistant.responseId} 获取上下文详情`
+        : "等待返回 response.id",
+      label: "...",
+      show: true,
+      status: "loading",
+      style,
+      summary: "正在查询 Dashboard API...",
+    }
+  }
+
+  if (displayMessage) {
+    return {
+      detail:
+        displayMessage.usageStatus === "COMPLETE"
+          ? "Dashboard 已回填本轮上下文快照"
+          : "当前显示最近一次可用的上下文快照",
+      label:
+        usagePercent == null
+          ? "ctx"
+          : usagePercent >= 100
+            ? "99+"
+            : `${Math.max(0, Math.round(usagePercent))}`,
+      show: true,
+      status: "ready",
+      style,
+      summary: `${formatUsagePercent(usagePercent)} · 窗口 ${formatCompactNumber(contextLength)} tokens`,
+    }
+  }
+
+  if (latestAssistant?.usageStatus === "FAILED" || latestAssistant?.usageStatus === "PARTIAL") {
+    return {
+      detail: latestAssistant.responseId
+        ? `response.id ${latestAssistant.responseId} 未拿到完整上下文用量`
+        : "请检查 Dashboard API 配置",
+      label: "!",
+      show: true,
+      status: "error",
+      style,
+      summary: "上下文查询失败",
+    }
+  }
+
+  return {
+    detail: "完成一次 /v1/responses 对话后会自动刷新。",
+    label: "--",
+    show: true,
+    status: "idle",
+    style,
+    summary: "暂无上下文占用数据",
+  }
 }
 
 function statusText(status: HealthStatus): string {
@@ -314,6 +459,7 @@ export default function AgentDebugPage() {
   const [loadingAgentInstances, setLoadingAgentInstances] = useState(false)
   const [loadingModels, setLoadingModels] = useState(false)
   const [loadingConversations, setLoadingConversations] = useState(false)
+  const [loadingContextUsage, setLoadingContextUsage] = useState(false)
   const [isStreaming, setIsStreaming] = useState(false)
   const [showScrollToBottom, setShowScrollToBottom] = useState(false)
   const [health, setHealth] = useState<HealthStatus>({
@@ -353,6 +499,10 @@ export default function AgentDebugPage() {
         : "未配置 Dashboard",
     ].filter(Boolean).join(" · ")
   }, [selectedAgentInstance])
+  const contextIndicator = useMemo(
+    () => buildContextIndicator(messages, isStreaming || loadingContextUsage),
+    [isStreaming, loadingContextUsage, messages],
+  )
   const canSubmit =
     Boolean(input.trim()) &&
     Boolean(selectedAgentInstanceId) &&
@@ -572,6 +722,7 @@ export default function AgentDebugPage() {
       activeConversationIdRef.current = conversation.id
       setMessages([])
       setInput("")
+      setLoadingContextUsage(false)
       setBannerMessage("")
       setSidebarOpen(false)
       window.requestAnimationFrame(() => textareaRef.current?.focus())
@@ -590,6 +741,7 @@ export default function AgentDebugPage() {
       await loadConversation(conversationId)
       setBannerMessage("")
       setInput("")
+      setLoadingContextUsage(false)
       setSidebarOpen(false)
     } catch (error) {
       setBannerMessage(error instanceof Error ? error.message : "会话加载失败")
@@ -618,6 +770,7 @@ export default function AgentDebugPage() {
         setActiveConversationId(null)
         activeConversationIdRef.current = null
         setMessages([])
+        setLoadingContextUsage(false)
       }
       setBannerMessage("当前会话已删除。")
     } catch (error) {
@@ -796,6 +949,7 @@ export default function AgentDebugPage() {
       assistantMessage,
     ])
     setInput("")
+    setLoadingContextUsage(false)
     setBannerMessage("")
     setIsStreaming(true)
     window.requestAnimationFrame(() => textareaRef.current?.focus())
@@ -900,11 +1054,14 @@ export default function AgentDebugPage() {
         abortRef.current = null
       }
       setIsStreaming(false)
+      setLoadingContextUsage(!abortController.signal.aborted)
       try {
         await refreshConversationAfterStream(conversationId, expectedMessageCount)
         await refreshConversations(conversationId)
       } catch {
         // Keep the optimistic transcript visible if persistence refresh fails.
+      } finally {
+        setLoadingContextUsage(false)
       }
     }
   }
@@ -970,6 +1127,28 @@ export default function AgentDebugPage() {
                 </select>
                 <ChevronDown size={14} />
               </label>
+
+              {contextIndicator.show ? (
+                <button
+                  aria-disabled="true"
+                  aria-label="上下文占用"
+                  className="context-indicator-button"
+                  data-status={contextIndicator.status}
+                  style={contextIndicator.style}
+                  type="button"
+                >
+                  <span className="context-indicator-ring">
+                    <span className="context-indicator-core">
+                      {contextIndicator.label}
+                    </span>
+                  </span>
+                  <span className="context-indicator-tooltip" role="tooltip">
+                    <strong>上下文占用</strong>
+                    <span>{contextIndicator.summary}</span>
+                    <span>{contextIndicator.detail}</span>
+                  </span>
+                </button>
+              ) : null}
             </div>
 
             {isStreaming ? (

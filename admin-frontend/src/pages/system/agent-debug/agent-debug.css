@@ -772,56 +772,6 @@
   font-size: 0.88rem;
 }
 
-.agent-debug-page .message-usage-panel {
-  display: grid;
-  gap: 0.35rem;
-  margin-top: 0.8rem;
-  border-top: 1px solid var(--agent-line-soft);
-  padding-top: 0.65rem;
-  color: var(--agent-text-faint);
-  font-size: 0.74rem;
-}
-
-.agent-debug-page .message-usage-head,
-.agent-debug-page .message-usage-row {
-  display: flex;
-  min-width: 0;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.45rem 0.65rem;
-}
-
-.agent-debug-page .message-response-id {
-  max-width: min(36rem, 100%);
-  overflow: hidden;
-  color: var(--agent-text-muted);
-  font-family:
-    "JetBrains Mono",
-    "Cascadia Code",
-    "SFMono-Regular",
-    Consolas,
-    monospace;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.agent-debug-page .message-usage-chip {
-  display: inline-flex;
-  min-height: 1.4rem;
-  align-items: center;
-  border: 1px solid var(--agent-line-soft);
-  border-radius: 999px;
-  background: var(--agent-surface-soft);
-  color: var(--agent-text-muted);
-  padding: 0 0.45rem;
-  font-size: 0.7rem;
-}
-
-.agent-debug-page .message-usage-row strong {
-  color: var(--agent-text-main);
-  font-weight: 700;
-}
-
 .agent-debug-page .new-chat-stage {
   display: grid;
   min-height: 0;
@@ -981,6 +931,113 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.agent-debug-page .context-indicator-button {
+  position: relative;
+  display: inline-flex;
+  width: 1.6rem;
+  height: 1.6rem;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  padding: 0;
+  transition: transform 140ms ease;
+}
+
+.agent-debug-page .context-indicator-button:hover {
+  transform: translateY(-1px);
+}
+
+.agent-debug-page .context-indicator-button[aria-disabled="true"] {
+  cursor: default;
+}
+
+.agent-debug-page .context-indicator-ring {
+  display: grid;
+  width: 1.18rem;
+  height: 1.18rem;
+  place-items: center;
+  border-radius: 999px;
+  background: conic-gradient(
+    #ffffff calc(var(--usage-progress, 0) * 1%),
+    rgba(143, 148, 156, 0.32) 0
+  );
+  box-shadow: 0 0 0 1px rgba(143, 148, 156, 0.14);
+}
+
+.agent-debug-page .context-indicator-button[data-status="idle"] .context-indicator-ring {
+  background: rgba(143, 148, 156, 0.22);
+}
+
+.agent-debug-page .context-indicator-button[data-status="loading"] .context-indicator-ring {
+  animation: agent-spin 900ms linear infinite;
+  background: conic-gradient(
+    #ffffff 26%,
+    rgba(143, 148, 156, 0.32) 0
+  );
+}
+
+.agent-debug-page .context-indicator-button[data-status="error"] .context-indicator-ring {
+  background: conic-gradient(
+    rgba(255, 255, 255, 0.92) 10%,
+    rgba(143, 148, 156, 0.32) 0
+  );
+}
+
+.agent-debug-page .context-indicator-core {
+  display: grid;
+  width: 0.82rem;
+  height: 0.82rem;
+  place-items: center;
+  border-radius: 999px;
+  background: #ffffff;
+  color: var(--agent-text-faint);
+  font-size: 0.48rem;
+  font-weight: 700;
+  line-height: 1;
+  box-shadow: inset 0 0 0 1px rgba(143, 148, 156, 0.08);
+}
+
+.agent-debug-page .context-indicator-tooltip {
+  position: absolute;
+  bottom: calc(100% + 0.6rem);
+  left: 0;
+  display: grid;
+  min-width: 15rem;
+  gap: 0.18rem;
+  border-radius: 12px;
+  background: #141414;
+  color: #ffffff;
+  padding: 0.7rem 0.8rem;
+  text-align: left;
+  box-shadow: 0 18px 42px rgba(0, 0, 0, 0.24);
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(6px);
+  transition:
+    opacity 140ms ease,
+    transform 140ms ease;
+}
+
+.agent-debug-page .context-indicator-tooltip strong {
+  font-size: 0.76rem;
+  font-weight: 700;
+}
+
+.agent-debug-page .context-indicator-tooltip span {
+  color: rgba(255, 255, 255, 0.82);
+  font-size: 0.72rem;
+  line-height: 1.45;
+}
+
+.agent-debug-page .context-indicator-button:hover .context-indicator-tooltip,
+.agent-debug-page .context-indicator-button:focus-visible .context-indicator-tooltip {
+  opacity: 1;
+  transform: translateY(0);
 }
 
 .agent-debug-page .send-button {
