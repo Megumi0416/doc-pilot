@@ -407,11 +407,28 @@ function mergeToolCallDelta(
     anchorOffset: current.anchorOffset ?? anchorOffset,
     id: delta.id || current.id,
     name: delta.name || current.name,
+    source: "tool_call",
     status: current.status === "complete" ? "complete" : "running",
     updatedAt: Date.now(),
   }
 
   return nextToolCalls
+}
+
+function resolveToolProgressStatus(phase?: string): ToolCallItem["status"] {
+  const normalizedPhase = phase?.trim().toLowerCase()
+  if (normalizedPhase === "error" || normalizedPhase === "failed") {
+    return "error"
+  }
+  if (
+    normalizedPhase === "complete" ||
+    normalizedPhase === "completed" ||
+    normalizedPhase === "done" ||
+    normalizedPhase === "succeeded"
+  ) {
+    return "complete"
+  }
+  return "running"
 }
 
 function appendToolProgress(
@@ -420,6 +437,37 @@ function appendToolProgress(
   anchorOffset: number,
 ): ToolCallItem[] {
   const now = Date.now()
+  const preview = [event.emoji, event.label].filter(Boolean).join(" ").trim()
+  const progressStatus = resolveToolProgressStatus(event.phase)
+  const existingIndex = event.id
+    ? toolCalls.findIndex((tool) => tool.id === event.id && tool.source === "tool_call")
+    : -1
+  const fallbackExistingIndex = event.id
+    ? toolCalls.findIndex((tool) => tool.id === event.id)
+    : -1
+  const targetIndex = existingIndex >= 0 ? existingIndex : fallbackExistingIndex
+
+  if (targetIndex >= 0) {
+    const current = toolCalls[targetIndex]
+    return toolCalls
+      .filter((tool, index) => index === targetIndex || tool.id !== event.id)
+      .map((tool) =>
+        tool === current
+          ? {
+              ...current,
+              anchorOffset: current.anchorOffset ?? anchorOffset,
+              name: event.name || current.name,
+              preview: preview || current.preview,
+              status:
+                current.status === "complete" && progressStatus === "running"
+                  ? "complete"
+                  : progressStatus,
+              updatedAt: now,
+            }
+          : tool,
+      )
+  }
+
   return [
     ...toolCalls,
     {
@@ -428,9 +476,9 @@ function appendToolProgress(
       createdAt: now,
       id: event.id || createId("progress"),
       name: event.name,
-      preview: [event.emoji, event.label].filter(Boolean).join(" ").trim(),
+      preview,
       source: "progress",
-      status: event.phase === "error" ? "error" : "running",
+      status: progressStatus,
       updatedAt: now,
     },
   ]

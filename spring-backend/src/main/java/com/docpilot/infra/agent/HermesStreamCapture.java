@@ -198,36 +198,44 @@ public class HermesStreamCapture {
             String callId = textOrNull(itemNode.get("call_id"));
             String functionName = textOrNull(itemNode.get("name"));
             String argumentsText = argumentsText(itemNode.get("arguments"), true);
-            int streamIndex = nextResponsesToolIndex++;
-            HermesToolCallSnapshot toolCall = new HermesToolCallSnapshot();
             long now = System.currentTimeMillis();
-            toolCall.setAnchorOffset(content.length());
+            HermesToolCallSnapshot toolCall = findToolCallById(callId);
+            int streamIndex = toolCall != null && toolCall.getStreamIndex() != null
+                ? toolCall.getStreamIndex()
+                : nextResponsesToolIndex++;
+            if (toolCall == null) {
+                toolCall = new HermesToolCallSnapshot();
+                toolCall.setAnchorOffset(content.length());
+                toolCall.setCreatedAt(now);
+                toolCall.setId(callId == null || callId.isBlank() ? "tool-" + streamIndex + "-" + now : callId);
+                toolCalls.add(toolCall);
+            }
             toolCall.setArgumentsText(argumentsText == null ? "" : argumentsText);
-            toolCall.setCreatedAt(now);
-            toolCall.setId(callId == null || callId.isBlank() ? "tool-" + streamIndex + "-" + now : callId);
             toolCall.setName(functionName == null || functionName.isBlank() ? "tool #" + (streamIndex + 1) : functionName);
             toolCall.setSource(SOURCE_TOOL_CALL);
             toolCall.setStatus(STATUS_COMPLETE);
             toolCall.setStreamIndex(streamIndex);
             toolCall.setUpdatedAt(now);
-            toolCalls.add(toolCall);
             return;
         }
 
         if ("function_call_output".equals(itemType) && "response.output_item.added".equals(eventName)) {
             long now = System.currentTimeMillis();
             String callId = textOrNull(itemNode.get("call_id"));
-            HermesToolCallSnapshot toolCall = new HermesToolCallSnapshot();
-            toolCall.setAnchorOffset(content.length());
-            toolCall.setArgumentsText("");
-            toolCall.setCreatedAt(now);
-            toolCall.setId(callId == null || callId.isBlank() ? "progress-" + now + "-" + toolCalls.size() : callId);
-            toolCall.setName("tool");
+            HermesToolCallSnapshot toolCall = findToolCallById(callId);
+            if (toolCall == null) {
+                toolCall = new HermesToolCallSnapshot();
+                toolCall.setAnchorOffset(content.length());
+                toolCall.setArgumentsText("");
+                toolCall.setCreatedAt(now);
+                toolCall.setId(callId == null || callId.isBlank() ? "progress-" + now + "-" + toolCalls.size() : callId);
+                toolCall.setName("tool");
+                toolCall.setSource(SOURCE_PROGRESS);
+                toolCalls.add(toolCall);
+            }
             toolCall.setPreview(extractResponsesOutputPreview(itemNode));
-            toolCall.setSource(SOURCE_PROGRESS);
-            toolCall.setStatus(STATUS_RUNNING);
+            toolCall.setStatus(resolveStatusFromPhase(textOrNull(itemNode.get("status")), STATUS_COMPLETE));
             toolCall.setUpdatedAt(now);
-            toolCalls.add(toolCall);
         }
     }
 
@@ -347,20 +355,50 @@ public class HermesStreamCapture {
             name = "tool";
         }
 
-        HermesToolCallSnapshot toolCall = new HermesToolCallSnapshot();
-        toolCall.setAnchorOffset(content.length());
-        toolCall.setArgumentsText("");
-        toolCall.setCreatedAt(now);
-        toolCall.setId(firstText(payload, "id"));
-        if (toolCall.getId() == null || toolCall.getId().isBlank()) {
-            toolCall.setId("progress-" + now + "-" + toolCalls.size());
+        String id = firstText(payload, "id");
+        HermesToolCallSnapshot toolCall = findToolCallById(id);
+        if (toolCall == null) {
+            toolCall = new HermesToolCallSnapshot();
+            toolCall.setAnchorOffset(content.length());
+            toolCall.setArgumentsText("");
+            toolCall.setCreatedAt(now);
+            toolCall.setId(id == null || id.isBlank() ? "progress-" + now + "-" + toolCalls.size() : id);
+            toolCall.setSource(SOURCE_PROGRESS);
+            toolCalls.add(toolCall);
         }
         toolCall.setName(name);
         toolCall.setPreview(buildPreview(payload));
-        toolCall.setSource(SOURCE_PROGRESS);
-        toolCall.setStatus("error".equals(firstText(payload, "phase")) ? STATUS_ERROR : STATUS_RUNNING);
+        toolCall.setStatus(resolveStatusFromPhase(firstText(payload, "phase"), STATUS_RUNNING));
         toolCall.setUpdatedAt(now);
-        toolCalls.add(toolCall);
+    }
+
+    private HermesToolCallSnapshot findToolCallById(String id) {
+        if (id == null || id.isBlank()) {
+            return null;
+        }
+        for (HermesToolCallSnapshot toolCall : toolCalls) {
+            if (id.equals(toolCall.getId())) {
+                return toolCall;
+            }
+        }
+        return null;
+    }
+
+    private String resolveStatusFromPhase(String phase, String fallback) {
+        if (phase == null || phase.isBlank()) {
+            return fallback;
+        }
+        String normalized = phase.trim().toLowerCase();
+        if ("error".equals(normalized) || "failed".equals(normalized)) {
+            return STATUS_ERROR;
+        }
+        if ("complete".equals(normalized)
+            || "completed".equals(normalized)
+            || "done".equals(normalized)
+            || "succeeded".equals(normalized)) {
+            return STATUS_COMPLETE;
+        }
+        return STATUS_RUNNING;
     }
 
     private HermesToolCallSnapshot findToolCall(String id, int streamIndex) {

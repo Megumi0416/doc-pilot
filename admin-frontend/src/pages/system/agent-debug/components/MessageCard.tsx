@@ -49,6 +49,16 @@ function renderResponseUsage(message: ChatMessage) {
   )
 }
 
+function toolCallKey(tool: ToolCallItem, index: number): string {
+  return [
+    tool.source,
+    tool.id,
+    tool.streamIndex ?? "x",
+    tool.createdAt,
+    index,
+  ].join(":")
+}
+
 function buildAssistantInlineEntries(
   content: string,
   toolCalls: ToolCallItem[],
@@ -158,8 +168,8 @@ function renderAssistantContent(message: ChatMessage) {
 
           {entry.tools.length > 0 ? (
             <div className="tool-call-list inline-tool-call-list">
-              {entry.tools.map((tool) => (
-                <ToolCallCard key={tool.id} tool={tool} />
+              {entry.tools.map((tool, index) => (
+                <ToolCallCard key={toolCallKey(tool, index)} tool={tool} />
               ))}
             </div>
           ) : null}
