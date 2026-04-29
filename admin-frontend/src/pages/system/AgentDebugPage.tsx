@@ -175,6 +175,7 @@ function buildContextIndicator(
   const usagePercent = snapshot.usagePercent
   const contextLength = snapshot.contextLength
   const usedTokens = snapshot.usedTokens
+  const compressionCount = snapshot.report?.context?.compressionCount ?? 0
   const progress = Math.max(0, Math.min(100, usagePercent ?? 0))
   const style = {
     "--usage-progress": progress,
@@ -215,10 +216,7 @@ function buildContextIndicator(
 
   if (displayMessage) {
     return {
-      detail:
-        displayMessage.usageStatus === "COMPLETE"
-          ? "Dashboard 已回填本轮上下文快照"
-          : "当前显示最近一次可用的上下文快照",
+      detail: `已压缩 ${compressionCount} 次`,
       label:
         usagePercent == null
           ? "ctx"
