@@ -116,6 +116,41 @@ public class HermesAgentClient {
         streamEventResponse(response.body(), outputStream, capture);
     }
 
+    public void streamResponse(
+        HermesResponseStreamRequest streamRequest,
+        OutputStream outputStream,
+        HermesStreamCapture capture
+    ) {
+        HttpRequest request = requestBuilder(streamRequest.baseUrl(), "/v1/responses", streamRequest.apiKey())
+            .timeout(STREAM_TIMEOUT)
+            .header("Accept", "application/json, text/event-stream")
+            .header("Content-Type", "application/json")
+            .POST(HttpRequest.BodyPublishers.ofString(buildResponsesRequestBody(streamRequest), StandardCharsets.UTF_8))
+            .build();
+
+        HttpResponse<InputStream> response;
+        try {
+            response = httpClient.send(request, HttpResponse.BodyHandlers.ofInputStream());
+        } catch (IOException e) {
+            throw new HermesAgentException("无法连接 Hermes 服务", e);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new HermesAgentException("Hermes 请求被中断", e);
+        }
+
+        if (!isSuccess(response.statusCode())) {
+            throw new HermesAgentException(extractErrorMessage(readBody(response.body()), response.statusCode()));
+        }
+
+        String contentType = response.headers().firstValue("content-type").orElse("");
+        if (contentType.contains("application/json")) {
+            handleJsonResponse(response.body(), outputStream, capture, "response.completed");
+            return;
+        }
+
+        streamEventResponse(response.body(), outputStream, capture);
+    }
+
     private HttpRequest.Builder requestBuilder(String baseUrl, String path, String apiKey) {
         HttpRequest.Builder builder = HttpRequest.newBuilder(resolveUri(baseUrl, path));
         String authorization = normalizeAuthorization(apiKey);
@@ -213,13 +248,49 @@ public class HermesAgentClient {
         }
     }
 
+    private String buildResponsesRequestBody(HermesResponseStreamRequest request) {
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("model", request.model());
+        body.put("input", request.input());
+        body.put("stream", true);
+        if (request.previousResponseId() != null && !request.previousResponseId().isBlank()) {
+            body.put("previous_response_id", request.previousResponseId());
+        } else if (request.conversationHistory() != null && !request.conversationHistory().isEmpty()) {
+            body.put("conversation_history", request.conversationHistory().stream()
+                .map(message -> {
+                    Map<String, String> item = new LinkedHashMap<>();
+                    item.put("role", message.role());
+                    item.put("content", message.content());
+                    return item;
+                })
+                .toList());
+        }
+        try {
+            return objectMapper.writeValueAsString(body);
+        } catch (IOException e) {
+            throw new HermesAgentException("Hermes 请求参数序列化失败", e);
+        }
+    }
+
     private void handleJsonResponse(InputStream inputStream, OutputStream outputStream, HermesStreamCapture capture) {
+        handleJsonResponse(inputStream, outputStream, capture, "message");
+    }
+
+    private void handleJsonResponse(
+        InputStream inputStream,
+        OutputStream outputStream,
+        HermesStreamCapture capture,
+        String eventName
+    ) {
         String body = readBody(inputStream);
         if (body.isBlank()) {
             return;
         }
-        capture.acceptJsonPayload("message", body);
-        writeRawEvent(outputStream, "data: " + body + "\n\n");
+        capture.acceptJsonPayload(eventName, body);
+        String rawEvent = "message".equals(eventName)
+            ? "data: " + body + "\n\n"
+            : "event: " + eventName + "\n" + "data: " + body + "\n\n";
+        writeRawEvent(outputStream, rawEvent);
     }
 
     private void streamEventResponse(InputStream inputStream, OutputStream outputStream, HermesStreamCapture capture) {

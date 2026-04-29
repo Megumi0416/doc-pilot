@@ -27,6 +27,7 @@ import com.docpilot.domain.agent.model.entity.AgentMessage;
 import com.docpilot.infra.agent.AgentApiKeyCipher;
 import com.docpilot.infra.agent.HermesAgentClient;
 import com.docpilot.infra.agent.HermesAgentException;
+import com.docpilot.infra.agent.HermesDashboardClient;
 import com.docpilot.infra.agent.HermesModelOption;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -61,6 +62,7 @@ public class AgentInstanceServiceImpl implements AgentInstanceService {
     private final AgentInstanceHealthLogMapper agentInstanceHealthLogMapper;
     private final AgentMessageMapper agentMessageMapper;
     private final HermesAgentClient hermesAgentClient;
+    private final HermesDashboardClient hermesDashboardClient;
     private final AgentApiKeyCipher agentApiKeyCipher;
     private final ObjectMapper objectMapper;
 
@@ -158,6 +160,11 @@ public class AgentInstanceServiceImpl implements AgentInstanceService {
         instance.setBaseUrl(normalizeBaseUrl(dto.getBaseUrl()));
         instance.setApiKeyCipher(agentApiKeyCipher.encrypt(dto.getApiKey()));
         instance.setApiKeyMask(agentApiKeyCipher.mask(dto.getApiKey()));
+        instance.setDashboardBaseUrl(normalizeDashboardBaseUrl(dto.getDashboardBaseUrl()));
+        if (normalize(dto.getDashboardApiKey()) != null) {
+            instance.setDashboardApiKeyCipher(agentApiKeyCipher.encrypt(dto.getDashboardApiKey()));
+            instance.setDashboardApiKeyMask(agentApiKeyCipher.mask(dto.getDashboardApiKey()));
+        }
         instance.setDefaultModel(normalize(dto.getDefaultModel()));
         instance.setEnabled(dto.getEnabled() == null ? Boolean.TRUE : dto.getEnabled());
         instance.setHealthStatus(HEALTH_UNKNOWN);
@@ -181,12 +188,17 @@ public class AgentInstanceServiceImpl implements AgentInstanceService {
         instance.setCode(code);
         instance.setDescription(normalize(dto.getDescription()));
         instance.setBaseUrl(normalizeBaseUrl(dto.getBaseUrl()));
+        instance.setDashboardBaseUrl(normalizeDashboardBaseUrl(dto.getDashboardBaseUrl()));
         instance.setDefaultModel(normalize(dto.getDefaultModel()));
         instance.setEnabled(dto.getEnabled() == null ? instance.getEnabled() : dto.getEnabled());
         instance.setSortOrder(dto.getSortOrder() == null ? instance.getSortOrder() : resolveSortOrder(dto.getSortOrder()));
         if (normalize(dto.getApiKey()) != null) {
             instance.setApiKeyCipher(agentApiKeyCipher.encrypt(dto.getApiKey()));
             instance.setApiKeyMask(agentApiKeyCipher.mask(dto.getApiKey()));
+        }
+        if (normalize(dto.getDashboardApiKey()) != null) {
+            instance.setDashboardApiKeyCipher(agentApiKeyCipher.encrypt(dto.getDashboardApiKey()));
+            instance.setDashboardApiKeyMask(agentApiKeyCipher.mask(dto.getDashboardApiKey()));
         }
 
         agentInstanceMapper.updateById(instance);
@@ -283,6 +295,7 @@ public class AgentInstanceServiceImpl implements AgentInstanceService {
         LocalDateTime checkedAt = LocalDateTime.now();
         String healthStatus = HEALTH_ONLINE;
         String message;
+        String dashboardMessage = null;
         Long latencyMs;
 
         try {
@@ -305,10 +318,33 @@ public class AgentInstanceServiceImpl implements AgentInstanceService {
             latencyMs = System.currentTimeMillis() - startedAt;
         }
 
+        if (HEALTH_ONLINE.equals(healthStatus) && normalize(instance.getDashboardBaseUrl()) != null) {
+            try {
+                dashboardMessage = "Dashboard 返回：" + hermesDashboardClient.checkStatus(
+                    instance.getDashboardBaseUrl(),
+                    decryptOptional(instance.getDashboardApiKeyCipher())
+                );
+                latencyMs = System.currentTimeMillis() - startedAt;
+            } catch (HermesAgentException e) {
+                healthStatus = HEALTH_OFFLINE;
+                dashboardMessage = e.getMessage();
+                message = message + "；Dashboard 异常：" + e.getMessage();
+                latencyMs = System.currentTimeMillis() - startedAt;
+            } catch (Exception e) {
+                healthStatus = HEALTH_ERROR;
+                dashboardMessage = "Dashboard 健康检测失败";
+                message = message + "；Dashboard 健康检测失败";
+                latencyMs = System.currentTimeMillis() - startedAt;
+            }
+        }
+
         instance.setHealthStatus(healthStatus);
         instance.setLastHealthCheckedAt(checkedAt);
         instance.setLastHealthLatencyMs(latencyMs);
         instance.setLastHealthMessage(message);
+        instance.setLastDashboardCheckedAt(normalize(instance.getDashboardBaseUrl()) == null ? instance.getLastDashboardCheckedAt() : checkedAt);
+        instance.setLastDashboardLatencyMs(normalize(instance.getDashboardBaseUrl()) == null ? instance.getLastDashboardLatencyMs() : latencyMs);
+        instance.setLastDashboardMessage(dashboardMessage);
         agentInstanceMapper.updateById(instance);
 
         AgentInstanceHealthLog log = new AgentInstanceHealthLog();
@@ -405,6 +441,11 @@ public class AgentInstanceServiceImpl implements AgentInstanceService {
         vo.setBaseUrl(instance.getBaseUrl());
         vo.setApiKeyMask(instance.getApiKeyMask());
         vo.setDefaultModel(instance.getDefaultModel());
+        vo.setDashboardBaseUrl(instance.getDashboardBaseUrl());
+        vo.setDashboardApiKeyMask(instance.getDashboardApiKeyMask());
+        vo.setLastDashboardCheckedAt(instance.getLastDashboardCheckedAt());
+        vo.setLastDashboardLatencyMs(instance.getLastDashboardLatencyMs());
+        vo.setLastDashboardMessage(instance.getLastDashboardMessage());
         vo.setEnabled(instance.getEnabled());
         vo.setHealthStatus(defaultIfBlank(instance.getHealthStatus(), HEALTH_UNKNOWN));
         vo.setLastHealthCheckedAt(instance.getLastHealthCheckedAt());
@@ -427,6 +468,7 @@ public class AgentInstanceServiceImpl implements AgentInstanceService {
         vo.setEnabled(instance.getEnabled());
         vo.setHealthStatus(defaultIfBlank(instance.getHealthStatus(), HEALTH_UNKNOWN));
         vo.setMessage(instance.getLastHealthMessage());
+        vo.setDashboardMessage(instance.getLastDashboardMessage());
         vo.setCheckedAt(instance.getLastHealthCheckedAt());
         vo.setLatencyMs(instance.getLastHealthLatencyMs());
         return vo;
@@ -442,6 +484,18 @@ public class AgentInstanceServiceImpl implements AgentInstanceService {
     private String normalizeBaseUrl(String rawBaseUrl) {
         try {
             return hermesAgentClient.normalizeBaseUrl(requireText(rawBaseUrl, "Hermes API地址不能为空"));
+        } catch (HermesAgentException e) {
+            throw new BusinessException(ResultCode.PARAM_ERROR, e.getMessage());
+        }
+    }
+
+    private String normalizeDashboardBaseUrl(String rawBaseUrl) {
+        String normalized = normalize(rawBaseUrl);
+        if (normalized == null) {
+            return null;
+        }
+        try {
+            return hermesDashboardClient.normalizeBaseUrl(normalized);
         } catch (HermesAgentException e) {
             throw new BusinessException(ResultCode.PARAM_ERROR, e.getMessage());
         }
@@ -483,6 +537,10 @@ public class AgentInstanceServiceImpl implements AgentInstanceService {
     private String defaultIfBlank(String value, String fallback) {
         String normalized = normalize(value);
         return normalized == null ? fallback : normalized;
+    }
+
+    private String decryptOptional(String cipher) {
+        return cipher == null || cipher.isBlank() ? null : agentApiKeyCipher.decrypt(cipher);
     }
 
     private Long readLong(Object value) {

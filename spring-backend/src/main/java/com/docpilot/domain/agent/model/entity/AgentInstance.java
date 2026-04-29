@@ -53,6 +53,24 @@ public class AgentInstance extends BaseEntity {
     @Schema(description = "最近一次拉取的模型列表JSON")
     private String lastModelsJson;
 
+    @Schema(description = "Hermes Dashboard API基础地址")
+    private String dashboardBaseUrl;
+
+    @Schema(description = "加密后的Dashboard API Key")
+    private String dashboardApiKeyCipher;
+
+    @Schema(description = "Dashboard API Key脱敏展示值")
+    private String dashboardApiKeyMask;
+
+    @Schema(description = "最近Dashboard检测时间")
+    private LocalDateTime lastDashboardCheckedAt;
+
+    @Schema(description = "最近Dashboard检测延迟（毫秒）")
+    private Long lastDashboardLatencyMs;
+
+    @Schema(description = "最近Dashboard检测信息")
+    private String lastDashboardMessage;
+
     @Schema(description = "排序值")
     private Integer sortOrder;
 }

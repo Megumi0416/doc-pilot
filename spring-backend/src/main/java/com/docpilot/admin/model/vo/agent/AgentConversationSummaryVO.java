@@ -24,6 +24,27 @@ public class AgentConversationSummaryVO {
     @Schema(description = "最近使用的Agent实例名称")
     private String agentInstanceName;
 
+    @Schema(description = "API模式")
+    private String apiMode;
+
+    @Schema(description = "最近Hermes响应ID")
+    private String latestResponseId;
+
+    @Schema(description = "累计输入Token")
+    private Long totalInputTokens;
+
+    @Schema(description = "累计输出Token")
+    private Long totalOutputTokens;
+
+    @Schema(description = "累计总Token")
+    private Long totalTokens;
+
+    @Schema(description = "累计缓存读取Token")
+    private Long totalCacheReadTokens;
+
+    @Schema(description = "累计缓存写入Token")
+    private Long totalCacheWriteTokens;
+
     @Schema(description = "消息数量")
     private Integer messageCount;
 

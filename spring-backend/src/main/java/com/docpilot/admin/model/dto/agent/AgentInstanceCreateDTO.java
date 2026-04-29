@@ -27,6 +27,12 @@ public class AgentInstanceCreateDTO {
     @Schema(description = "Hermes API Key")
     private String apiKey;
 
+    @Schema(description = "Hermes Dashboard API基础地址")
+    private String dashboardBaseUrl;
+
+    @Schema(description = "Hermes Dashboard API Key")
+    private String dashboardApiKey;
+
     @Schema(description = "默认模型")
     private String defaultModel;
 
