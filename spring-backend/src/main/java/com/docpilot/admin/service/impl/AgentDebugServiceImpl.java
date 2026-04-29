@@ -278,9 +278,19 @@ public class AgentDebugServiceImpl implements AgentDebugService {
 
         AgentConversation conversation = agentConversationMapper.selectById(conversationSnapshot.getId());
         if (conversation != null) {
-            persistResponseUsage(conversation, userMessageId, assistantMessage, agentInstance, previousResponseId, capture, errorMessage);
+            AgentResponseUsage usageRecord = persistResponseUsage(
+                conversation,
+                userMessageId,
+                assistantMessage,
+                agentInstance,
+                previousResponseId,
+                capture,
+                errorMessage
+            );
             refreshConversationAfterMessage(conversation, model, agentInstance.getId(), null);
+            writeContextUsageEvent(outputStream, assistantMessage, usageRecord, capture);
         }
+        writeDoneEvent(outputStream);
     }
 
     private List<HermesChatMessage> buildResponsesConversationHistory(Long conversationId) {
@@ -291,7 +301,7 @@ public class AgentDebugServiceImpl implements AgentDebugService {
             .toList();
     }
 
-    private void persistResponseUsage(
+    private AgentResponseUsage persistResponseUsage(
         AgentConversation conversation,
         Long userMessageId,
         AgentMessage assistantMessage,
@@ -333,6 +343,7 @@ public class AgentDebugServiceImpl implements AgentDebugService {
         applyUsageToAssistantMessage(assistantMessage, usageRecord);
         agentMessageMapper.updateById(assistantMessage);
         applyUsageToConversation(conversation, usageRecord);
+        return usageRecord;
     }
 
     private UsageResolution resolveUsage(
@@ -815,12 +826,76 @@ public class AgentDebugServiceImpl implements AgentDebugService {
         payload.put("message", message == null || message.isBlank() ? "Agent 请求失败" : message);
         try {
             String event = "event: agent.error\n"
-                + "data: " + objectMapper.writeValueAsString(payload) + "\n\n"
-                + "data: [DONE]\n\n";
+                + "data: " + objectMapper.writeValueAsString(payload) + "\n\n";
             outputStream.write(event.getBytes(StandardCharsets.UTF_8));
             outputStream.flush();
         } catch (IOException ignored) {
             // The browser may have already closed the stream; persistence still proceeds.
+        }
+    }
+
+    private void writeContextUsageEvent(
+        OutputStream outputStream,
+        AgentMessage assistantMessage,
+        AgentResponseUsage usage,
+        HermesStreamCapture capture
+    ) {
+        if (usage == null) {
+            return;
+        }
+        Map<String, Object> payload = new LinkedHashMap<>();
+        payload.put("messageId", assistantMessage.getId());
+        payload.put("responseId", usage.getResponseId());
+        payload.put("previousResponseId", usage.getPreviousResponseId());
+        payload.put("responseStatus", usage.getResponseStatus());
+        payload.put("rawStreamResponseUsageJson", usage.getRawStreamResponseUsageJson());
+        payload.put("responseUsage", toUsagePayload(capture == null ? null : capture.getResponseUsage()));
+        payload.put("inputTokens", usage.getInputTokens());
+        payload.put("outputTokens", usage.getOutputTokens());
+        payload.put("totalTokens", usage.getTotalTokens());
+        payload.put("cacheReadTokens", usage.getCacheReadTokens());
+        payload.put("cacheWriteTokens", usage.getCacheWriteTokens());
+        payload.put("reasoningTokens", usage.getReasoningTokens());
+        payload.put("conversationInputTokens", usage.getConversationInputTokens());
+        payload.put("conversationOutputTokens", usage.getConversationOutputTokens());
+        payload.put("conversationTotalTokens", usage.getConversationTotalTokens());
+        payload.put("conversationCacheReadTokens", usage.getConversationCacheReadTokens());
+        payload.put("conversationCacheWriteTokens", usage.getConversationCacheWriteTokens());
+        payload.put("conversationReasoningTokens", usage.getConversationReasoningTokens());
+        payload.put("contextLength", usage.getContextLength());
+        payload.put("contextUsagePercent", usage.getContextUsagePercent());
+        payload.put("usageStatus", usage.getUsageStatus());
+        payload.put("dashboardReportJson", usage.getDashboardReportJson());
+        try {
+            String event = "event: agent.context_usage\n"
+                + "data: " + objectMapper.writeValueAsString(payload) + "\n\n";
+            outputStream.write(event.getBytes(StandardCharsets.UTF_8));
+            outputStream.flush();
+        } catch (IOException ignored) {
+            // The browser may have already closed the stream; persistence already succeeded.
+        }
+    }
+
+    private Map<String, Long> toUsagePayload(HermesTokenUsage usage) {
+        if (usage == null || !usage.hasAnyToken()) {
+            return null;
+        }
+        Map<String, Long> payload = new LinkedHashMap<>();
+        payload.put("inputTokens", defaultLong(usage.inputTokens()));
+        payload.put("outputTokens", defaultLong(usage.outputTokens()));
+        payload.put("totalTokens", defaultLong(usage.totalTokens()));
+        payload.put("cacheReadTokens", defaultLong(usage.cacheReadTokens()));
+        payload.put("cacheWriteTokens", defaultLong(usage.cacheWriteTokens()));
+        payload.put("reasoningTokens", defaultLong(usage.reasoningTokens()));
+        return payload;
+    }
+
+    private void writeDoneEvent(OutputStream outputStream) {
+        try {
+            outputStream.write("data: [DONE]\n\n".getBytes(StandardCharsets.UTF_8));
+            outputStream.flush();
+        } catch (IOException ignored) {
+            // The browser may have already closed the stream.
         }
     }
 

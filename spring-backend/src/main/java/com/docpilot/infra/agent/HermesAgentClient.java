@@ -113,7 +113,7 @@ public class HermesAgentClient {
             return;
         }
 
-        streamEventResponse(response.body(), outputStream, capture);
+        streamEventResponse(response.body(), outputStream, capture, true);
     }
 
     public void streamResponse(
@@ -148,7 +148,7 @@ public class HermesAgentClient {
             return;
         }
 
-        streamEventResponse(response.body(), outputStream, capture);
+        streamEventResponse(response.body(), outputStream, capture, false);
     }
 
     private HttpRequest.Builder requestBuilder(String baseUrl, String path, String apiKey) {
@@ -293,13 +293,18 @@ public class HermesAgentClient {
         writeRawEvent(outputStream, rawEvent);
     }
 
-    private void streamEventResponse(InputStream inputStream, OutputStream outputStream, HermesStreamCapture capture) {
+    private void streamEventResponse(
+        InputStream inputStream,
+        OutputStream outputStream,
+        HermesStreamCapture capture,
+        boolean forwardDone
+    ) {
         try (BufferedReader reader = new BufferedReader(new InputStreamReader(inputStream, StandardCharsets.UTF_8))) {
             StringBuilder block = new StringBuilder();
             String line;
             while ((line = reader.readLine()) != null) {
                 if (line.isEmpty()) {
-                    if (processEventBlock(block.toString(), outputStream, capture)) {
+                    if (processEventBlock(block.toString(), outputStream, capture, forwardDone)) {
                         return;
                     }
                     block.setLength(0);
@@ -311,26 +316,35 @@ public class HermesAgentClient {
                 }
             }
             if (block.length() > 0) {
-                processEventBlock(block.toString(), outputStream, capture);
+                processEventBlock(block.toString(), outputStream, capture, forwardDone);
             }
         } catch (IOException e) {
             throw new HermesAgentException("读取 Hermes 流式响应失败", e);
         }
     }
 
-    private boolean processEventBlock(String block, OutputStream outputStream, HermesStreamCapture capture) {
+    private boolean processEventBlock(
+        String block,
+        OutputStream outputStream,
+        HermesStreamCapture capture,
+        boolean forwardDone
+    ) {
         if (block == null || block.isBlank()) {
             return false;
         }
-        writeRawEvent(outputStream, block + "\n\n");
 
         ParsedEvent parsedEvent = parseEventBlock(block);
         if (parsedEvent != null) {
             if ("[DONE]".equals(parsedEvent.data())) {
+                if (forwardDone) {
+                    writeRawEvent(outputStream, block + "\n\n");
+                }
                 return true;
             }
             capture.acceptJsonPayload(parsedEvent.eventName(), parsedEvent.data());
         }
+
+        writeRawEvent(outputStream, block + "\n\n");
         return false;
     }
 

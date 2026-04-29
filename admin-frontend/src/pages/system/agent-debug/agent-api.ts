@@ -24,6 +24,7 @@ type ApiResponse<T> = {
 
 type StreamCallbacks = {
   onContentDelta: (delta: string) => void
+  onContextUsage?: (usage: StreamContextUsagePayload) => void
   onReasoningDelta?: (delta: string) => void
   onResponseId?: (responseId: string) => void
   onToolCallDelta?: (delta: ToolCallDelta) => void
@@ -41,6 +42,31 @@ type StreamParams = {
 }
 
 const agentDebugApi = getAgentDebug()
+
+export type StreamContextUsagePayload = {
+  cacheReadTokens?: number
+  cacheWriteTokens?: number
+  contextLength?: number
+  contextUsagePercent?: number
+  conversationCacheReadTokens?: number
+  conversationCacheWriteTokens?: number
+  conversationInputTokens?: number
+  conversationOutputTokens?: number
+  conversationReasoningTokens?: number
+  conversationTotalTokens?: number
+  dashboardReportJson?: string
+  inputTokens?: number
+  messageId?: number
+  outputTokens?: number
+  previousResponseId?: string
+  rawStreamResponseUsageJson?: string
+  reasoningTokens?: number
+  responseId?: string
+  responseStatus?: string
+  responseUsage?: UsageStats
+  totalTokens?: number
+  usageStatus?: string
+}
 
 function readString(value: unknown): string {
   return typeof value === "string" ? value : ""
@@ -291,10 +317,18 @@ function normalizeUsageStats(usageRecord: Record<string, unknown> | null): Usage
   if (!usageRecord) {
     return null
   }
-  const promptTokens = readNumber(usageRecord.input_tokens) ?? readNumber(usageRecord.prompt_tokens)
+  const promptTokens =
+    readNumber(usageRecord.input_tokens) ??
+    readNumber(usageRecord.inputTokens) ??
+    readNumber(usageRecord.prompt_tokens) ??
+    readNumber(usageRecord.promptTokens)
   const completionTokens =
-    readNumber(usageRecord.output_tokens) ?? readNumber(usageRecord.completion_tokens)
-  const totalTokens = readNumber(usageRecord.total_tokens)
+    readNumber(usageRecord.output_tokens) ??
+    readNumber(usageRecord.outputTokens) ??
+    readNumber(usageRecord.completion_tokens) ??
+    readNumber(usageRecord.completionTokens)
+  const totalTokens =
+    readNumber(usageRecord.total_tokens) ?? readNumber(usageRecord.totalTokens)
   if (promptTokens === undefined && completionTokens === undefined && totalTokens === undefined) {
     return null
   }
@@ -302,6 +336,35 @@ function normalizeUsageStats(usageRecord: Record<string, unknown> | null): Usage
     promptTokens: promptTokens ?? 0,
     completionTokens: completionTokens ?? 0,
     totalTokens: totalTokens ?? (promptTokens ?? 0) + (completionTokens ?? 0),
+  }
+}
+
+function normalizeContextUsagePayload(
+  payload: Record<string, unknown>,
+): StreamContextUsagePayload {
+  return {
+    cacheReadTokens: readNumber(payload.cacheReadTokens),
+    cacheWriteTokens: readNumber(payload.cacheWriteTokens),
+    contextLength: readNumber(payload.contextLength),
+    contextUsagePercent: readNumber(payload.contextUsagePercent),
+    conversationCacheReadTokens: readNumber(payload.conversationCacheReadTokens),
+    conversationCacheWriteTokens: readNumber(payload.conversationCacheWriteTokens),
+    conversationInputTokens: readNumber(payload.conversationInputTokens),
+    conversationOutputTokens: readNumber(payload.conversationOutputTokens),
+    conversationReasoningTokens: readNumber(payload.conversationReasoningTokens),
+    conversationTotalTokens: readNumber(payload.conversationTotalTokens),
+    dashboardReportJson: readString(payload.dashboardReportJson) || undefined,
+    inputTokens: readNumber(payload.inputTokens),
+    messageId: readNumber(payload.messageId),
+    outputTokens: readNumber(payload.outputTokens),
+    previousResponseId: readString(payload.previousResponseId) || undefined,
+    rawStreamResponseUsageJson: readString(payload.rawStreamResponseUsageJson) || undefined,
+    reasoningTokens: readNumber(payload.reasoningTokens),
+    responseId: readString(payload.responseId) || undefined,
+    responseStatus: readString(payload.responseStatus) || undefined,
+    responseUsage: normalizeUsageStats(readRecord(payload.responseUsage)) ?? undefined,
+    totalTokens: readNumber(payload.totalTokens),
+    usageStatus: readString(payload.usageStatus) || undefined,
   }
 }
 
@@ -554,6 +617,11 @@ export async function streamAgentChat(
 
         if (parsed.eventName === "hermes.tool.progress") {
           handleToolProgressChunk(jsonPayload, callbacks)
+          continue
+        }
+
+        if (parsed.eventName === "agent.context_usage") {
+          callbacks.onContextUsage?.(normalizeContextUsagePayload(jsonPayload))
           continue
         }
 

@@ -28,6 +28,7 @@ import {
   listAgentConversations,
   streamAgentChat,
 } from "./agent-debug/agent-api"
+import type { StreamContextUsagePayload } from "./agent-debug/agent-api"
 import { ContextUsageDialog } from "./agent-debug/components/ContextUsageDialog"
 import { MessageCard } from "./agent-debug/components/MessageCard"
 import { getContextUsageSnapshot } from "./agent-debug/context-usage"
@@ -912,6 +913,39 @@ export default function AgentDebugPage() {
     )
   }
 
+  function applyStreamContextUsage(
+    message: ChatMessage,
+    usage: StreamContextUsagePayload,
+  ): ChatMessage {
+    return {
+      ...message,
+      cacheReadTokens: usage.cacheReadTokens ?? message.cacheReadTokens,
+      cacheWriteTokens: usage.cacheWriteTokens ?? message.cacheWriteTokens,
+      contextLength: usage.contextLength ?? message.contextLength,
+      contextUsagePercent: usage.contextUsagePercent ?? message.contextUsagePercent,
+      conversationCacheReadTokens:
+        usage.conversationCacheReadTokens ?? message.conversationCacheReadTokens,
+      conversationCacheWriteTokens:
+        usage.conversationCacheWriteTokens ?? message.conversationCacheWriteTokens,
+      conversationUsage:
+        usage.conversationTotalTokens != null
+          ? {
+              completionTokens: usage.conversationOutputTokens ?? 0,
+              promptTokens: usage.conversationInputTokens ?? 0,
+              totalTokens: usage.conversationTotalTokens,
+            }
+          : message.conversationUsage,
+      dashboardReportJson: usage.dashboardReportJson ?? message.dashboardReportJson,
+      rawStreamResponseUsageJson:
+        usage.rawStreamResponseUsageJson ?? message.rawStreamResponseUsageJson,
+      reasoningTokens: usage.reasoningTokens ?? message.reasoningTokens,
+      responseId: usage.responseId ?? message.responseId,
+      responseStatus: usage.responseStatus ?? message.responseStatus,
+      usage: usage.responseUsage ?? message.usage,
+      usageStatus: usage.usageStatus ?? message.usageStatus,
+    }
+  }
+
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const content = input.trim()
@@ -973,6 +1007,7 @@ export default function AgentDebugPage() {
     const abortController = new AbortController()
     abortRef.current = abortController
     let streamError = ""
+    let contextUsagePushed = false
 
     try {
       await streamAgentChat(
@@ -989,6 +1024,13 @@ export default function AgentDebugPage() {
               ...message,
               content: `${message.content}${delta}`,
             }))
+          },
+          onContextUsage: (usage) => {
+            contextUsagePushed = true
+            setLoadingContextUsage(false)
+            updateOptimisticAssistant(conversationId, assistantMessageId, (message) =>
+              applyStreamContextUsage(message, usage),
+            )
           },
           onError: (message) => {
             streamError = message
@@ -1070,7 +1112,7 @@ export default function AgentDebugPage() {
         abortRef.current = null
       }
       setIsStreaming(false)
-      setLoadingContextUsage(!abortController.signal.aborted)
+      setLoadingContextUsage(!abortController.signal.aborted && !contextUsagePushed)
       try {
         await refreshConversationAfterStream(conversationId, expectedMessageCount)
         await refreshConversations(conversationId)
