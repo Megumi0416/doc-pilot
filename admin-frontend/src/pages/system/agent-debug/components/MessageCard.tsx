@@ -1,4 +1,7 @@
+import { math } from "@streamdown/math"
 import { Streamdown } from "streamdown"
+import "katex/dist/katex.min.css"
+import "streamdown/styles.css"
 import type { ChatMessage, ToolCallItem } from "../agent-types"
 import { getMessageResponseUsage } from "../context-usage"
 import { ToolCallCard } from "./ToolCallCard"
@@ -11,6 +14,13 @@ type AssistantInlineEntry = {
   content: string
   key: string
   tools: ToolCallItem[]
+}
+
+const STREAMDOWN_PLUGINS = { math }
+const STREAMDOWN_TRANSLATIONS = {
+  copied: "已复制",
+  copyCode: "复制代码",
+  downloadFile: "下载文件",
 }
 
 function formatTime(value: number): string {
@@ -115,7 +125,10 @@ function renderAssistantContent(message: ChatMessage) {
           animated
           className="streamdown-body"
           isAnimating={message.streaming}
+          lineNumbers={false}
           mode={message.streaming ? "streaming" : "static"}
+          plugins={STREAMDOWN_PLUGINS}
+          translations={STREAMDOWN_TRANSLATIONS}
         >
           {message.content || (message.streaming ? "..." : "")}
         </Streamdown>
@@ -133,7 +146,10 @@ function renderAssistantContent(message: ChatMessage) {
                 animated
                 className="streamdown-body"
                 isAnimating={message.streaming}
+                lineNumbers={false}
                 mode={message.streaming ? "streaming" : "static"}
+                plugins={STREAMDOWN_PLUGINS}
+                translations={STREAMDOWN_TRANSLATIONS}
               >
                 {entry.content}
               </Streamdown>

@@ -630,9 +630,106 @@
   line-height: 1.78;
 }
 
+.agent-debug-page .streamdown-body .katex {
+  font-size: 1.02em;
+}
+
+.agent-debug-page .streamdown-body .katex-display {
+  margin: 0.9rem 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 0.3rem 0;
+}
+
 .agent-debug-page .streamdown-body pre {
   overflow-x: auto;
   border-radius: 8px;
+}
+
+.agent-debug-page .streamdown-body [data-streamdown="code-block"] {
+  position: relative;
+  gap: 0;
+  overflow: hidden;
+  margin: 1rem 0;
+  padding: 0;
+  border: 1px solid var(--agent-line);
+  border-radius: 8px;
+  background: var(--agent-surface-soft);
+}
+
+.agent-debug-page .streamdown-body [data-streamdown="code-block-header"] {
+  display: flex;
+  height: 2.55rem;
+  align-items: center;
+  border-bottom: 1px solid var(--agent-line-soft);
+  background: #fafafa;
+  color: var(--agent-text-muted);
+  padding: 0 5.25rem 0 0.95rem;
+}
+
+.agent-debug-page .streamdown-body [data-streamdown="code-block-header"] span {
+  margin-left: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.78rem;
+}
+
+.agent-debug-page .streamdown-body [data-streamdown="code-block"] > .sticky {
+  position: absolute;
+  z-index: 2;
+  top: 0.35rem;
+  right: 0.45rem;
+  display: flex;
+  height: 1.85rem;
+  align-items: center;
+  justify-content: flex-end;
+  margin-top: 0;
+  pointer-events: none;
+}
+
+.agent-debug-page .streamdown-body [data-streamdown="code-block-actions"] {
+  display: flex;
+  height: 1.85rem;
+  align-items: center;
+  gap: 0.15rem;
+  border: 1px solid var(--agent-line-soft);
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.92);
+  padding: 0 0.2rem;
+  pointer-events: auto;
+}
+
+.agent-debug-page .streamdown-body [data-streamdown="code-block-actions"] button {
+  display: inline-grid;
+  width: 1.45rem;
+  height: 1.45rem;
+  place-items: center;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--agent-text-muted);
+  padding: 0;
+}
+
+.agent-debug-page .streamdown-body [data-streamdown="code-block-actions"] button:hover {
+  background: var(--agent-sidebar-hover);
+  color: var(--agent-text-strong);
+}
+
+.agent-debug-page .streamdown-body [data-streamdown="code-block-body"] {
+  overflow-x: auto;
+  border: 0;
+  border-radius: 0;
+  background: var(--agent-surface);
+  padding: 1rem 1.1rem;
+  font-size: 0.91rem;
+}
+
+.agent-debug-page .streamdown-body [data-streamdown="code-block-body"] pre {
+  margin: 0;
+  border-radius: 0;
+  background: transparent;
 }
 
 .agent-debug-page .assistant-flow {
