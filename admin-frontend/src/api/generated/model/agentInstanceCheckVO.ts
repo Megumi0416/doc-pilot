@@ -17,6 +17,8 @@ export interface AgentInstanceCheckVO {
   healthStatus?: string;
   /** 检测信息 */
   message?: string;
+  /** Dashboard检测信息 */
+  dashboardMessage?: string;
   /** 检测时间 */
   checkedAt?: string;
   /** 延迟（毫秒） */

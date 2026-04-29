@@ -47,6 +47,7 @@ import type {
   ToolCallDelta,
   ToolCallItem,
   ToolProgressEvent,
+  UsageStats,
 } from "./agent-debug/agent-types"
 import "./agent-debug/agent-debug.css"
 
@@ -168,8 +169,33 @@ function mapMessageRecord(record: AgentMessageRecord): ChatMessage {
     id: `message-${record.id}`,
     model: record.model || undefined,
     reasoning: record.reasoningContent || undefined,
+    responseId: record.responseId || undefined,
+    responseStatus: record.responseStatus || undefined,
     role: record.role,
     toolCalls: record.toolCalls ?? [],
+    usage: record.totalTokens != null
+      ? {
+          completionTokens: record.outputTokens ?? 0,
+          promptTokens: record.inputTokens ?? 0,
+          totalTokens: record.totalTokens ?? 0,
+        }
+      : undefined,
+    conversationUsage: record.conversationTotalTokens != null
+      ? {
+          completionTokens: record.conversationOutputTokens ?? 0,
+          promptTokens: record.conversationInputTokens ?? 0,
+          totalTokens: record.conversationTotalTokens ?? 0,
+        }
+      : undefined,
+    cacheReadTokens: record.cacheReadTokens,
+    cacheWriteTokens: record.cacheWriteTokens,
+    reasoningTokens: record.reasoningTokens,
+    conversationCacheReadTokens: record.conversationCacheReadTokens,
+    conversationCacheWriteTokens: record.conversationCacheWriteTokens,
+    contextLength: record.contextLength,
+    contextUsagePercent: record.contextUsagePercent,
+    usageStatus: record.usageStatus,
+    dashboardReportJson: record.dashboardReportJson,
   }
 }
 
@@ -315,6 +341,18 @@ export default function AgentDebugPage() {
   const hasMessages = messages.length > 0
   const selectedModel =
     draftModel.trim() || selectedAgentInstance?.defaultModel?.trim() || ""
+  const selectedInstanceNote = useMemo(() => {
+    if (!selectedAgentInstance) {
+      return "请先到 Agent 管理页登记并启用实例"
+    }
+    return [
+      selectedAgentInstance.baseUrl,
+      selectedAgentInstance.apiKeyMask,
+      selectedAgentInstance.dashboardBaseUrl
+        ? `Dashboard ${selectedAgentInstance.dashboardBaseUrl}`
+        : "未配置 Dashboard",
+    ].filter(Boolean).join(" · ")
+  }, [selectedAgentInstance])
   const canSubmit =
     Boolean(input.trim()) &&
     Boolean(selectedAgentInstanceId) &&
@@ -608,12 +646,23 @@ export default function AgentDebugPage() {
               lastHealthCheckedAt: status.checkedAt,
               lastHealthLatencyMs: status.latencyMs,
               lastHealthMessage: status.message,
+              lastDashboardCheckedAt: instance.dashboardBaseUrl
+                ? status.checkedAt
+                : instance.lastDashboardCheckedAt,
+              lastDashboardLatencyMs: instance.dashboardBaseUrl
+                ? status.latencyMs
+                : instance.lastDashboardLatencyMs,
+              lastDashboardMessage: instance.dashboardBaseUrl
+                ? status.dashboardMessage
+                : instance.lastDashboardMessage,
             }
           : instance
       )))
       setHealth({
         checkedAt: status.checkedAt ? parseDateValue(status.checkedAt) : Date.now(),
-        detail: status.message,
+        detail: status.dashboardMessage
+          ? `${status.message}；${status.dashboardMessage}`
+          : status.message,
         state: status.healthStatus === "ONLINE" ? "online" : "offline",
       })
       if (status.healthStatus === "ONLINE") {
@@ -784,6 +833,12 @@ export default function AgentDebugPage() {
               reasoning: `${message.reasoning ?? ""}${delta}`,
             }))
           },
+          onResponseId: (responseId) => {
+            updateOptimisticAssistant(conversationId, assistantMessageId, (message) => ({
+              ...message,
+              responseId,
+            }))
+          },
           onToolCallDelta: (delta) => {
             updateOptimisticAssistant(conversationId, assistantMessageId, (message) => ({
               ...message,
@@ -802,6 +857,13 @@ export default function AgentDebugPage() {
                 toolEvent,
                 message.content.length,
               ),
+            }))
+          },
+          onUsage: (usage: UsageStats) => {
+            updateOptimisticAssistant(conversationId, assistantMessageId, (message) => ({
+              ...message,
+              usage,
+              usageStatus: message.usageStatus ?? "STREAMING",
             }))
           },
         },
@@ -1078,15 +1140,7 @@ export default function AgentDebugPage() {
                 {modelsError ? (
                   <p className="settings-error">{modelsError}</p>
                 ) : (
-                  <p className="settings-note">
-                    {selectedAgentInstance
-                      ? `${selectedAgentInstance.baseUrl}${
-                          selectedAgentInstance.apiKeyMask
-                            ? ` · ${selectedAgentInstance.apiKeyMask}`
-                            : ""
-                        }`
-                      : "请先到 Agent 管理页登记并启用实例"}
-                  </p>
+                  <p className="settings-note">{selectedInstanceNote}</p>
                 )}
               </div>
             </details>

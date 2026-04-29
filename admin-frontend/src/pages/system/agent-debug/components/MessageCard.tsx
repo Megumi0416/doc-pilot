@@ -19,6 +19,38 @@ function formatTime(value: number): string {
   }).format(value)
 }
 
+function formatNumber(value?: number): string {
+  if (value == null) {
+    return "-"
+  }
+  return new Intl.NumberFormat("zh-CN").format(value)
+}
+
+function formatPercent(value?: number): string {
+  if (value == null) {
+    return "-"
+  }
+  return `${new Intl.NumberFormat("zh-CN", {
+    maximumFractionDigits: 2,
+    minimumFractionDigits: 0,
+  }).format(value)}%`
+}
+
+function usageStatusText(status?: string): string {
+  switch (status) {
+    case "COMPLETE":
+      return "Dashboard 已回填"
+    case "FAILED":
+      return "Dashboard 获取失败"
+    case "PARTIAL":
+      return "部分用量"
+    case "STREAMING":
+      return "流式返回"
+    default:
+      return status || ""
+  }
+}
+
 function buildAssistantInlineEntries(
   content: string,
   toolCalls: ToolCallItem[],
@@ -133,6 +165,85 @@ function renderAssistantContent(message: ChatMessage) {
   )
 }
 
+function renderUsagePanel(message: ChatMessage) {
+  const statusLabel = usageStatusText(message.usageStatus)
+  const hasUsage =
+    message.responseId ||
+    statusLabel ||
+    message.usage ||
+    message.conversationUsage ||
+    message.cacheReadTokens != null ||
+    message.cacheWriteTokens != null ||
+    message.reasoningTokens != null ||
+    message.contextLength != null ||
+    message.contextUsagePercent != null
+
+  if (!hasUsage) {
+    return null
+  }
+
+  return (
+    <div className="message-usage-panel">
+      <div className="message-usage-head">
+        {message.responseId ? (
+          <span className="message-response-id" title={message.responseId}>
+            {message.responseId}
+          </span>
+        ) : null}
+        {message.responseStatus ? (
+          <span className="message-usage-chip">{message.responseStatus}</span>
+        ) : null}
+        {statusLabel ? (
+          <span className="message-usage-chip">{statusLabel}</span>
+        ) : null}
+      </div>
+
+      {message.usage ? (
+        <div className="message-usage-row">
+          <span>本次</span>
+          <strong>{formatNumber(message.usage.totalTokens)}</strong>
+          <span>输入 {formatNumber(message.usage.promptTokens)}</span>
+          <span>输出 {formatNumber(message.usage.completionTokens)}</span>
+        </div>
+      ) : null}
+
+      {message.cacheReadTokens != null ||
+      message.cacheWriteTokens != null ||
+      message.reasoningTokens != null ? (
+        <div className="message-usage-row">
+          <span>细分</span>
+          <span>缓存读 {formatNumber(message.cacheReadTokens)}</span>
+          <span>缓存写 {formatNumber(message.cacheWriteTokens)}</span>
+          <span>推理 {formatNumber(message.reasoningTokens)}</span>
+        </div>
+      ) : null}
+
+      {message.conversationUsage ? (
+        <div className="message-usage-row">
+          <span>累计</span>
+          <strong>{formatNumber(message.conversationUsage.totalTokens)}</strong>
+          <span>输入 {formatNumber(message.conversationUsage.promptTokens)}</span>
+          <span>输出 {formatNumber(message.conversationUsage.completionTokens)}</span>
+          {message.conversationCacheReadTokens != null ? (
+            <span>缓存读 {formatNumber(message.conversationCacheReadTokens)}</span>
+          ) : null}
+          {message.conversationCacheWriteTokens != null ? (
+            <span>缓存写 {formatNumber(message.conversationCacheWriteTokens)}</span>
+          ) : null}
+        </div>
+      ) : null}
+
+      {message.contextLength != null || message.contextUsagePercent != null ? (
+        <div className="message-usage-row">
+          <span>上下文</span>
+          <span>{formatNumber(message.contextLength)} tokens</span>
+          <span>{formatPercent(message.contextUsagePercent)}</span>
+        </div>
+      ) : null}
+    </div>
+  )
+}
+
 export function MessageCard({ message }: MessageCardProps) {
   const isAssistant = message.role === "assistant"
 
@@ -170,6 +281,8 @@ export function MessageCard({ message }: MessageCardProps) {
         {message.error ? (
           <p className="message-error-line">{message.error}</p>
         ) : null}
+
+        {isAssistant ? renderUsagePanel(message) : null}
       </div>
     </section>
   )

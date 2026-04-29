@@ -25,8 +25,21 @@ export type ChatMessage = {
   error?: string
   model?: string
   reasoning?: string
+  responseId?: string
+  responseStatus?: string
   streaming?: boolean
   toolCalls: ToolCallItem[]
+  usage?: UsageStats
+  conversationUsage?: UsageStats
+  cacheReadTokens?: number
+  cacheWriteTokens?: number
+  reasoningTokens?: number
+  conversationCacheReadTokens?: number
+  conversationCacheWriteTokens?: number
+  contextLength?: number
+  contextUsagePercent?: number
+  usageStatus?: string
+  dashboardReportJson?: string
 }
 
 export type AgentConversationSummary = {
@@ -35,6 +48,13 @@ export type AgentConversationSummary = {
   model?: string
   agentInstanceId?: number
   agentInstanceName?: string
+  apiMode?: string
+  latestResponseId?: string
+  totalInputTokens?: number
+  totalOutputTokens?: number
+  totalTokens?: number
+  totalCacheReadTokens?: number
+  totalCacheWriteTokens?: number
   messageCount: number
   lastMessageAt?: string
   createTime?: string
@@ -54,6 +74,27 @@ export type AgentMessageRecord = {
   agentInstanceId?: number
   agentInstanceNameSnapshot?: string
   model?: string
+  apiMode?: string
+  responseId?: string
+  previousResponseId?: string
+  responseStatus?: string
+  inputTokens?: number
+  outputTokens?: number
+  totalTokens?: number
+  cacheReadTokens?: number
+  cacheWriteTokens?: number
+  reasoningTokens?: number
+  conversationInputTokens?: number
+  conversationOutputTokens?: number
+  conversationTotalTokens?: number
+  conversationCacheReadTokens?: number
+  conversationCacheWriteTokens?: number
+  conversationReasoningTokens?: number
+  contextLength?: number
+  contextUsagePercent?: number
+  usageStatus?: string
+  rawStreamResponseUsageJson?: string
+  dashboardReportJson?: string
   errorMessage?: string
   messageOrder?: number
   createTime?: string
@@ -70,6 +111,12 @@ export type HealthStatus = {
 export type ModelOption = {
   id: string
   label: string
+}
+
+export type UsageStats = {
+  promptTokens: number
+  completionTokens: number
+  totalTokens: number
 }
 
 export type ToolCallDelta = {

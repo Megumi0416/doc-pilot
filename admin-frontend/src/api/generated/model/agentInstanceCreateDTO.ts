@@ -13,6 +13,10 @@ export interface AgentInstanceCreateDTO {
   baseUrl: string;
   /** Hermes API Key */
   apiKey: string;
+  /** Hermes Dashboard API基础地址 */
+  dashboardBaseUrl?: string;
+  /** Hermes Dashboard API Key */
+  dashboardApiKey?: string;
   /** 默认模型 */
   defaultModel?: string;
   /** 是否启用 */

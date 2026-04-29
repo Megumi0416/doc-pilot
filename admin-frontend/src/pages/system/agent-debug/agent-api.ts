@@ -13,6 +13,7 @@ import type {
   ToolCallDelta,
   ToolCallItem,
   ToolProgressEvent,
+  UsageStats,
 } from "./agent-types"
 
 type ApiResponse<T> = {
@@ -24,8 +25,10 @@ type ApiResponse<T> = {
 type StreamCallbacks = {
   onContentDelta: (delta: string) => void
   onReasoningDelta?: (delta: string) => void
+  onResponseId?: (responseId: string) => void
   onToolCallDelta?: (delta: ToolCallDelta) => void
   onToolProgress?: (event: ToolProgressEvent) => void
+  onUsage?: (usage: UsageStats) => void
   onError?: (message: string) => void
 }
 
@@ -47,6 +50,10 @@ function readRecord(value: unknown): Record<string, unknown> | null {
   return value && typeof value === "object" && !Array.isArray(value)
     ? (value as Record<string, unknown>)
     : null
+}
+
+function readNumber(value: unknown): number | undefined {
+  return typeof value === "number" && Number.isFinite(value) ? value : undefined
 }
 
 function unwrapGenerated<T>(
@@ -86,15 +93,36 @@ function normalizeMessage(message: GeneratedMessage): AgentMessageRecord {
   return {
     agentInstanceId: message.agentInstanceId,
     agentInstanceNameSnapshot: message.agentInstanceNameSnapshot || undefined,
+    apiMode: message.apiMode,
+    cacheReadTokens: message.cacheReadTokens,
+    cacheWriteTokens: message.cacheWriteTokens,
     content: message.content,
+    contextLength: message.contextLength,
+    contextUsagePercent: message.contextUsagePercent,
+    conversationCacheReadTokens: message.conversationCacheReadTokens,
+    conversationCacheWriteTokens: message.conversationCacheWriteTokens,
+    conversationInputTokens: message.conversationInputTokens,
+    conversationOutputTokens: message.conversationOutputTokens,
+    conversationReasoningTokens: message.conversationReasoningTokens,
+    conversationTotalTokens: message.conversationTotalTokens,
     createTime: message.createTime,
+    dashboardReportJson: message.dashboardReportJson,
     errorMessage: message.errorMessage,
     id: message.id ?? 0,
+    inputTokens: message.inputTokens,
     messageOrder: message.messageOrder,
     model: message.model,
+    outputTokens: message.outputTokens,
+    previousResponseId: message.previousResponseId,
+    rawStreamResponseUsageJson: message.rawStreamResponseUsageJson,
+    reasoningTokens: message.reasoningTokens,
     reasoningContent: message.reasoningContent,
+    responseId: message.responseId,
+    responseStatus: message.responseStatus,
     role: message.role === "user" ? "user" : "assistant",
     toolCalls: (message.toolCalls ?? []).map(normalizeToolCall),
+    totalTokens: message.totalTokens,
+    usageStatus: message.usageStatus,
   }
 }
 
@@ -104,12 +132,19 @@ function normalizeConversationSummary(
   return {
     agentInstanceId: conversation.agentInstanceId,
     agentInstanceName: conversation.agentInstanceName || undefined,
+    apiMode: conversation.apiMode,
     createTime: conversation.createTime,
     id: conversation.id ?? 0,
     lastMessageAt: conversation.lastMessageAt,
+    latestResponseId: conversation.latestResponseId,
     messageCount: conversation.messageCount ?? 0,
     model: conversation.model,
     title: conversation.title || "新会话",
+    totalCacheReadTokens: conversation.totalCacheReadTokens,
+    totalCacheWriteTokens: conversation.totalCacheWriteTokens,
+    totalInputTokens: conversation.totalInputTokens,
+    totalOutputTokens: conversation.totalOutputTokens,
+    totalTokens: conversation.totalTokens,
     updateTime: conversation.updateTime,
   }
 }
@@ -245,6 +280,152 @@ function handleJsonChunk(
   for (const toolCall of [...toolCallDeltas, ...completeToolCalls]) {
     callbacks.onToolCallDelta?.(toolCall)
   }
+
+  const usage = normalizeUsageStats(readRecord(payload.usage))
+  if (usage) {
+    callbacks.onUsage?.(usage)
+  }
+}
+
+function normalizeUsageStats(usageRecord: Record<string, unknown> | null): UsageStats | null {
+  if (!usageRecord) {
+    return null
+  }
+  const promptTokens = readNumber(usageRecord.input_tokens) ?? readNumber(usageRecord.prompt_tokens)
+  const completionTokens =
+    readNumber(usageRecord.output_tokens) ?? readNumber(usageRecord.completion_tokens)
+  const totalTokens = readNumber(usageRecord.total_tokens)
+  if (promptTokens === undefined && completionTokens === undefined && totalTokens === undefined) {
+    return null
+  }
+  return {
+    promptTokens: promptTokens ?? 0,
+    completionTokens: completionTokens ?? 0,
+    totalTokens: totalTokens ?? (promptTokens ?? 0) + (completionTokens ?? 0),
+  }
+}
+
+function extractResponsesText(payload: Record<string, unknown>): string {
+  const output = Array.isArray(payload.output) ? payload.output : []
+  const parts: string[] = []
+  for (const item of output) {
+    const itemRecord = readRecord(item)
+    if (readString(itemRecord?.type) !== "message") {
+      continue
+    }
+    const contentItems = Array.isArray(itemRecord?.content) ? itemRecord.content : []
+    for (const contentItem of contentItems) {
+      const contentRecord = readRecord(contentItem)
+      const contentType = readString(contentRecord?.type)
+      if (contentType === "output_text" || contentType === "input_text") {
+        const text = readString(contentRecord?.text)
+        if (text) {
+          parts.push(text)
+        }
+      }
+    }
+  }
+  return parts.join("")
+}
+
+function handleResponsesPayload(
+  payload: Record<string, unknown>,
+  eventName: string,
+  callbacks: StreamCallbacks,
+  state: {
+    nextToolIndex: number
+    receivedAnyTextDelta: boolean
+    toolNamesByCallId: Map<string, string>
+    toolIndexesByCallId: Map<string, number>
+  },
+): void {
+  if (eventName === "response.created") {
+    const responseRecord = readRecord(payload.response)
+    const responseId = readString(responseRecord?.id)
+    if (responseId) {
+      callbacks.onResponseId?.(responseId)
+    }
+    return
+  }
+
+  if (eventName === "response.output_text.delta") {
+    const delta = readString(payload.delta)
+    if (delta) {
+      state.receivedAnyTextDelta = true
+      callbacks.onContentDelta(delta)
+    }
+    return
+  }
+
+  if (eventName === "response.output_item.added" || eventName === "response.output_item.done") {
+    const item = readRecord(payload.item)
+    if (!item) {
+      return
+    }
+    const itemType = readString(item.type)
+    if (itemType === "function_call" && eventName === "response.output_item.done") {
+      const callId = readString(item.call_id)
+      const name = readString(item.name) || "tool"
+      let toolIndex = state.nextToolIndex
+      if (callId && state.toolIndexesByCallId.has(callId)) {
+        toolIndex = state.toolIndexesByCallId.get(callId) ?? toolIndex
+      } else {
+        state.nextToolIndex += 1
+        if (callId) {
+          state.toolIndexesByCallId.set(callId, toolIndex)
+        }
+      }
+      if (callId) {
+        state.toolNamesByCallId.set(callId, name)
+      }
+      callbacks.onToolCallDelta?.({
+        argumentsChunk: readString(item.arguments) || undefined,
+        id: callId || undefined,
+        index: toolIndex,
+        name,
+      })
+      return
+    }
+    if (itemType === "function_call_output" && eventName === "response.output_item.added") {
+      const callId = readString(item.call_id)
+      const name = (callId && state.toolNamesByCallId.get(callId)) || "tool"
+      const outputItems = Array.isArray(item.output) ? item.output : []
+      const outputTexts = outputItems
+        .map((outputItem) => readString(readRecord(outputItem)?.text))
+        .filter(Boolean)
+      callbacks.onToolProgress?.({
+        id: callId || undefined,
+        label: outputTexts.join("\n") || readString(item.output) || undefined,
+        name,
+        phase: readString(item.status) || "complete",
+      })
+    }
+    return
+  }
+
+  if (
+    eventName === "response.completed" ||
+    eventName === "response.failed" ||
+    eventName === "response.incomplete" ||
+    (eventName === "message" && readString(payload.object) === "response")
+  ) {
+    const responseRecord =
+      readRecord(payload.response) || (readString(payload.object) === "response" ? payload : null)
+    const responseId = readString(responseRecord?.id)
+    if (responseId) {
+      callbacks.onResponseId?.(responseId)
+    }
+    const usage = normalizeUsageStats(readRecord(responseRecord?.usage))
+    if (usage) {
+      callbacks.onUsage?.(usage)
+    }
+    if (responseRecord && !state.receivedAnyTextDelta) {
+      const finalText = extractResponsesText(responseRecord)
+      if (finalText) {
+        callbacks.onContentDelta(finalText)
+      }
+    }
+  }
 }
 
 function handleToolProgressChunk(
@@ -326,6 +507,12 @@ export async function streamAgentChat(
 
   const decoder = new TextDecoder()
   let buffer = ""
+  const responsesParserState = {
+    nextToolIndex: 0,
+    receivedAnyTextDelta: false,
+    toolIndexesByCallId: new Map<string, number>(),
+    toolNamesByCallId: new Map<string, string>(),
+  }
 
   while (true) {
     const { done, value } = await reader.read()
@@ -367,6 +554,19 @@ export async function streamAgentChat(
 
         if (parsed.eventName === "hermes.tool.progress") {
           handleToolProgressChunk(jsonPayload, callbacks)
+          continue
+        }
+
+        if (
+          parsed.eventName.startsWith("response.") ||
+          readString(jsonPayload.object) === "response"
+        ) {
+          handleResponsesPayload(
+            jsonPayload,
+            parsed.eventName,
+            callbacks,
+            responsesParserState,
+          )
           continue
         }
 

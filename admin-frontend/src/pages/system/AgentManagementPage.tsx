@@ -126,6 +126,7 @@ export default function AgentManagementPage() {
   const [deleteTarget, setDeleteTarget] = useState<AgentInstanceRecord | null>(null)
   const [editingId, setEditingId] = useState<number | null>(null)
   const [editingMask, setEditingMask] = useState("")
+  const [editingDashboardMask, setEditingDashboardMask] = useState("")
   const [formValues, setFormValues] = useState<AgentInstanceFormValues>(EMPTY_AGENT_FORM)
   const [saving, setSaving] = useState(false)
   const [checkingAll, setCheckingAll] = useState(false)
@@ -174,6 +175,7 @@ export default function AgentManagementPage() {
   function openCreateDialog() {
     setEditingId(null)
     setEditingMask("")
+    setEditingDashboardMask("")
     setFormValues(EMPTY_AGENT_FORM)
     setDialogOpen(true)
   }
@@ -184,10 +186,13 @@ export default function AgentManagementPage() {
       const detail = await getManagedAgentInstanceDetail(id)
       setEditingId(id)
       setEditingMask(detail.apiKeyMask || "")
+      setEditingDashboardMask(detail.dashboardApiKeyMask || "")
       setFormValues({
         apiKey: "",
         baseUrl: detail.baseUrl,
         code: detail.code,
+        dashboardApiKey: "",
+        dashboardBaseUrl: detail.dashboardBaseUrl || "",
         defaultModel: detail.defaultModel || "",
         description: detail.description || "",
         enabled: detail.enabled,
@@ -221,6 +226,10 @@ export default function AgentManagementPage() {
     }
     if (!editingId && !formValues.apiKey.trim()) {
       toast({ title: "新增实例时必须填写 API Key", variant: "destructive" })
+      return
+    }
+    if (formValues.dashboardApiKey.trim() && !formValues.dashboardBaseUrl.trim()) {
+      toast({ title: "填写 Dashboard Key 时需要同时配置 Dashboard 地址", variant: "destructive" })
       return
     }
 
@@ -293,6 +302,15 @@ export default function AgentManagementPage() {
               lastHealthCheckedAt: result.checkedAt,
               lastHealthLatencyMs: result.latencyMs,
               lastHealthMessage: result.message,
+              lastDashboardCheckedAt: instance.dashboardBaseUrl
+                ? result.checkedAt
+                : instance.lastDashboardCheckedAt,
+              lastDashboardLatencyMs: instance.dashboardBaseUrl
+                ? result.latencyMs
+                : instance.lastDashboardLatencyMs,
+              lastDashboardMessage: instance.dashboardBaseUrl
+                ? result.dashboardMessage
+                : instance.lastDashboardMessage,
             }
           : instance
       )))
@@ -327,6 +345,15 @@ export default function AgentManagementPage() {
           lastHealthCheckedAt: result.checkedAt,
           lastHealthLatencyMs: result.latencyMs,
           lastHealthMessage: result.message,
+          lastDashboardCheckedAt: instance.dashboardBaseUrl
+            ? result.checkedAt
+            : instance.lastDashboardCheckedAt,
+          lastDashboardLatencyMs: instance.dashboardBaseUrl
+            ? result.latencyMs
+            : instance.lastDashboardLatencyMs,
+          lastDashboardMessage: instance.dashboardBaseUrl
+            ? result.dashboardMessage
+            : instance.lastDashboardMessage,
         }
       }))
       setOverview(await getManagedAgentOverview())
@@ -497,7 +524,14 @@ export default function AgentManagementPage() {
                             <span className="font-mono text-xs text-muted-foreground">{instance.code}</span>
                           </div>
                         </TableCell>
-                        <TableCell className="font-mono text-xs">{instance.baseUrl}</TableCell>
+                        <TableCell>
+                          <div className="flex max-w-80 flex-col gap-1 text-xs">
+                            <span className="font-mono">{instance.baseUrl}</span>
+                            <span className="break-all text-muted-foreground">
+                              Dashboard：{instance.dashboardBaseUrl || "未配置"}
+                            </span>
+                          </div>
+                        </TableCell>
                         <TableCell>{instance.defaultModel || "-"}</TableCell>
                         <TableCell>
                           <Switch
@@ -518,6 +552,11 @@ export default function AgentManagementPage() {
                             <span className="text-muted-foreground">
                               {instance.lastHealthLatencyMs != null ? `${instance.lastHealthLatencyMs}ms` : "无延迟数据"}
                             </span>
+                            {instance.dashboardBaseUrl ? (
+                              <span className="line-clamp-2 text-muted-foreground">
+                                Dashboard：{instance.lastDashboardMessage || "未检测"}
+                              </span>
+                            ) : null}
                           </div>
                         </TableCell>
                         <TableCell>
@@ -578,10 +617,18 @@ export default function AgentManagementPage() {
                       <CardContent className="space-y-4">
                         <div className="space-y-2 text-sm">
                           <div className="font-mono text-xs text-muted-foreground">{instance.baseUrl}</div>
+                          <div className="break-all text-muted-foreground">
+                            Dashboard：{instance.dashboardBaseUrl || "未配置"}
+                          </div>
                           <div>默认模型：{instance.defaultModel || "未设置"}</div>
                           <div>今日会话：{instance.todayConversationCount} / 消息：{instance.todayMessageCount}</div>
                           <div>最近检测：{formatDateTime(instance.lastHealthCheckedAt)}</div>
                           <div className="text-muted-foreground">{instance.lastHealthMessage || "尚未执行健康检测"}</div>
+                          {instance.dashboardBaseUrl ? (
+                            <div className="text-muted-foreground">
+                              Dashboard检测：{instance.lastDashboardMessage || "尚未执行检测"}
+                            </div>
+                          ) : null}
                         </div>
 
                         <div className="flex items-center justify-between rounded-lg bg-muted/40 px-3 py-2">
@@ -634,7 +681,7 @@ export default function AgentManagementPage() {
             <DialogTitle>{editingId ? "编辑 Agent 实例" : "新增 Agent 实例"}</DialogTitle>
             <DialogDescription>
               {editingId
-                ? "编辑时 API Key 可留空，表示继续使用当前密钥。"
+                ? "编辑时 API Key 与 Dashboard Key 可留空，表示继续使用当前密钥。"
                 : "登记 Hermes Agent 实例后，调试台即可直接选择使用。"}
             </DialogDescription>
           </DialogHeader>
@@ -658,6 +705,18 @@ export default function AgentManagementPage() {
               />
             </div>
             <div className="grid gap-2 md:col-span-2">
+              <Label htmlFor="agent-dashboard-base-url">Dashboard API 地址</Label>
+              <Input
+                id="agent-dashboard-base-url"
+                onChange={(event) => updateForm("dashboardBaseUrl", event.target.value)}
+                placeholder="https://hermes-dashboard.example.com"
+                value={formValues.dashboardBaseUrl}
+              />
+              <p className="text-xs text-muted-foreground">
+                用于检测 Hermes 状态、按 response_id 拉取上下文与计费用量，并预留给后续远程配置。
+              </p>
+            </div>
+            <div className="grid gap-2 md:col-span-2">
               <Label htmlFor="agent-api-key">API Key</Label>
               <Input
                 id="agent-api-key"
@@ -668,6 +727,19 @@ export default function AgentManagementPage() {
               />
               {editingMask ? (
                 <p className="text-xs text-muted-foreground">当前脱敏值：{editingMask}</p>
+              ) : null}
+            </div>
+            <div className="grid gap-2 md:col-span-2">
+              <Label htmlFor="agent-dashboard-api-key">Dashboard Key</Label>
+              <Input
+                id="agent-dashboard-api-key"
+                onChange={(event) => updateForm("dashboardApiKey", event.target.value)}
+                placeholder={editingId ? "留空则不修改当前 Dashboard Key" : "没有鉴权时可留空"}
+                type="password"
+                value={formValues.dashboardApiKey}
+              />
+              {editingDashboardMask ? (
+                <p className="text-xs text-muted-foreground">当前脱敏值：{editingDashboardMask}</p>
               ) : null}
             </div>
             <div className="grid gap-2">
