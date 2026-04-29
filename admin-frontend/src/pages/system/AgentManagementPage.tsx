@@ -496,7 +496,17 @@ export default function AgentManagementPage() {
 
             <TabsContent value="list">
               <div className="overflow-hidden rounded-lg border">
-                <Table>
+                <Table className="min-w-[1180px] table-fixed">
+                  <colgroup>
+                    <col className="w-[14rem]" />
+                    <col className="w-[20rem]" />
+                    <col className="w-[9rem]" />
+                    <col className="w-[5rem]" />
+                    <col className="w-[7rem]" />
+                    <col className="w-[9rem]" />
+                    <col className="w-[15rem]" />
+                    <col className="w-[17rem]" />
+                  </colgroup>
                   <TableHeader>
                     <TableRow>
                       <TableHead>实例</TableHead>
@@ -518,21 +528,28 @@ export default function AgentManagementPage() {
                       </TableRow>
                     ) : instances.map((instance) => (
                       <TableRow key={instance.id}>
-                        <TableCell>
-                          <div className="flex flex-col gap-1">
-                            <span className="font-medium">{instance.name}</span>
-                            <span className="font-mono text-xs text-muted-foreground">{instance.code}</span>
+                        <TableCell className="min-w-0">
+                          <div className="flex min-w-0 flex-col gap-1">
+                            <span className="truncate font-medium" title={instance.name}>{instance.name}</span>
+                            <span className="truncate font-mono text-xs text-muted-foreground" title={instance.code}>{instance.code}</span>
                           </div>
                         </TableCell>
-                        <TableCell>
-                          <div className="flex max-w-80 flex-col gap-1 text-xs">
-                            <span className="font-mono">{instance.baseUrl}</span>
-                            <span className="break-all text-muted-foreground">
+                        <TableCell className="min-w-0">
+                          <div className="flex min-w-0 flex-col gap-1 text-xs">
+                            <span className="truncate font-mono" title={instance.baseUrl}>{instance.baseUrl}</span>
+                            <span
+                              className="truncate text-muted-foreground"
+                              title={instance.dashboardBaseUrl || undefined}
+                            >
                               Dashboard：{instance.dashboardBaseUrl || "未配置"}
                             </span>
                           </div>
                         </TableCell>
-                        <TableCell>{instance.defaultModel || "-"}</TableCell>
+                        <TableCell className="min-w-0">
+                          <span className="block truncate" title={instance.defaultModel || undefined}>
+                            {instance.defaultModel || "-"}
+                          </span>
+                        </TableCell>
                         <TableCell>
                           <Switch
                             checked={instance.enabled}
@@ -546,20 +563,15 @@ export default function AgentManagementPage() {
                             <span className="text-muted-foreground">{instance.todayMessageCount} 条消息</span>
                           </div>
                         </TableCell>
-                        <TableCell>
-                          <div className="flex flex-col gap-1 text-sm">
+                        <TableCell className="min-w-0">
+                          <div className="flex min-w-0 flex-col gap-1 text-sm">
                             <span>{formatDateTime(instance.lastHealthCheckedAt)}</span>
                             <span className="text-muted-foreground">
                               {instance.lastHealthLatencyMs != null ? `${instance.lastHealthLatencyMs}ms` : "无延迟数据"}
                             </span>
-                            {instance.dashboardBaseUrl ? (
-                              <span className="line-clamp-2 text-muted-foreground">
-                                Dashboard：{instance.lastDashboardMessage || "未检测"}
-                              </span>
-                            ) : null}
                           </div>
                         </TableCell>
-                        <TableCell>
+                        <TableCell className="min-w-0">
                           <div className="flex justify-end gap-2">
                             <Button
                               onClick={() => goToDebug(instance.id)}
@@ -616,19 +628,24 @@ export default function AgentManagementPage() {
                       </CardHeader>
                       <CardContent className="space-y-4">
                         <div className="space-y-2 text-sm">
-                          <div className="font-mono text-xs text-muted-foreground">{instance.baseUrl}</div>
-                          <div className="break-all text-muted-foreground">
+                          <div
+                            className="truncate font-mono text-xs text-muted-foreground"
+                            title={instance.baseUrl}
+                          >
+                            {instance.baseUrl}
+                          </div>
+                          <div
+                            className="truncate text-muted-foreground"
+                            title={instance.dashboardBaseUrl || undefined}
+                          >
                             Dashboard：{instance.dashboardBaseUrl || "未配置"}
                           </div>
                           <div>默认模型：{instance.defaultModel || "未设置"}</div>
                           <div>今日会话：{instance.todayConversationCount} / 消息：{instance.todayMessageCount}</div>
                           <div>最近检测：{formatDateTime(instance.lastHealthCheckedAt)}</div>
-                          <div className="text-muted-foreground">{instance.lastHealthMessage || "尚未执行健康检测"}</div>
-                          {instance.dashboardBaseUrl ? (
-                            <div className="text-muted-foreground">
-                              Dashboard检测：{instance.lastDashboardMessage || "尚未执行检测"}
-                            </div>
-                          ) : null}
+                          <div className="text-muted-foreground">
+                            延迟：{instance.lastHealthLatencyMs != null ? `${instance.lastHealthLatencyMs}ms` : "无延迟数据"}
+                          </div>
                         </div>
 
                         <div className="flex items-center justify-between rounded-lg bg-muted/40 px-3 py-2">
