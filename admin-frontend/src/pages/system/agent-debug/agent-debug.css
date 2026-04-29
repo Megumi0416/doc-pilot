@@ -732,6 +732,10 @@
   background: transparent;
 }
 
+.agent-debug-page .streamdown-body [data-streamdown="code-block-body"] code > span {
+  display: block;
+}
+
 .agent-debug-page .assistant-flow {
   display: flex;
   flex-direction: column;
