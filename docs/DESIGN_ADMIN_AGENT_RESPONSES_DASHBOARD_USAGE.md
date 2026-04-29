@@ -9,7 +9,7 @@
 `hermes-api-webui/` 小 demo 已经新增两块关键能力：
 
 - 通过 Hermes `/v1/responses` 进行多轮对话，使用 `response_id` / `previous_response_id` 续接上下文
-- 通过 Hermes dashboard 的 `context-usage` 插件 API 按 `response_id` 查询单次响应用量、上下文占用和会话累计用量
+- 通过 Hermes dashboard 的 `context-usage` 插件 API 按 `response_id` 查询模型调用用量、上下文占用和会话累计用量
 
 admin 后台当前已有 Agent 管理和 Agent 调试台，但调试链路仍停留在 `/v1/chat/completions` 模式。本次更新需要把 admin 的 Agent 调试切到 demo 已验证的 `/v1/responses` + dashboard 查询模式，并为后续订单计费留下可信、可审计的 token 用量记录。
 
@@ -100,13 +100,20 @@ admin 端应对齐 `hermes-api-webui/` 的主路径：
    - `response.created`：提取 `response.id`
    - `response.output_text.delta`：追加助手文本
    - `response.output_item.added` / `response.output_item.done`：映射工具调用
-   - `response.completed` / `response.failed` / `response.incomplete`：提取最终 `response.id` 与 `response.usage`
+   - `response.completed` / `response.failed` / `response.incomplete`：提取最终 `response.id` 与 Responses 原始 `response.usage`
 
 4. 拿到 `response_id` 后调用 dashboard 插件
    - `GET {dashboard_base_url}/api/plugins/context-usage/by-response/{response_id}`
-   - 使用 `response.usage` 作为本次响应用量
-   - 使用 `session.live` 或 `session.logical` 作为会话累计用量参考
+   - 使用 dashboard report 中的模型调用 usage 作为计费级单次用量
+   - 使用 dashboard report 中的 session / logical usage 与缓存读写信息作为会话累计参考
    - 使用 `context` 展示上下文窗口压力
+
+补充口径：
+
+- Hermes `/v1/responses` 本身会带 `usage`
+- 当前观察到的形态只有 `input_tokens`、`output_tokens`、`total_tokens`
+- 这组 usage 更像 Hermes Agent response/session 口径，不包含缓存读取、缓存写入等账单要素
+- 因此它不能作为订单计费主依据，只能作为调试展示、链路排查和 dashboard 不可用时的降级参考
 
 ## 4. 本次目标与边界
 
@@ -115,7 +122,7 @@ admin 端应对齐 `hermes-api-webui/` 的主路径：
 - Agent 实例新增 dashboard 端点配置
 - admin Agent 调试支持 `/v1/responses`
 - 每条助手响应保存 Hermes `response_id`
-- 每次 response 保存单次 token 消耗
+- 每次 response 保存 dashboard 归因后的单次模型调用 token 消耗
 - 每次 response 保存截至本次 response 的会话累计 token 消耗
 - 单次与累计用量均需要覆盖输入、输出、缓存读取、缓存写入
 - 保存 dashboard 原始报告，便于未来补偿、审计和计费复核
@@ -249,9 +256,10 @@ admin 端应对齐 `hermes-api-webui/` 的主路径：
 | `compression_count` | dashboard 返回的压缩次数 |
 | `context_length` | 上下文窗口长度 |
 | `context_usage_percent` | 上下文占用比例 |
-| `usage_source` | STREAM / DASHBOARD / DERIVED / MANUAL_RECONCILE |
+| `usage_source` | DASHBOARD / DASHBOARD_DERIVED / STREAM_DIAGNOSTIC / MANUAL_RECONCILE |
 | `usage_status` | COMPLETE / PARTIAL / FAILED |
-| `raw_response_usage_json` | `response.usage` 原始 JSON |
+| `raw_stream_response_usage_json` | `/v1/responses` 返回的 `response.usage` 原始 JSON，仅作诊断 |
+| `billing_usage_json` | 从 dashboard report 归一化后的计费用量 JSON |
 | `dashboard_report_json` | dashboard report 原始 JSON |
 | `billing_status` | PENDING / BILLED / IGNORED |
 | `billed_at` | 计费完成时间 |
@@ -270,24 +278,32 @@ admin 端应对齐 `hermes-api-webui/` 的主路径：
 
 ## 6. 用量口径
 
-### 6.1 单次 response 用量
+### 6.1 单次计费用量
 
-优先级：
+计费用量来源优先级：
 
-1. dashboard `response.usage`
-2. Responses 流 `response.completed.response.usage`
-3. 从 dashboard session 累计值与上一条 usage 记录做差
+1. dashboard `by-response/{response_id}` 返回的模型调用 usage
+2. dashboard report 中可被明确归因到本次 response 的 snapshot usage
+3. dashboard session 累计值与上一条已入库计费用量做差
+4. 人工或补偿任务复核后的 `MANUAL_RECONCILE`
 
 字段映射：
 
-- `response.usage.input_tokens` -> `input_tokens`
-- `response.usage.output_tokens` -> `output_tokens`
-- `response.usage.total_tokens` -> `total_tokens`
-- `response.usage.input_tokens_details.cached_tokens` 或 dashboard 等价字段 -> `cache_read_tokens`
+- dashboard 单次模型调用输入 token -> `input_tokens`
+- dashboard 单次模型调用输出 token -> `output_tokens`
+- dashboard 单次模型调用总 token -> `total_tokens`
+- dashboard / provider 返回的 cache hit 字段 -> `cache_read_tokens`
 - dashboard / provider 返回的 cache creation 字段 -> `cache_write_tokens`
-- `response.usage.output_tokens_details.reasoning_tokens` 或 dashboard 等价字段 -> `reasoning_tokens`
+- dashboard / provider 返回的 reasoning 字段 -> `reasoning_tokens`
 
-如果上游没有直接给出缓存读写字段：
+Responses 流里的 `response.usage` 处理规则：
+
+- 仍然保存到 `raw_stream_response_usage_json`
+- 可以同步展示为“Responses 原始 usage”
+- 不写入计费字段，除非 `usage_source = STREAM_DIAGNOSTIC` 且 `usage_status = PARTIAL`
+- 不允许直接进入订单扣费
+
+如果 dashboard 没有直接给出缓存读写字段：
 
 - 可用 dashboard `session.live.cache_read_tokens` / `cache_write_tokens` 与上一条已记录的累计值求差
 - 如果无法可靠求差，字段写 `0`，`usage_status` 标为 `PARTIAL`
@@ -308,9 +324,10 @@ dashboard `session.live` / `session.logical` 仍然需要保存，因为它能�
 
 原因：
 
-- dashboard 文档说明 `response.usage` 是单次 response 的历史用量
-- `session.live` / `session.logical` 是累计状态
-- dashboard 的 `context` / `snapshot` 是 resolved live session 的最新状态，不一定是 response 生成当刻的历史快照
+- `/v1/responses` 原始 `response.usage` 不包含缓存读取、缓存写入等订单计费需要的细项
+- `/v1/responses` 原始 `response.usage` 更偏 Agent response/session 口径，不等同于底层大模型调用账单
+- dashboard `session.live` / `session.logical` 是累计状态
+- dashboard 的 `context` / `snapshot` 可能是 resolved live session 的最新状态，不一定是 response 生成当刻的历史快照
 - 订单计费需要稳定历史值，因此应以本系统落库时形成的 usage 记录为准
 
 ### 6.3 并发约束
@@ -341,7 +358,7 @@ dashboard `session.live` / `session.logical` 仍然需要保存，因为它能�
 - `/v1/responses` 请求体构造
 - `previous_response_id` / `conversation_history` 续接策略
 - Responses SSE 解析
-- `response_id`、文本增量、工具事件、usage 捕获
+- `response_id`、文本增量、工具事件、Responses 原始 usage 捕获
 - dashboard `context-usage` 查询
 - dashboard report 标准化
 
@@ -411,10 +428,10 @@ dashboard `session.live` / `session.logical` 仍然需要保存，因为它能�
 2. 读取会话 `latest_response_id`
 3. 写入用户消息
 4. 调用 Hermes `/v1/responses`
-5. 流式捕获文本、工具调用、`response_id`、单次 usage
-6. 写入助手消息，包含 `response_id` 与初步 usage
+5. 流式捕获文本、工具调用、`response_id`、Responses 原始 usage
+6. 写入助手消息，包含 `response_id` 与原始 usage 诊断信息
 7. 如果配置了 `dashboard_base_url` 且拿到 `response_id`，调用 dashboard `by-response`
-8. 标准化 dashboard report
+8. 标准化 dashboard report 并提取计费级 usage
 9. 写入或更新 `agent_response_usage`
 10. 回填助手消息 usage 展示字段
 11. 更新 `agent_conversation.latest_response_id` 与会话累计字段
@@ -473,9 +490,9 @@ admin API 不使用路径参数，建议新增：
 - `ChatMessage` 增加 `contextUsage`
 - 会话摘要增加 `latestResponseId`
 - 解析 `response.created` 获取 `responseId`
-- 解析 `response.completed` 获取 `usage`
+- 解析 `response.completed` 获取 Responses 原始 `usage`，仅用于诊断展示
 - 有 `responseId` 后自动请求后端 context usage 接口
-- 消息卡片展示本次 token
+- 消息卡片优先展示 dashboard 归因后的本次 token
 - 右侧或弹窗展示 dashboard 返回的上下文与会话累计
 
 如果仍保留协议切换：
