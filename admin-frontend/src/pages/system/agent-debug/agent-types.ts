@@ -39,6 +39,7 @@ export type ChatMessage = {
   contextLength?: number
   contextUsagePercent?: number
   usageStatus?: string
+  rawStreamResponseUsageJson?: string
   dashboardReportJson?: string
 }
 

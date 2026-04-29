@@ -28,7 +28,9 @@ import {
   listAgentConversations,
   streamAgentChat,
 } from "./agent-debug/agent-api"
+import { ContextUsageDialog } from "./agent-debug/components/ContextUsageDialog"
 import { MessageCard } from "./agent-debug/components/MessageCard"
+import { getContextUsageSnapshot } from "./agent-debug/context-usage"
 import {
   checkManagedAgentInstance,
   listManagedAgentInstanceModels,
@@ -59,6 +61,7 @@ type ContextIndicatorStatus = "idle" | "loading" | "ready" | "error"
 
 type ContextIndicator = {
   detail: string
+  message: ChatMessage | null
   label: string
   show: boolean
   status: ContextIndicatorStatus
@@ -109,14 +112,17 @@ function formatConversationTime(value?: string): string {
   }).format(timestamp)
 }
 
-function formatCompactNumber(value?: number): string {
+function formatTokenCompact(value?: number): string {
   if (value == null) {
     return "-"
   }
-  return new Intl.NumberFormat("zh-CN", {
-    maximumFractionDigits: 1,
-    notation: value >= 10000 ? "compact" : "standard",
-  }).format(value)
+  if (value >= 1_000_000) {
+    return `${Number((value / 1_000_000).toFixed(1)).toString()}m`
+  }
+  if (value >= 1_000) {
+    return `${Number((value / 1_000).toFixed(1)).toString()}k`
+  }
+  return new Intl.NumberFormat("zh-CN").format(value)
 }
 
 function formatUsagePercent(value?: number): string {
@@ -129,9 +135,10 @@ function formatUsagePercent(value?: number): string {
 }
 
 function hasContextSnapshot(message?: ChatMessage | null): boolean {
+  const snapshot = getContextUsageSnapshot(message)
   return Boolean(
     message &&
-      (message.contextUsagePercent != null || message.contextLength != null),
+      (snapshot.usagePercent != null || snapshot.contextLength != null),
   )
 }
 
@@ -163,8 +170,10 @@ function buildContextIndicator(
   const latestSnapshot = findLatestContextSnapshot(messages)
   const latestAssistantHasSnapshot = hasContextSnapshot(latestAssistant)
   const displayMessage = latestAssistantHasSnapshot ? latestAssistant : latestSnapshot
-  const usagePercent = displayMessage?.contextUsagePercent
-  const contextLength = displayMessage?.contextLength
+  const snapshot = getContextUsageSnapshot(displayMessage)
+  const usagePercent = snapshot.usagePercent
+  const contextLength = snapshot.contextLength
+  const usedTokens = snapshot.usedTokens
   const progress = Math.max(0, Math.min(100, usagePercent ?? 0))
   const style = {
     "--usage-progress": progress,
@@ -182,10 +191,11 @@ function buildContextIndicator(
             : usagePercent >= 100
               ? "99+"
               : `${Math.max(0, Math.round(usagePercent))}`,
+        message: displayMessage,
         show: true,
         status: "ready",
         style,
-        summary: `沿用上一轮：${formatUsagePercent(usagePercent)} · 窗口 ${formatCompactNumber(contextLength)} tokens`,
+        summary: `沿用上一轮：${formatTokenCompact(usedTokens)}/${formatTokenCompact(contextLength)} ${formatUsagePercent(usagePercent)}`,
       }
     }
 
@@ -194,6 +204,7 @@ function buildContextIndicator(
         ? `按 response.id ${latestAssistant.responseId} 获取上下文详情`
         : "等待返回 response.id",
       label: "...",
+      message: latestAssistant,
       show: true,
       status: "loading",
       style,
@@ -213,10 +224,11 @@ function buildContextIndicator(
           : usagePercent >= 100
             ? "99+"
             : `${Math.max(0, Math.round(usagePercent))}`,
+      message: displayMessage,
       show: true,
       status: "ready",
       style,
-      summary: `${formatUsagePercent(usagePercent)} · 窗口 ${formatCompactNumber(contextLength)} tokens`,
+      summary: `${formatTokenCompact(usedTokens)}/${formatTokenCompact(contextLength)} ${formatUsagePercent(usagePercent)}`,
     }
   }
 
@@ -226,6 +238,7 @@ function buildContextIndicator(
         ? `response.id ${latestAssistant.responseId} 未拿到完整上下文用量`
         : "请检查 Dashboard API 配置",
       label: "!",
+      message: latestAssistant,
       show: true,
       status: "error",
       style,
@@ -236,6 +249,7 @@ function buildContextIndicator(
   return {
     detail: "完成一次 /v1/responses 对话后会自动刷新。",
     label: "--",
+    message: null,
     show: true,
     status: "idle",
     style,
@@ -340,6 +354,7 @@ function mapMessageRecord(record: AgentMessageRecord): ChatMessage {
     contextLength: record.contextLength,
     contextUsagePercent: record.contextUsagePercent,
     usageStatus: record.usageStatus,
+    rawStreamResponseUsageJson: record.rawStreamResponseUsageJson,
     dashboardReportJson: record.dashboardReportJson,
   }
 }
@@ -460,6 +475,7 @@ export default function AgentDebugPage() {
   const [loadingModels, setLoadingModels] = useState(false)
   const [loadingConversations, setLoadingConversations] = useState(false)
   const [loadingContextUsage, setLoadingContextUsage] = useState(false)
+  const [contextDialogMessage, setContextDialogMessage] = useState<ChatMessage | null>(null)
   const [isStreaming, setIsStreaming] = useState(false)
   const [showScrollToBottom, setShowScrollToBottom] = useState(false)
   const [health, setHealth] = useState<HealthStatus>({
@@ -1130,10 +1146,15 @@ export default function AgentDebugPage() {
 
               {contextIndicator.show ? (
                 <button
-                  aria-disabled="true"
+                  aria-disabled={!contextIndicator.message}
                   aria-label="上下文占用"
                   className="context-indicator-button"
                   data-status={contextIndicator.status}
+                  onClick={() => {
+                    if (contextIndicator.message) {
+                      setContextDialogMessage(contextIndicator.message)
+                    }
+                  }}
                   style={contextIndicator.style}
                   type="button"
                 >
@@ -1435,6 +1456,16 @@ export default function AgentDebugPage() {
           )}
         </main>
       </div>
+
+      <ContextUsageDialog
+        message={contextDialogMessage}
+        onOpenChange={(open) => {
+          if (!open) {
+            setContextDialogMessage(null)
+          }
+        }}
+        open={contextDialogMessage != null}
+      />
     </div>
   )
 }

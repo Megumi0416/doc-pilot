@@ -772,6 +772,16 @@
   font-size: 0.88rem;
 }
 
+.agent-debug-page .message-response-usage {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem 0.75rem;
+  margin-top: 0.7rem;
+  color: var(--agent-text-faint);
+  font-size: 0.74rem;
+  line-height: 1.45;
+}
+
 .agent-debug-page .new-chat-stage {
   display: grid;
   min-height: 0;
@@ -956,6 +966,10 @@
   cursor: default;
 }
 
+.agent-debug-page .context-indicator-button[aria-disabled="true"]:hover {
+  transform: none;
+}
+
 .agent-debug-page .context-indicator-ring {
   display: grid;
   width: 1.18rem;
@@ -1038,6 +1052,81 @@
 .agent-debug-page .context-indicator-button:focus-visible .context-indicator-tooltip {
   opacity: 1;
   transform: translateY(0);
+}
+
+.agent-context-dialog {
+  max-height: min(86vh, 52rem);
+  overflow: hidden;
+}
+
+.context-dialog-body {
+  display: grid;
+  max-height: min(68vh, 40rem);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem;
+  overflow-y: auto;
+  padding-right: 0.2rem;
+}
+
+.context-detail-card {
+  display: grid;
+  gap: 0.6rem;
+  border: 1px solid hsl(var(--border));
+  border-radius: 8px;
+  background: hsl(var(--muted) / 0.24);
+  padding: 0.85rem;
+}
+
+.context-detail-card-wide {
+  grid-column: 1 / -1;
+}
+
+.context-detail-card h3 {
+  margin: 0;
+  color: hsl(var(--foreground));
+  font-size: 0.9rem;
+  font-weight: 700;
+  letter-spacing: 0;
+}
+
+.context-detail-list {
+  display: grid;
+  gap: 0.42rem;
+  margin: 0;
+}
+
+.context-detail-row {
+  display: grid;
+  min-width: 0;
+  grid-template-columns: minmax(6rem, 0.55fr) minmax(0, 1fr);
+  gap: 0.65rem;
+  align-items: start;
+}
+
+.context-detail-row dt,
+.context-detail-row dd,
+.context-detail-empty {
+  min-width: 0;
+  margin: 0;
+  font-size: 0.78rem;
+  line-height: 1.45;
+}
+
+.context-detail-row dt,
+.context-detail-empty {
+  color: hsl(var(--muted-foreground));
+}
+
+.context-detail-row dd {
+  overflow-wrap: anywhere;
+  color: hsl(var(--foreground));
+  font-family:
+    "JetBrains Mono",
+    "Cascadia Code",
+    "SFMono-Regular",
+    Consolas,
+    monospace;
+  text-align: right;
 }
 
 .agent-debug-page .send-button {
@@ -1149,6 +1238,14 @@
 
   .agent-debug-page .user-content-shell {
     max-width: min(34rem, 92%);
+  }
+
+  .context-dialog-body {
+    grid-template-columns: 1fr;
+  }
+
+  .context-detail-card-wide {
+    grid-column: auto;
   }
 }
 
