@@ -81,6 +81,7 @@
 - [DESIGN_ADMIN_AGENT_DEBUG_CONSOLE.md](./DESIGN_ADMIN_AGENT_DEBUG_CONSOLE.md) — 后台 Agent 调试台集成方案：Hermes 代理、会话持久化、左侧抽屉式会话栏与 admin 页面接入
 - [DESIGN_ADMIN_AGENT_MANAGEMENT.md](./DESIGN_ADMIN_AGENT_MANAGEMENT.md) — 后台 Agent 管理方案：Hermes Agent 实例管理、集群概览、API Key 加密存储与调试台实例选择改造
 - [DESIGN_LLM_MODEL_CENTER_AND_PLAYGROUND.md](./DESIGN_LLM_MODEL_CENTER_AND_PLAYGROUND.md) — Admin 端大模型管理与 Playground 方案：模型配置中心、协议抽象、自动发现与仅供后台使用的本地会话式聊天页
+- [DESIGN_ADMIN_AGENT_RESPONSES_DASHBOARD_USAGE.md](./DESIGN_ADMIN_AGENT_RESPONSES_DASHBOARD_USAGE.md) — Admin Agent Responses 与 Dashboard 用量记录方案：`/v1/responses` 调试、response id、上下文查询与计费级 token 用量记录
 
 ---
 
