@@ -1,0 +1,46 @@
+services:
+  gateway:
+    build:
+      context: .
+      args:
+        DOTNET_CHANNEL: "8.0"
+    image: kevinroo/hermes-agent:latest
+    container_name: hermes-gateway
+    restart: unless-stopped
+    ports:
+      - "24000:24000"
+    environment:
+      HERMES_UID: ${HERMES_UID:-10000}
+      HERMES_GID: ${HERMES_GID:-10000}
+      HERMES_HOME: /opt/data
+      HERMES_WORKSPACE: /opt/workspace
+      HERMES_SYNC_TERMINAL_CWD: "1"
+      API_SERVER_ENABLED: "true"
+      API_SERVER_HOST: "0.0.0.0"
+      API_SERVER_PORT: "24000"
+      API_SERVER_KEY: ${API_SERVER_KEY:?set API_SERVER_KEY}
+    volumes:
+      - ./data:/opt/data
+      - ./workspace:/opt/workspace
+    command: ["gateway", "run"]
+
+  dashboard:
+    image: hermes-agent:bundle
+    container_name: hermes-dashboard
+    restart: unless-stopped
+    depends_on:
+      - gateway
+    ports:
+      - "127.0.0.1:24001:24001"
+    environment:
+      HERMES_UID: ${HERMES_UID:-10000}
+      HERMES_GID: ${HERMES_GID:-10000}
+      HERMES_HOME: /opt/data
+      HERMES_WORKSPACE: /opt/workspace
+      HERMES_SYNC_TERMINAL_CWD: "1"
+      API_SERVER_KEY: ${API_SERVER_KEY:?set API_SERVER_KEY}
+      HERMES_DASHBOARD_TUI: "1"
+    volumes:
+      - ./data:/opt/data
+      - ./workspace:/opt/workspace
+    command: ["dashboard", "--host", "0.0.0.0", "--port", "24001", "--no-open", "--insecure", "--tui"]
