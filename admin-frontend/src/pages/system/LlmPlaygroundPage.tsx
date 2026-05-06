@@ -297,6 +297,10 @@ function modelLabel(modelConfig?: LlmModelConfigRecord | null): string {
   return modelConfig.displayName || modelConfig.modelName
 }
 
+function modelOptionLabel(modelConfig: LlmModelConfigRecord): string {
+  return [modelConfig.provider, modelLabel(modelConfig)].filter(Boolean).join(" · ")
+}
+
 export default function LlmPlaygroundPage() {
   const { toast } = useToast()
   const initialState = useMemo(getInitialState, [])
@@ -310,8 +314,10 @@ export default function LlmPlaygroundPage() {
   const [input, setInput] = useState("")
   const [isStreaming, setIsStreaming] = useState(false)
   const [bannerMessage, setBannerMessage] = useState("")
+  const [composerModelOpen, setComposerModelOpen] = useState(false)
   const [showScrollToBottom, setShowScrollToBottom] = useState(false)
   const abortRef = useRef<AbortController | null>(null)
+  const composerModelPickerRef = useRef<HTMLDivElement | null>(null)
   const messageStageRef = useRef<HTMLElement | null>(null)
   const formRef = useRef<HTMLFormElement | null>(null)
   const textareaRef = useRef<HTMLTextAreaElement | null>(null)
@@ -347,7 +353,7 @@ export default function LlmPlaygroundPage() {
   const temperature = activeConversation?.temperature ?? DEFAULT_TEMPERATURE
   const canSubmit = Boolean(input.trim() && selectedModelConfig && !isStreaming)
   const selectedModelNote = selectedModelConfig
-    ? `${selectedModelConfig.provider} · ${selectedModelConfig.protocolType}`
+    ? `${modelOptionLabel(selectedModelConfig)} · ${selectedModelConfig.protocolType}`
     : "请选择已启用模型"
 
   useEffect(() => {
@@ -406,6 +412,22 @@ export default function LlmPlaygroundPage() {
   useEffect(() => {
     void loadModelConfigs()
   }, [loadModelConfigs])
+
+  useEffect(() => {
+    function closeComposerModelPicker(event: PointerEvent) {
+      const target = event.target
+      if (
+        target instanceof Node &&
+        composerModelPickerRef.current &&
+        !composerModelPickerRef.current.contains(target)
+      ) {
+        setComposerModelOpen(false)
+      }
+    }
+
+    document.addEventListener("pointerdown", closeComposerModelPicker)
+    return () => document.removeEventListener("pointerdown", closeComposerModelPicker)
+  }, [])
 
   useEffect(() => {
     const stage = messageStageRef.current
@@ -495,14 +517,18 @@ export default function LlmPlaygroundPage() {
   }
 
   function updateSelectedModel(event: ChangeEvent<HTMLSelectElement>) {
+    selectModelConfigId(Number(event.target.value))
+  }
+
+  function selectModelConfigId(nextId: number) {
     if (!activeConversation) {
       return
     }
-    const nextId = Number(event.target.value)
     updateConversation(activeConversation.id, (conversation) => ({
       ...conversation,
       selectedModelConfigId: Number.isFinite(nextId) && nextId > 0 ? nextId : undefined,
     }))
+    setComposerModelOpen(false)
   }
 
   function updateSystemPrompt(value: string) {
@@ -682,24 +708,43 @@ export default function LlmPlaygroundPage() {
 
           <div className="composer-footer">
             <div className="composer-tools">
-              <label className="composer-model">
-                <Sparkles size={16} />
-                <select
-                  aria-label="选择模型"
-                  onChange={updateSelectedModel}
-                  value={selectedModelConfig ? String(selectedModelConfig.id) : ""}
+              <div className="composer-model-picker" ref={composerModelPickerRef}>
+                <button
+                  aria-expanded={composerModelOpen}
+                  aria-haspopup="listbox"
+                  className="composer-model composer-model-trigger"
+                  onClick={() => setComposerModelOpen((current) => !current)}
+                  type="button"
                 >
-                  <option value="">
-                    {loadingModels ? "加载中" : "选择模型"}
-                  </option>
-                  {modelConfigs.map((modelConfig) => (
-                    <option key={modelConfig.id} value={String(modelConfig.id)}>
-                      {modelConfig.displayName} · {modelConfig.modelName}
-                    </option>
-                  ))}
-                </select>
-                <ChevronDown size={14} />
-              </label>
+                  <Sparkles size={16} />
+                  <span>{selectedModelConfig ? modelOptionLabel(selectedModelConfig) : loadingModels ? "加载中" : "选择模型"}</span>
+                  <ChevronDown size={14} />
+                </button>
+                {composerModelOpen ? (
+                  <div className="composer-model-popover" role="listbox">
+                    {modelConfigs.length === 0 ? (
+                      <div className="composer-model-empty">
+                        {loadingModels ? "加载模型中..." : "暂无可用模型"}
+                      </div>
+                    ) : (
+                      modelConfigs.map((modelConfig) => (
+                        <button
+                          aria-selected={modelConfig.id === selectedModelConfig?.id}
+                          className="composer-model-option"
+                          key={modelConfig.id}
+                          onClick={() => selectModelConfigId(modelConfig.id)}
+                          role="option"
+                          title={modelOptionLabel(modelConfig)}
+                          type="button"
+                        >
+                          <span>{modelOptionLabel(modelConfig)}</span>
+                          <small>{modelConfig.protocolType}</small>
+                        </button>
+                      ))
+                    )}
+                  </div>
+                ) : null}
+              </div>
               <span className="composer-model" title="Temperature">
                 <SlidersHorizontal size={16} />
                 <span>{temperature.toFixed(1)}</span>
@@ -828,7 +873,7 @@ export default function LlmPlaygroundPage() {
                     </option>
                     {modelConfigs.map((modelConfig) => (
                       <option key={modelConfig.id} value={String(modelConfig.id)}>
-                        {modelConfig.displayName} · {modelConfig.modelName}
+                        {modelOptionLabel(modelConfig)}
                       </option>
                     ))}
                   </select>
@@ -970,7 +1015,7 @@ export default function LlmPlaygroundPage() {
                 <h1>测试一个模型</h1>
                 <p>
                   {selectedModelConfig
-                    ? `${selectedModelConfig.provider} · ${selectedModelConfig.modelName}`
+                    ? modelOptionLabel(selectedModelConfig)
                     : "选择模型配置后开始本地调试。"}
                 </p>
                 {renderComposer("center")}

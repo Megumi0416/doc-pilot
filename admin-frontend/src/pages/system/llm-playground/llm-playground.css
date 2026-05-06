@@ -1021,6 +1021,11 @@
   gap: 0.45rem;
 }
 
+.llm-playground-page .composer-model-picker {
+  position: relative;
+  min-width: 0;
+}
+
 .llm-playground-page .composer-tool-button {
   border-radius: 999px;
   color: #1f1f1f;
@@ -1032,12 +1037,28 @@
 
 .llm-playground-page .composer-model {
   min-width: 0;
+  width: fit-content;
   max-width: min(17rem, 58vw);
   gap: 0.35rem;
   border-radius: 999px;
   padding: 0.35rem 0.55rem;
   color: #007aff;
   font-size: 0.9rem;
+}
+
+.llm-playground-page .composer-model-trigger {
+  width: min(17rem, 58vw);
+  min-width: min(12rem, 58vw);
+  border: 0;
+  background: transparent;
+}
+
+.llm-playground-page .composer-model-trigger span,
+.llm-playground-page .composer-model > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .llm-playground-page .composer-model:hover {
@@ -1055,6 +1076,63 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.llm-playground-page .composer-model-popover {
+  position: absolute;
+  z-index: 35;
+  bottom: calc(100% + 0.45rem);
+  left: 0;
+  display: grid;
+  width: min(22rem, calc(100vw - 2rem));
+  max-height: min(18rem, 48vh);
+  gap: 0.2rem;
+  overflow-y: auto;
+  border: 1px solid var(--llm-line);
+  border-radius: 12px;
+  background: #ffffff;
+  padding: 0.35rem;
+  box-shadow: 0 18px 42px rgba(0, 0, 0, 0.18);
+}
+
+.llm-playground-page .composer-model-option {
+  display: grid;
+  width: 100%;
+  min-height: 2.75rem;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  padding: 0.45rem 0.6rem;
+  text-align: left;
+}
+
+.llm-playground-page .composer-model-option:hover,
+.llm-playground-page .composer-model-option[aria-selected="true"] {
+  background: var(--llm-surface-soft);
+}
+
+.llm-playground-page .composer-model-option span,
+.llm-playground-page .composer-model-option small {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.llm-playground-page .composer-model-option span {
+  color: var(--llm-text-main);
+  font-size: 0.86rem;
+  font-weight: 650;
+}
+
+.llm-playground-page .composer-model-option small,
+.llm-playground-page .composer-model-empty {
+  color: var(--llm-text-faint);
+  font-size: 0.74rem;
+}
+
+.llm-playground-page .composer-model-empty {
+  padding: 0.75rem;
 }
 
 .llm-playground-page .send-button {
