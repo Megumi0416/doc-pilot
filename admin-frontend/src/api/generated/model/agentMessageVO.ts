@@ -1,3 +1,4 @@
+import type { AgentCreditUsageVO } from './agentCreditUsageVO';
 import type { AgentToolCallVO } from './agentToolCallVO';
 
 /**
@@ -58,6 +59,10 @@ export interface AgentMessageVO {
   contextUsagePercent?: number;
   /** 用量状态 */
   usageStatus?: string;
+  turnCreditUsage?: AgentCreditUsageVO;
+  conversationCreditUsage?: AgentCreditUsageVO;
+  /** 积分统计状态 */
+  creditUsageStatus?: string;
   /** Responses原始usage JSON */
   rawStreamResponseUsageJson?: string;
   /** Dashboard报告JSON */

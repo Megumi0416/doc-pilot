@@ -1,3 +1,4 @@
+import type { AgentCreditUsageVO } from './agentCreditUsageVO';
 
 /**
  * Agent会话摘要
@@ -27,6 +28,7 @@ export interface AgentConversationSummaryVO {
   totalCacheReadTokens?: number;
   /** 累计缓存写入Token */
   totalCacheWriteTokens?: number;
+  totalCreditUsage?: AgentCreditUsageVO;
   /** 消息数量 */
   messageCount?: number;
   /** 最后消息时间 */
