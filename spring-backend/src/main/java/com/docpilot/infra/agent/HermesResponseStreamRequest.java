@@ -7,6 +7,7 @@ public record HermesResponseStreamRequest(
     String apiKey,
     String model,
     String input,
+    String instructions,
     String previousResponseId,
     List<HermesChatMessage> conversationHistory
 ) {

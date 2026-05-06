@@ -15,6 +15,8 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.util.LinkedHashMap;
+import java.util.Map;
 
 @Component
 @RequiredArgsConstructor
@@ -149,11 +151,161 @@ public class HermesDashboardClient {
         try {
             URI baseUri = new URI(normalizedBaseUrl);
             String basePath = baseUri.getPath() == null ? "" : baseUri.getPath().replaceAll("/+$", "");
-            String nextPath = basePath + (path.startsWith("/") ? path : "/" + path);
-            return new URI(baseUri.getScheme(), baseUri.getAuthority(), nextPath, null, null);
+            String pathPart = path;
+            String queryPart = null;
+            int queryIndex = path.indexOf('?');
+            if (queryIndex >= 0) {
+                pathPart = path.substring(0, queryIndex);
+                queryPart = path.substring(queryIndex + 1);
+            }
+            String nextPath = basePath + (pathPart.startsWith("/") ? pathPart : "/" + pathPart);
+            return new URI(baseUri.getScheme(), baseUri.getAuthority(), nextPath, queryPart, null);
         } catch (URISyntaxException e) {
             throw new HermesAgentException("Dashboard API 地址格式不正确", e);
         }
+    }
+
+    public JsonNode getStatus(String dashboardBaseUrl, String apiKey) {
+        return getJson(dashboardBaseUrl, "/api/status", apiKey);
+    }
+
+    public JsonNode restartGateway(String dashboardBaseUrl, String apiKey) {
+        return postJson(dashboardBaseUrl, "/api/gateway/restart", apiKey, objectMapper.createObjectNode());
+    }
+
+    public JsonNode getActionStatus(String dashboardBaseUrl, String apiKey, String name, Integer lines) {
+        String actionName = name == null || name.isBlank() ? "gateway-restart" : name.trim();
+        String path = "/api/actions/" + encodePath(actionName) + "/status?lines=" + (lines == null ? 200 : lines);
+        return getJson(dashboardBaseUrl, path, apiKey);
+    }
+
+    public JsonNode getLogs(
+        String dashboardBaseUrl,
+        String apiKey,
+        String file,
+        Integer lines,
+        String level,
+        String component,
+        String search
+    ) {
+        Map<String, String> query = new LinkedHashMap<>();
+        query.put("file", file == null || file.isBlank() ? "agent" : file.trim());
+        query.put("lines", String.valueOf(lines == null ? 100 : lines));
+        putIfPresent(query, "level", level);
+        putIfPresent(query, "component", component);
+        putIfPresent(query, "search", search);
+        return getJson(dashboardBaseUrl, "/api/logs?" + buildQuery(query), apiKey);
+    }
+
+    public JsonNode getConfig(String dashboardBaseUrl, String apiKey) {
+        return getJson(dashboardBaseUrl, "/api/config", apiKey);
+    }
+
+    public JsonNode updateConfig(String dashboardBaseUrl, String apiKey, JsonNode config) {
+        Map<String, JsonNode> body = new LinkedHashMap<>();
+        body.put("config", config == null ? objectMapper.createObjectNode() : config);
+        return putJson(dashboardBaseUrl, "/api/config", apiKey, body);
+    }
+
+    public JsonNode getConfigSchema(String dashboardBaseUrl, String apiKey) {
+        return getJson(dashboardBaseUrl, "/api/config/schema", apiKey);
+    }
+
+    public JsonNode getModelInfo(String dashboardBaseUrl, String apiKey) {
+        return getJson(dashboardBaseUrl, "/api/model/info", apiKey);
+    }
+
+    public JsonNode getEnv(String dashboardBaseUrl, String apiKey) {
+        return getJson(dashboardBaseUrl, "/api/env", apiKey);
+    }
+
+    public JsonNode updateEnv(String dashboardBaseUrl, String apiKey, String key, String value) {
+        Map<String, String> body = new LinkedHashMap<>();
+        body.put("key", key);
+        body.put("value", value);
+        return putJson(dashboardBaseUrl, "/api/env", apiKey, body);
+    }
+
+    public JsonNode getSkills(String dashboardBaseUrl, String apiKey) {
+        return getJson(dashboardBaseUrl, "/api/skills", apiKey);
+    }
+
+    public JsonNode toggleSkill(String dashboardBaseUrl, String apiKey, String name, Boolean enabled) {
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("name", name);
+        body.put("enabled", enabled);
+        return putJson(dashboardBaseUrl, "/api/skills/toggle", apiKey, body);
+    }
+
+    private JsonNode getJson(String baseUrl, String path, String apiKey) {
+        HttpRequest request = requestBuilder(baseUrl, path, apiKey)
+            .timeout(REQUEST_TIMEOUT)
+            .header("Accept", "application/json")
+            .GET()
+            .build();
+        return sendJson(request);
+    }
+
+    private JsonNode postJson(String baseUrl, String path, String apiKey, Object body) {
+        HttpRequest request = requestBuilder(baseUrl, path, apiKey)
+            .timeout(REQUEST_TIMEOUT)
+            .header("Accept", "application/json")
+            .header("Content-Type", "application/json")
+            .POST(HttpRequest.BodyPublishers.ofString(serializeBody(body), StandardCharsets.UTF_8))
+            .build();
+        return sendJson(request);
+    }
+
+    private JsonNode putJson(String baseUrl, String path, String apiKey, Object body) {
+        HttpRequest request = requestBuilder(baseUrl, path, apiKey)
+            .timeout(REQUEST_TIMEOUT)
+            .header("Accept", "application/json")
+            .header("Content-Type", "application/json")
+            .PUT(HttpRequest.BodyPublishers.ofString(serializeBody(body), StandardCharsets.UTF_8))
+            .build();
+        return sendJson(request);
+    }
+
+    private JsonNode sendJson(HttpRequest request) {
+        HttpResponse<String> response = sendString(request);
+        if (!isSuccess(response.statusCode())) {
+            throw new HermesAgentException(extractErrorMessage(response.body(), response.statusCode()));
+        }
+        try {
+            String body = response.body() == null || response.body().isBlank() ? "{}" : response.body();
+            return objectMapper.readTree(body);
+        } catch (IOException e) {
+            throw new HermesAgentException("Dashboard 响应格式异常", e);
+        }
+    }
+
+    private String serializeBody(Object body) {
+        try {
+            return objectMapper.writeValueAsString(body);
+        } catch (IOException e) {
+            throw new HermesAgentException("Dashboard 请求参数序列化失败", e);
+        }
+    }
+
+    private void putIfPresent(Map<String, String> query, String key, String value) {
+        if (value != null && !value.isBlank()) {
+            query.put(key, value.trim());
+        }
+    }
+
+    private String buildQuery(Map<String, String> query) {
+        return query.entrySet().stream()
+            .map(entry -> encodeQuery(entry.getKey()) + "=" + encodeQuery(entry.getValue()))
+            .reduce((left, right) -> left + "&" + right)
+            .orElse("");
+    }
+
+    private String encodePath(String value) {
+        return URLEncoder.encode(value, StandardCharsets.UTF_8).replace("+", "%20");
+    }
+
+    private String encodeQuery(String value) {
+        return URLEncoder.encode(value, StandardCharsets.UTF_8);
     }
 
     private String normalizeAuthorization(String rawApiKey) {

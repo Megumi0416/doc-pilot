@@ -19,6 +19,7 @@ import FrontUserManagement from "@/pages/business/FrontUserManagement"
 import CreditCdkManagement from "@/pages/business/CreditCdkManagement"
 import CreditTransactions from "@/pages/business/CreditTransactions"
 import AgentManagementPage from "@/pages/system/AgentManagementPage"
+import AgentInstanceDetailPage from "@/pages/system/AgentInstanceDetailPage"
 import AgentDebugPage from "@/pages/system/AgentDebugPage"
 import LlmModelManagementPage from "@/pages/system/LlmModelManagementPage"
 import LlmPlaygroundPage from "@/pages/system/LlmPlaygroundPage"
@@ -28,6 +29,7 @@ export interface RouteConfig {
   title: string
   icon: string
   element: React.ReactNode
+  hidden?: boolean
 }
 
 /**
@@ -54,6 +56,7 @@ export const appRoutes: RouteConfig[] = [
   { path: "/llm/models", title: "模型管理", icon: "Sparkles", element: <LlmModelManagementPage /> },
   { path: "/llm/playground", title: "模型Playground", icon: "MessageSquareCode", element: <LlmPlaygroundPage /> },
   { path: "/agent/agents", title: "Agent管理", icon: "Network", element: <AgentManagementPage /> },
+  { path: "/agent/instances/detail", title: "Agent详细配置", icon: "SlidersHorizontal", element: <AgentInstanceDetailPage />, hidden: true },
   { path: "/agent/agent-debug", title: "Agent调试", icon: "Bot", element: <AgentDebugPage /> },
   { path: "/business/front-users", title: "前台用户", icon: "Users", element: <FrontUserManagement /> },
   { path: "/business/credit", title: "CDK管理", icon: "Ticket", element: <CreditCdkManagement /> },

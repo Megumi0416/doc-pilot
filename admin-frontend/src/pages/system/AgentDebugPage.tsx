@@ -14,6 +14,7 @@ import {
   Search,
   SendHorizontal,
   Settings2,
+  SlidersHorizontal,
   Sparkles,
   Square,
   Trash2,
@@ -353,6 +354,9 @@ function mapMessageRecord(record: AgentMessageRecord): ChatMessage {
     contextLength: record.contextLength,
     contextUsagePercent: record.contextUsagePercent,
     usageStatus: record.usageStatus,
+    turnCreditUsage: record.turnCreditUsage,
+    conversationCreditUsage: record.conversationCreditUsage,
+    creditUsageStatus: record.creditUsageStatus,
     rawStreamResponseUsageJson: record.rawStreamResponseUsageJson,
     dashboardReportJson: record.dashboardReportJson,
   }
@@ -506,6 +510,7 @@ export default function AgentDebugPage() {
   const [draftModel, setDraftModel] = useState(() =>
     getStoredValue(STORAGE_MODEL_KEY, ""),
   )
+  const [temporarySystemPrompt, setTemporarySystemPrompt] = useState("")
   const [agentInstances, setAgentInstances] = useState<AgentInstanceRecord[]>([])
   const [selectedAgentInstanceId, setSelectedAgentInstanceId] = useState<number | null>(() =>
     getStoredNumber(STORAGE_AGENT_INSTANCE_ID_KEY),
@@ -987,6 +992,10 @@ export default function AgentDebugPage() {
       reasoningTokens: usage.reasoningTokens ?? message.reasoningTokens,
       responseId: usage.responseId ?? message.responseId,
       responseStatus: usage.responseStatus ?? message.responseStatus,
+      turnCreditUsage: usage.turnCreditUsage ?? message.turnCreditUsage,
+      conversationCreditUsage:
+        usage.conversationCreditUsage ?? message.conversationCreditUsage,
+      creditUsageStatus: usage.creditUsageStatus ?? message.creditUsageStatus,
       usage: usage.responseUsage ?? message.usage,
       usageStatus: usage.usageStatus ?? message.usageStatus,
     }
@@ -1062,6 +1071,7 @@ export default function AgentDebugPage() {
           conversationId,
           message: content,
           model: selectedModel,
+          temporarySystemPrompt: temporarySystemPrompt.trim() || undefined,
           signal: abortController.signal,
         },
         {
@@ -1413,6 +1423,39 @@ export default function AgentDebugPage() {
                     value={draftModel}
                   />
                 </label>
+
+                <details className="settings-panel nested-settings-panel">
+                  <summary>
+                    <SlidersHorizontal size={15} />
+                    <span>临时 System Prompt</span>
+                  </summary>
+                  <div className="settings-stack">
+                    <label className="settings-field">
+                      <span>仅用于调试请求</span>
+                      <textarea
+                        onChange={(event) => setTemporarySystemPrompt(event.target.value)}
+                        placeholder={
+                          selectedAgentInstance?.systemPrompt
+                            ? "留空则使用实例默认提示词"
+                            : "可临时覆盖系统提示词"
+                        }
+                        rows={5}
+                        value={temporarySystemPrompt}
+                      />
+                    </label>
+                    <div className="settings-actions">
+                      <button
+                        onClick={() => setTemporarySystemPrompt(selectedAgentInstance?.systemPrompt || "")}
+                        type="button"
+                      >
+                        使用默认
+                      </button>
+                      <button onClick={() => setTemporarySystemPrompt("")} type="button">
+                        清空
+                      </button>
+                    </div>
+                  </div>
+                </details>
 
                 <div className="settings-actions">
                   <button onClick={refreshConnection} type="button">

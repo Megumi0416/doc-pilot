@@ -92,6 +92,15 @@ public class AgentMessageVO {
     @Schema(description = "用量状态")
     private String usageStatus;
 
+    @Schema(description = "本轮积分消耗")
+    private AgentCreditUsageVO turnCreditUsage;
+
+    @Schema(description = "会话累计积分消耗")
+    private AgentCreditUsageVO conversationCreditUsage;
+
+    @Schema(description = "积分统计状态")
+    private String creditUsageStatus;
+
     @Schema(description = "Responses原始usage JSON")
     private String rawStreamResponseUsageJson;
 

@@ -2,7 +2,7 @@ import { math } from "@streamdown/math"
 import { Streamdown } from "streamdown"
 import "katex/dist/katex.min.css"
 import "streamdown/styles.css"
-import type { ChatMessage, ToolCallItem } from "../agent-types"
+import type { ChatMessage, ToolCallItem, CreditUsage } from "../agent-types"
 import { getMessageResponseUsage } from "../context-usage"
 import { ToolCallCard } from "./ToolCallCard"
 
@@ -34,17 +34,41 @@ function formatUsageValue(value: number): string {
   return new Intl.NumberFormat("en-US").format(value)
 }
 
+function formatCreditValue(value?: number): string {
+  if (value == null) {
+    return "-"
+  }
+  return new Intl.NumberFormat("zh-CN", {
+    maximumFractionDigits: 6,
+  }).format(value)
+}
+
+function hasCreditUsage(usage?: CreditUsage): boolean {
+  return usage?.totalCredits != null
+}
+
 function renderResponseUsage(message: ChatMessage) {
   const usage = getMessageResponseUsage(message)
-  if (!usage) {
+  const creditUsage = message.turnCreditUsage
+  if (!usage && !hasCreditUsage(creditUsage)) {
     return null
   }
 
   return (
     <div className="message-response-usage" aria-label="Response token usage">
-      <span>Prompt {formatUsageValue(usage.promptTokens)}</span>
-      <span>Completion {formatUsageValue(usage.completionTokens)}</span>
-      <span>Total {formatUsageValue(usage.totalTokens)}</span>
+      {usage ? (
+        <>
+          <span>Prompt {formatUsageValue(usage.promptTokens)}</span>
+          <span>Completion {formatUsageValue(usage.completionTokens)}</span>
+          <span>Total {formatUsageValue(usage.totalTokens)}</span>
+        </>
+      ) : null}
+      {hasCreditUsage(creditUsage) ? (
+        <span>Credits {formatCreditValue(creditUsage?.totalCredits)}</span>
+      ) : null}
+      {message.creditUsageStatus && message.creditUsageStatus !== "COMPLETE" ? (
+        <span>统计不完整</span>
+      ) : null}
     </div>
   )
 }

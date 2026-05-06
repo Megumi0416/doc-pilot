@@ -5,7 +5,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog"
-import type { ChatMessage, UsageStats } from "../agent-types"
+import type { ChatMessage, UsageStats, CreditUsage } from "../agent-types"
 import {
   getContextUsageSnapshot,
   getMessageResponseUsage,
@@ -38,6 +38,15 @@ function formatPercent(value?: number): string {
   return `${new Intl.NumberFormat("en-US", {
     maximumFractionDigits: 2,
   }).format(value)}%`
+}
+
+function formatCredits(value?: number): string {
+  if (value == null) {
+    return "-"
+  }
+  return new Intl.NumberFormat("zh-CN", {
+    maximumFractionDigits: 6,
+  }).format(value)
 }
 
 function formatValue(value?: number | string | null): string {
@@ -79,6 +88,26 @@ function renderUsage(title: string, usage?: UsageStats | null) {
         ])
       ) : (
         <p className="context-detail-empty">暂无 token 数据</p>
+      )}
+    </section>
+  )
+}
+
+function renderCreditUsage(title: string, usage?: CreditUsage | null, status?: string) {
+  return (
+    <section className="context-detail-card">
+      <h3>{title}</h3>
+      {usage?.totalCredits != null ? (
+        renderRows([
+          { label: "输入积分", value: formatCredits(usage.inputCredits) },
+          { label: "输出积分", value: formatCredits(usage.outputCredits) },
+          { label: "缓存读积分", value: formatCredits(usage.cacheReadCredits) },
+          { label: "缓存写积分", value: formatCredits(usage.cacheWriteCredits) },
+          { label: "总积分", value: formatCredits(usage.totalCredits) },
+          { label: "状态", value: status === "COMPLETE" ? "完整" : "不完整" },
+        ])
+      ) : (
+        <p className="context-detail-empty">暂无积分统计</p>
       )}
     </section>
   )
@@ -127,6 +156,8 @@ export function ContextUsageDialog({
           {renderUsage("本次 Response usage", responseUsage)}
           {renderUsage("Dashboard 本次模型调用", report?.snapshot?.usage)}
           {renderUsage("Dashboard 快照会话累计", report?.snapshot?.sessionUsage)}
+          {renderCreditUsage("本轮积分消耗", message?.turnCreditUsage, message?.creditUsageStatus)}
+          {renderCreditUsage("会话累计积分", message?.conversationCreditUsage, message?.creditUsageStatus)}
 
           <section className="context-detail-card">
             <h3>模型调用快照</h3>

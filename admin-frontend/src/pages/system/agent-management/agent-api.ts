@@ -28,6 +28,20 @@ type ListAgentInstanceOptions = {
 
 const agentInstanceApi = getAgentInstance()
 
+type ExtendedAgentInstance = GeneratedInstance & {
+  cacheReadCreditPer1kTokens?: number
+  cacheWriteCreditPer1kTokens?: number
+  inputCreditPer1kTokens?: number
+  modelApiMode?: string
+  modelBaseUrl?: string
+  modelConfigJson?: string
+  modelContextLength?: number
+  modelName?: string
+  modelProvider?: string
+  outputCreditPer1kTokens?: number
+  systemPrompt?: string
+}
+
 function unwrapGenerated<T>(payload: GeneratedResponse<T>, fallback: T): T {
   if (payload.code !== 200) {
     throw new Error(payload.message || "请求失败")
@@ -47,6 +61,7 @@ function normalizeHealthStatus(status?: string): AgentHealthStatus {
 }
 
 function normalizeInstance(instance: GeneratedInstance): AgentInstanceRecord {
+  const detail = instance as ExtendedAgentInstance
   return {
     apiKeyMask: instance.apiKeyMask || undefined,
     baseUrl: instance.baseUrl || "",
@@ -55,6 +70,17 @@ function normalizeInstance(instance: GeneratedInstance): AgentInstanceRecord {
     dashboardApiKeyMask: instance.dashboardApiKeyMask || undefined,
     dashboardBaseUrl: instance.dashboardBaseUrl || undefined,
     defaultModel: instance.defaultModel || undefined,
+    modelName: detail.modelName || instance.defaultModel || undefined,
+    modelProvider: detail.modelProvider || undefined,
+    modelBaseUrl: detail.modelBaseUrl || undefined,
+    modelApiMode: detail.modelApiMode || undefined,
+    modelContextLength: detail.modelContextLength ?? undefined,
+    modelConfigJson: detail.modelConfigJson || undefined,
+    inputCreditPer1kTokens: Number(detail.inputCreditPer1kTokens ?? 0),
+    outputCreditPer1kTokens: Number(detail.outputCreditPer1kTokens ?? 0),
+    cacheReadCreditPer1kTokens: Number(detail.cacheReadCreditPer1kTokens ?? 0),
+    cacheWriteCreditPer1kTokens: Number(detail.cacheWriteCreditPer1kTokens ?? 0),
+    systemPrompt: detail.systemPrompt || undefined,
     description: instance.description || undefined,
     enabled: Boolean(instance.enabled),
     healthStatus: normalizeHealthStatus(instance.healthStatus),
@@ -135,18 +161,30 @@ export async function getManagedAgentInstanceDetail(id: number) {
 }
 
 export async function createManagedAgentInstance(form: AgentInstanceFormValues) {
-  const payload = await agentInstanceApi.createAgentInstance({
+  const requestBody = {
     apiKey: form.apiKey,
     baseUrl: form.baseUrl,
     code: form.code,
     dashboardApiKey: form.dashboardApiKey || undefined,
     dashboardBaseUrl: form.dashboardBaseUrl || undefined,
     defaultModel: form.defaultModel || undefined,
+    modelName: form.modelName || form.defaultModel || undefined,
+    modelProvider: form.modelProvider || undefined,
+    modelBaseUrl: form.modelBaseUrl || undefined,
+    modelApiMode: form.modelApiMode || undefined,
+    modelContextLength: form.modelContextLength || undefined,
+    modelConfigJson: form.modelConfigJson || undefined,
+    inputCreditPer1kTokens: form.inputCreditPer1kTokens,
+    outputCreditPer1kTokens: form.outputCreditPer1kTokens,
+    cacheReadCreditPer1kTokens: form.cacheReadCreditPer1kTokens,
+    cacheWriteCreditPer1kTokens: form.cacheWriteCreditPer1kTokens,
+    systemPrompt: form.systemPrompt || undefined,
     description: form.description || undefined,
     enabled: form.enabled,
     name: form.name,
     sortOrder: form.sortOrder,
-  })
+  }
+  const payload = await agentInstanceApi.createAgentInstance(requestBody as never)
   const instance = unwrapGenerated(payload, {})
   if (instance.id == null) {
     throw new Error("创建实例失败")
@@ -155,19 +193,31 @@ export async function createManagedAgentInstance(form: AgentInstanceFormValues) 
 }
 
 export async function updateManagedAgentInstance(id: number, form: AgentInstanceFormValues) {
-  const payload = await agentInstanceApi.updateAgentInstance({
+  const requestBody = {
     apiKey: form.apiKey || undefined,
     baseUrl: form.baseUrl,
     code: form.code,
     dashboardApiKey: form.dashboardApiKey || undefined,
     dashboardBaseUrl: form.dashboardBaseUrl || undefined,
     defaultModel: form.defaultModel || undefined,
+    modelName: form.modelName || form.defaultModel || undefined,
+    modelProvider: form.modelProvider || undefined,
+    modelBaseUrl: form.modelBaseUrl || undefined,
+    modelApiMode: form.modelApiMode || undefined,
+    modelContextLength: form.modelContextLength || undefined,
+    modelConfigJson: form.modelConfigJson || undefined,
+    inputCreditPer1kTokens: form.inputCreditPer1kTokens,
+    outputCreditPer1kTokens: form.outputCreditPer1kTokens,
+    cacheReadCreditPer1kTokens: form.cacheReadCreditPer1kTokens,
+    cacheWriteCreditPer1kTokens: form.cacheWriteCreditPer1kTokens,
+    systemPrompt: form.systemPrompt || undefined,
     description: form.description || undefined,
     enabled: form.enabled,
     id,
     name: form.name,
     sortOrder: form.sortOrder,
-  })
+  }
+  const payload = await agentInstanceApi.updateAgentInstance(requestBody as never)
   const instance = unwrapGenerated(payload, {})
   if (instance.id == null) {
     throw new Error("更新实例失败")

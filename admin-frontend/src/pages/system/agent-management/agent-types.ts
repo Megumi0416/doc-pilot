@@ -26,6 +26,17 @@ export type AgentInstanceRecord = {
   lastDashboardLatencyMs?: number
   lastDashboardMessage?: string
   defaultModel?: string
+  modelName?: string
+  modelProvider?: string
+  modelBaseUrl?: string
+  modelApiMode?: string
+  modelContextLength?: number
+  modelConfigJson?: string
+  inputCreditPer1kTokens?: number
+  outputCreditPer1kTokens?: number
+  cacheReadCreditPer1kTokens?: number
+  cacheWriteCreditPer1kTokens?: number
+  systemPrompt?: string
   enabled: boolean
   healthStatus: AgentHealthStatus
   lastHealthCheckedAt?: string
@@ -65,6 +76,17 @@ export type AgentInstanceFormValues = {
   dashboardBaseUrl: string
   dashboardApiKey: string
   defaultModel: string
+  modelName: string
+  modelProvider: string
+  modelBaseUrl: string
+  modelApiMode: string
+  modelContextLength: number
+  modelConfigJson: string
+  inputCreditPer1kTokens: number
+  outputCreditPer1kTokens: number
+  cacheReadCreditPer1kTokens: number
+  cacheWriteCreditPer1kTokens: number
+  systemPrompt: string
   enabled: boolean
   sortOrder: number
 }
@@ -87,6 +109,17 @@ export const EMPTY_AGENT_FORM: AgentInstanceFormValues = {
   dashboardBaseUrl: "",
   dashboardApiKey: "",
   defaultModel: "",
+  modelName: "",
+  modelProvider: "",
+  modelBaseUrl: "",
+  modelApiMode: "",
+  modelContextLength: 0,
+  modelConfigJson: "",
+  inputCreditPer1kTokens: 0,
+  outputCreditPer1kTokens: 0,
+  cacheReadCreditPer1kTokens: 0,
+  cacheWriteCreditPer1kTokens: 0,
+  systemPrompt: "",
   enabled: true,
   sortOrder: 100,
 }

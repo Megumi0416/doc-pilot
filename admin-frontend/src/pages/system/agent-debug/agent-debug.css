@@ -362,7 +362,8 @@
   font-weight: 700;
 }
 
-.agent-debug-page .settings-field input {
+.agent-debug-page .settings-field input,
+.agent-debug-page .settings-field textarea {
   width: 100%;
   min-height: 2.25rem;
   border: 1px solid var(--agent-line);
@@ -371,6 +372,17 @@
   outline: 0;
   padding: 0 0.65rem;
   font-size: 0.82rem;
+}
+
+.agent-debug-page .settings-field textarea {
+  min-height: 6rem;
+  resize: vertical;
+  padding: 0.6rem 0.65rem;
+  line-height: 1.45;
+}
+
+.agent-debug-page .nested-settings-panel {
+  border: 1px solid var(--agent-line-soft);
 }
 
 .agent-debug-page .settings-actions {

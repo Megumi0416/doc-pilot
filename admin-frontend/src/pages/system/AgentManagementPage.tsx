@@ -13,6 +13,7 @@ import {
   RefreshCw,
   Search,
   ShieldAlert,
+  SlidersHorizontal,
   Trash2,
 } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
@@ -194,6 +195,17 @@ export default function AgentManagementPage() {
         dashboardApiKey: "",
         dashboardBaseUrl: detail.dashboardBaseUrl || "",
         defaultModel: detail.defaultModel || "",
+        modelName: detail.modelName || detail.defaultModel || "",
+        modelProvider: detail.modelProvider || "",
+        modelBaseUrl: detail.modelBaseUrl || "",
+        modelApiMode: detail.modelApiMode || "",
+        modelContextLength: detail.modelContextLength || 0,
+        modelConfigJson: detail.modelConfigJson || "",
+        inputCreditPer1kTokens: detail.inputCreditPer1kTokens || 0,
+        outputCreditPer1kTokens: detail.outputCreditPer1kTokens || 0,
+        cacheReadCreditPer1kTokens: detail.cacheReadCreditPer1kTokens || 0,
+        cacheWriteCreditPer1kTokens: detail.cacheWriteCreditPer1kTokens || 0,
+        systemPrompt: detail.systemPrompt || "",
         description: detail.description || "",
         enabled: detail.enabled,
         name: detail.name,
@@ -371,6 +383,10 @@ export default function AgentManagementPage() {
 
   function goToDebug(instanceId: number) {
     navigate(`/agent/agent-debug?instanceId=${instanceId}`)
+  }
+
+  function goToDetail(instanceId: number) {
+    navigate(`/agent/instances/detail?id=${instanceId}`)
   }
 
   return (
@@ -571,6 +587,15 @@ export default function AgentManagementPage() {
                               <MessageSquareCode className="h-4 w-4" />
                             </Button>
                             <Button
+                              aria-label={`详细配置 ${instance.name}`}
+                              onClick={() => goToDetail(instance.id)}
+                              size="icon"
+                              title="详细配置"
+                              variant="outline"
+                            >
+                              <SlidersHorizontal className="h-4 w-4" />
+                            </Button>
+                            <Button
                               aria-label={`检测 ${instance.name}`}
                               disabled={checkingIds.includes(instance.id)}
                               onClick={() => void handleCheckInstance(instance.id)}
@@ -653,6 +678,10 @@ export default function AgentManagementPage() {
                           <Button onClick={() => goToDebug(instance.id)} size="sm">
                             <MessageSquareCode className="mr-2 h-4 w-4" />
                             去调试
+                          </Button>
+                          <Button onClick={() => goToDetail(instance.id)} size="sm" variant="outline">
+                            <SlidersHorizontal className="mr-2 h-4 w-4" />
+                            详细配置
                           </Button>
                           <Button
                             disabled={checkingIds.includes(instance.id)}

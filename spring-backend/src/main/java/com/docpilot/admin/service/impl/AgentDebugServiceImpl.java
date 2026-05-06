@@ -11,6 +11,7 @@ import com.docpilot.admin.model.enums.OperationType;
 import com.docpilot.admin.model.vo.agent.AgentConnectionCheckVO;
 import com.docpilot.admin.model.vo.agent.AgentConversationDetailVO;
 import com.docpilot.admin.model.vo.agent.AgentConversationSummaryVO;
+import com.docpilot.admin.model.vo.agent.AgentCreditUsageVO;
 import com.docpilot.admin.model.vo.agent.AgentMessageVO;
 import com.docpilot.admin.model.vo.agent.AgentModelVO;
 import com.docpilot.admin.model.vo.agent.AgentToolCallVO;
@@ -48,6 +49,7 @@ import org.springframework.web.servlet.mvc.method.annotation.StreamingResponseBo
 import java.io.IOException;
 import java.io.OutputStream;
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDateTime;
 import java.util.*;
@@ -194,6 +196,7 @@ public class AgentDebugServiceImpl implements AgentDebugService {
         AgentInstance agentInstance = getEnabledAgentInstance(dto.getAgentInstanceId());
         String messageContent = requireText(dto.getMessage(), "消息不能为空");
         String model = resolveRequiredModel(dto.getModel(), agentInstance);
+        String instructions = resolveInstructions(dto.getTemporarySystemPrompt(), agentInstance);
         String decryptedApiKey = agentApiKeyCipher.decrypt(agentInstance.getApiKeyCipher());
         String previousResponseId = normalize(conversation.getLatestResponseId());
         List<HermesChatMessage> conversationHistory = previousResponseId == null
@@ -217,6 +220,7 @@ public class AgentDebugServiceImpl implements AgentDebugService {
             decryptedApiKey,
             model,
             messageContent,
+            instructions,
             previousResponseId,
             conversationHistory
         );
@@ -706,6 +710,7 @@ public class AgentDebugServiceImpl implements AgentDebugService {
         vo.setTotalTokens(conversation.getTotalTokens());
         vo.setTotalCacheReadTokens(conversation.getTotalCacheReadTokens());
         vo.setTotalCacheWriteTokens(conversation.getTotalCacheWriteTokens());
+        vo.setTotalCreditUsage(calculateConversationCreditUsage(conversation));
         vo.setMessageCount(conversation.getMessageCount());
         vo.setLastMessageAt(conversation.getLastMessageAt());
         vo.setCreateTime(conversation.getCreateTime());
@@ -731,6 +736,7 @@ public class AgentDebugServiceImpl implements AgentDebugService {
         vo.setTotalTokens(conversation.getTotalTokens());
         vo.setTotalCacheReadTokens(conversation.getTotalCacheReadTokens());
         vo.setTotalCacheWriteTokens(conversation.getTotalCacheWriteTokens());
+        vo.setTotalCreditUsage(calculateConversationCreditUsage(conversation));
         vo.setMessageCount(conversation.getMessageCount());
         vo.setLastMessageAt(conversation.getLastMessageAt());
         vo.setCreateTime(conversation.getCreateTime());
@@ -768,6 +774,22 @@ public class AgentDebugServiceImpl implements AgentDebugService {
         vo.setContextLength(message.getContextLength());
         vo.setContextUsagePercent(message.getContextUsagePercent());
         vo.setUsageStatus(message.getUsageStatus());
+        AgentInstance agentInstance = loadAgentInstance(message.getAgentInstanceId());
+        vo.setTurnCreditUsage(calculateCreditUsage(
+            message.getInputTokens(),
+            message.getOutputTokens(),
+            message.getCacheReadTokens(),
+            message.getCacheWriteTokens(),
+            agentInstance
+        ));
+        vo.setConversationCreditUsage(calculateCreditUsage(
+            message.getConversationInputTokens(),
+            message.getConversationOutputTokens(),
+            message.getConversationCacheReadTokens(),
+            message.getConversationCacheWriteTokens(),
+            agentInstance
+        ));
+        vo.setCreditUsageStatus(resolveCreditUsageStatus(message.getUsageStatus()));
         vo.setRawStreamResponseUsageJson(message.getRawStreamResponseUsageJson());
         vo.setDashboardReportJson(message.getDashboardReportJson());
         vo.setErrorMessage(message.getErrorMessage());
@@ -865,6 +887,21 @@ public class AgentDebugServiceImpl implements AgentDebugService {
         payload.put("contextLength", usage.getContextLength());
         payload.put("contextUsagePercent", usage.getContextUsagePercent());
         payload.put("usageStatus", usage.getUsageStatus());
+        payload.put("turnCreditUsage", calculateCreditUsage(
+            usage.getInputTokens(),
+            usage.getOutputTokens(),
+            usage.getCacheReadTokens(),
+            usage.getCacheWriteTokens(),
+            loadAgentInstance(usage.getAgentInstanceId())
+        ));
+        payload.put("conversationCreditUsage", calculateCreditUsage(
+            usage.getConversationInputTokens(),
+            usage.getConversationOutputTokens(),
+            usage.getConversationCacheReadTokens(),
+            usage.getConversationCacheWriteTokens(),
+            loadAgentInstance(usage.getAgentInstanceId())
+        ));
+        payload.put("creditUsageStatus", resolveCreditUsageStatus(usage.getUsageStatus()));
         payload.put("dashboardReportJson", usage.getDashboardReportJson());
         try {
             String event = "event: agent.context_usage\n"
@@ -931,12 +968,66 @@ public class AgentDebugServiceImpl implements AgentDebugService {
         return agentInstance;
     }
 
+    private AgentInstance loadAgentInstance(Long agentInstanceId) {
+        if (agentInstanceId == null) {
+            return null;
+        }
+        return agentInstanceMapper.selectById(agentInstanceId);
+    }
+
     private String resolveConversationModel(String requestedModel, AgentInstance agentInstance) {
         String model = normalize(requestedModel);
+        if (model == null) {
+            model = normalize(agentInstance.getModelName());
+        }
         if (model == null) {
             model = normalize(agentInstance.getDefaultModel());
         }
         return truncate(model, MAX_MODEL_LENGTH);
+    }
+
+    private AgentCreditUsageVO calculateConversationCreditUsage(AgentConversation conversation) {
+        if (conversation == null) {
+            return calculateCreditUsage(null, null, null, null, null);
+        }
+        return calculateCreditUsage(
+            conversation.getTotalInputTokens(),
+            conversation.getTotalOutputTokens(),
+            conversation.getTotalCacheReadTokens(),
+            conversation.getTotalCacheWriteTokens(),
+            loadAgentInstance(conversation.getAgentInstanceId())
+        );
+    }
+
+    private AgentCreditUsageVO calculateCreditUsage(
+        Long inputTokens,
+        Long outputTokens,
+        Long cacheReadTokens,
+        Long cacheWriteTokens,
+        AgentInstance agentInstance
+    ) {
+        BigDecimal inputCredits = calculateCredit(inputTokens, agentInstance == null ? null : agentInstance.getInputCreditPer1kTokens());
+        BigDecimal outputCredits = calculateCredit(outputTokens, agentInstance == null ? null : agentInstance.getOutputCreditPer1kTokens());
+        BigDecimal cacheReadCredits = calculateCredit(cacheReadTokens, agentInstance == null ? null : agentInstance.getCacheReadCreditPer1kTokens());
+        BigDecimal cacheWriteCredits = calculateCredit(cacheWriteTokens, agentInstance == null ? null : agentInstance.getCacheWriteCreditPer1kTokens());
+
+        AgentCreditUsageVO vo = new AgentCreditUsageVO();
+        vo.setInputCredits(inputCredits);
+        vo.setOutputCredits(outputCredits);
+        vo.setCacheReadCredits(cacheReadCredits);
+        vo.setCacheWriteCredits(cacheWriteCredits);
+        vo.setTotalCredits(inputCredits.add(outputCredits).add(cacheReadCredits).add(cacheWriteCredits));
+        return vo;
+    }
+
+    private BigDecimal calculateCredit(Long tokens, BigDecimal ratePer1k) {
+        return BigDecimal.valueOf(defaultLong(tokens))
+            .multiply(ratePer1k == null ? BigDecimal.ZERO : ratePer1k)
+            .divide(BigDecimal.valueOf(1000), 6, RoundingMode.HALF_UP);
+    }
+
+    private String resolveCreditUsageStatus(String usageStatus) {
+        return USAGE_STATUS_COMPLETE.equals(usageStatus) ? USAGE_STATUS_COMPLETE : USAGE_STATUS_PARTIAL;
     }
 
     private String resolveRequiredModel(String requestedModel, AgentInstance agentInstance) {
@@ -945,6 +1036,14 @@ public class AgentDebugServiceImpl implements AgentDebugService {
             throw new BusinessException(ResultCode.PARAM_ERROR, "请先选择模型，或为Agent实例配置默认模型");
         }
         return model;
+    }
+
+    private String resolveInstructions(String temporarySystemPrompt, AgentInstance agentInstance) {
+        String temporary = normalize(temporarySystemPrompt);
+        if (temporary != null) {
+            return temporary;
+        }
+        return normalize(agentInstance.getSystemPrompt());
     }
 
     private String requireBaseUrl(AgentConnectionDTO dto) {

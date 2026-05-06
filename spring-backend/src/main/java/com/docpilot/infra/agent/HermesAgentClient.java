@@ -253,6 +253,9 @@ public class HermesAgentClient {
         body.put("model", request.model());
         body.put("input", request.input());
         body.put("stream", true);
+        if (request.instructions() != null && !request.instructions().isBlank()) {
+            body.put("instructions", request.instructions());
+        }
         if (request.previousResponseId() != null && !request.previousResponseId().isBlank()) {
             body.put("previous_response_id", request.previousResponseId());
         } else if (request.conversationHistory() != null && !request.conversationHistory().isEmpty()) {

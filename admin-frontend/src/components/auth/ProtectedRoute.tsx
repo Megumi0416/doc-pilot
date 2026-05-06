@@ -36,9 +36,14 @@ export default function ProtectedRoute() {
     return <Outlet />
   }
 
+  const inheritedPermissionPaths: Record<string, string> = {
+    '/agent/instances/detail': '/agent/agents',
+  }
+
   // 检查当前路由是否在用户菜单中
   const allowedPaths = extractPaths(menus)
-  if (allowedPaths.has(location.pathname)) {
+  const permissionPath = inheritedPermissionPaths[location.pathname] ?? location.pathname
+  if (allowedPaths.has(permissionPath)) {
     return <Outlet />
   }
 

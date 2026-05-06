@@ -46,6 +46,9 @@ public class AgentConversationDetailVO {
     @Schema(description = "累计缓存写入Token")
     private Long totalCacheWriteTokens;
 
+    @Schema(description = "累计积分消耗")
+    private AgentCreditUsageVO totalCreditUsage;
+
     @Schema(description = "消息数量")
     private Integer messageCount;
 

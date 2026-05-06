@@ -10,6 +10,7 @@ import type {
   AgentConversationDetail,
   AgentConversationSummary,
   AgentMessageRecord,
+  CreditUsage,
   ToolCallDelta,
   ToolCallItem,
   ToolProgressEvent,
@@ -38,6 +39,7 @@ type StreamParams = {
   agentInstanceId: number
   message: string
   model?: string
+  temporarySystemPrompt?: string
   signal?: AbortSignal
 }
 
@@ -66,6 +68,27 @@ export type StreamContextUsagePayload = {
   responseUsage?: UsageStats
   totalTokens?: number
   usageStatus?: string
+  turnCreditUsage?: CreditUsage
+  conversationCreditUsage?: CreditUsage
+  creditUsageStatus?: string
+}
+
+type ExtendedGeneratedCreditUsage = {
+  cacheReadCredits?: number
+  cacheWriteCredits?: number
+  inputCredits?: number
+  outputCredits?: number
+  totalCredits?: number
+}
+
+type ExtendedGeneratedMessage = GeneratedMessage & {
+  conversationCreditUsage?: ExtendedGeneratedCreditUsage
+  creditUsageStatus?: string
+  turnCreditUsage?: ExtendedGeneratedCreditUsage
+}
+
+type ExtendedGeneratedConversation = GeneratedConversationSummary & {
+  totalCreditUsage?: ExtendedGeneratedCreditUsage
 }
 
 function readString(value: unknown): string {
@@ -80,6 +103,20 @@ function readRecord(value: unknown): Record<string, unknown> | null {
 
 function readNumber(value: unknown): number | undefined {
   return typeof value === "number" && Number.isFinite(value) ? value : undefined
+}
+
+function normalizeCreditUsage(value: unknown): CreditUsage | undefined {
+  const record = readRecord(value)
+  if (!record) {
+    return undefined
+  }
+  return {
+    cacheReadCredits: readNumber(record.cacheReadCredits),
+    cacheWriteCredits: readNumber(record.cacheWriteCredits),
+    inputCredits: readNumber(record.inputCredits),
+    outputCredits: readNumber(record.outputCredits),
+    totalCredits: readNumber(record.totalCredits),
+  }
 }
 
 function unwrapGenerated<T>(
@@ -116,6 +153,7 @@ function normalizeToolCall(toolCall: GeneratedToolCall): ToolCallItem {
 }
 
 function normalizeMessage(message: GeneratedMessage): AgentMessageRecord {
+  const extendedMessage = message as ExtendedGeneratedMessage
   return {
     agentInstanceId: message.agentInstanceId,
     agentInstanceNameSnapshot: message.agentInstanceNameSnapshot || undefined,
@@ -149,12 +187,16 @@ function normalizeMessage(message: GeneratedMessage): AgentMessageRecord {
     toolCalls: (message.toolCalls ?? []).map(normalizeToolCall),
     totalTokens: message.totalTokens,
     usageStatus: message.usageStatus,
+    turnCreditUsage: normalizeCreditUsage(extendedMessage.turnCreditUsage),
+    conversationCreditUsage: normalizeCreditUsage(extendedMessage.conversationCreditUsage),
+    creditUsageStatus: extendedMessage.creditUsageStatus,
   }
 }
 
 function normalizeConversationSummary(
   conversation: GeneratedConversationSummary,
 ): AgentConversationSummary {
+  const extendedConversation = conversation as ExtendedGeneratedConversation
   return {
     agentInstanceId: conversation.agentInstanceId,
     agentInstanceName: conversation.agentInstanceName || undefined,
@@ -171,6 +213,7 @@ function normalizeConversationSummary(
     totalInputTokens: conversation.totalInputTokens,
     totalOutputTokens: conversation.totalOutputTokens,
     totalTokens: conversation.totalTokens,
+    totalCreditUsage: normalizeCreditUsage(extendedConversation.totalCreditUsage),
     updateTime: conversation.updateTime,
   }
 }
@@ -365,6 +408,9 @@ function normalizeContextUsagePayload(
     responseUsage: normalizeUsageStats(readRecord(payload.responseUsage)) ?? undefined,
     totalTokens: readNumber(payload.totalTokens),
     usageStatus: readString(payload.usageStatus) || undefined,
+    turnCreditUsage: normalizeCreditUsage(payload.turnCreditUsage),
+    conversationCreditUsage: normalizeCreditUsage(payload.conversationCreditUsage),
+    creditUsageStatus: readString(payload.creditUsageStatus) || undefined,
   }
 }
 
@@ -553,6 +599,7 @@ export async function streamAgentChat(
       conversationId: params.conversationId,
       message: params.message,
       model: params.model,
+      temporarySystemPrompt: params.temporarySystemPrompt || undefined,
     }),
     headers,
     method: "POST",

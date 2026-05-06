@@ -55,7 +55,7 @@ function AppSidebar() {
       <SidebarGroupLabel><Settings className="size-4" data-icon="inline-start" />全部页面</SidebarGroupLabel>
       <SidebarGroupContent>
         <SidebarMenu>
-          {appRoutes.map((route) => {
+          {appRoutes.filter((route) => !route.hidden).map((route) => {
             const Icon = getIcon(route.icon)
             return (
               <SidebarMenuItem key={route.path}>

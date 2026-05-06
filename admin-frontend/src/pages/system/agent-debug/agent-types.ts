@@ -39,8 +39,19 @@ export type ChatMessage = {
   contextLength?: number
   contextUsagePercent?: number
   usageStatus?: string
+  turnCreditUsage?: CreditUsage
+  conversationCreditUsage?: CreditUsage
+  creditUsageStatus?: string
   rawStreamResponseUsageJson?: string
   dashboardReportJson?: string
+}
+
+export type CreditUsage = {
+  inputCredits?: number
+  outputCredits?: number
+  cacheReadCredits?: number
+  cacheWriteCredits?: number
+  totalCredits?: number
 }
 
 export type AgentConversationSummary = {
@@ -56,6 +67,7 @@ export type AgentConversationSummary = {
   totalTokens?: number
   totalCacheReadTokens?: number
   totalCacheWriteTokens?: number
+  totalCreditUsage?: CreditUsage
   messageCount: number
   lastMessageAt?: string
   createTime?: string
@@ -94,6 +106,9 @@ export type AgentMessageRecord = {
   contextLength?: number
   contextUsagePercent?: number
   usageStatus?: string
+  turnCreditUsage?: CreditUsage
+  conversationCreditUsage?: CreditUsage
+  creditUsageStatus?: string
   rawStreamResponseUsageJson?: string
   dashboardReportJson?: string
   errorMessage?: string

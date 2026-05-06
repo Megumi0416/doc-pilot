@@ -165,7 +165,10 @@ public class AgentInstanceServiceImpl implements AgentInstanceService {
             instance.setDashboardApiKeyCipher(agentApiKeyCipher.encrypt(dto.getDashboardApiKey()));
             instance.setDashboardApiKeyMask(agentApiKeyCipher.mask(dto.getDashboardApiKey()));
         }
-        instance.setDefaultModel(normalize(dto.getDefaultModel()));
+        applyDetailConfig(instance, dto.getDefaultModel(), dto.getModelName(), dto.getModelProvider(),
+            dto.getModelBaseUrl(), dto.getModelApiMode(), dto.getModelContextLength(), dto.getModelConfigJson(),
+            dto.getInputCreditPer1kTokens(), dto.getOutputCreditPer1kTokens(),
+            dto.getCacheReadCreditPer1kTokens(), dto.getCacheWriteCreditPer1kTokens(), dto.getSystemPrompt());
         instance.setEnabled(dto.getEnabled() == null ? Boolean.TRUE : dto.getEnabled());
         instance.setHealthStatus(HEALTH_UNKNOWN);
         instance.setSortOrder(resolveSortOrder(dto.getSortOrder()));
@@ -189,7 +192,10 @@ public class AgentInstanceServiceImpl implements AgentInstanceService {
         instance.setDescription(normalize(dto.getDescription()));
         instance.setBaseUrl(normalizeBaseUrl(dto.getBaseUrl()));
         instance.setDashboardBaseUrl(normalizeDashboardBaseUrl(dto.getDashboardBaseUrl()));
-        instance.setDefaultModel(normalize(dto.getDefaultModel()));
+        applyDetailConfig(instance, dto.getDefaultModel(), dto.getModelName(), dto.getModelProvider(),
+            dto.getModelBaseUrl(), dto.getModelApiMode(), dto.getModelContextLength(), dto.getModelConfigJson(),
+            dto.getInputCreditPer1kTokens(), dto.getOutputCreditPer1kTokens(),
+            dto.getCacheReadCreditPer1kTokens(), dto.getCacheWriteCreditPer1kTokens(), dto.getSystemPrompt());
         instance.setEnabled(dto.getEnabled() == null ? instance.getEnabled() : dto.getEnabled());
         instance.setSortOrder(dto.getSortOrder() == null ? instance.getSortOrder() : resolveSortOrder(dto.getSortOrder()));
         if (normalize(dto.getApiKey()) != null) {
@@ -441,6 +447,17 @@ public class AgentInstanceServiceImpl implements AgentInstanceService {
         vo.setBaseUrl(instance.getBaseUrl());
         vo.setApiKeyMask(instance.getApiKeyMask());
         vo.setDefaultModel(instance.getDefaultModel());
+        vo.setModelName(firstNonBlank(instance.getModelName(), instance.getDefaultModel()));
+        vo.setModelProvider(instance.getModelProvider());
+        vo.setModelBaseUrl(instance.getModelBaseUrl());
+        vo.setModelApiMode(instance.getModelApiMode());
+        vo.setModelContextLength(instance.getModelContextLength());
+        vo.setModelConfigJson(instance.getModelConfigJson());
+        vo.setInputCreditPer1kTokens(defaultDecimal(instance.getInputCreditPer1kTokens()));
+        vo.setOutputCreditPer1kTokens(defaultDecimal(instance.getOutputCreditPer1kTokens()));
+        vo.setCacheReadCreditPer1kTokens(defaultDecimal(instance.getCacheReadCreditPer1kTokens()));
+        vo.setCacheWriteCreditPer1kTokens(defaultDecimal(instance.getCacheWriteCreditPer1kTokens()));
+        vo.setSystemPrompt(instance.getSystemPrompt());
         vo.setDashboardBaseUrl(instance.getDashboardBaseUrl());
         vo.setDashboardApiKeyMask(instance.getDashboardApiKeyMask());
         vo.setLastDashboardCheckedAt(instance.getLastDashboardCheckedAt());
@@ -510,6 +527,36 @@ public class AgentInstanceServiceImpl implements AgentInstanceService {
         return sortOrder == null ? DEFAULT_SORT_ORDER : sortOrder;
     }
 
+    private void applyDetailConfig(
+        AgentInstance instance,
+        String defaultModel,
+        String modelName,
+        String modelProvider,
+        String modelBaseUrl,
+        String modelApiMode,
+        Long modelContextLength,
+        String modelConfigJson,
+        BigDecimal inputCreditPer1kTokens,
+        BigDecimal outputCreditPer1kTokens,
+        BigDecimal cacheReadCreditPer1kTokens,
+        BigDecimal cacheWriteCreditPer1kTokens,
+        String systemPrompt
+    ) {
+        String normalizedModelName = firstNonBlank(modelName, defaultModel);
+        instance.setDefaultModel(normalizedModelName);
+        instance.setModelName(normalizedModelName);
+        instance.setModelProvider(normalize(modelProvider));
+        instance.setModelBaseUrl(normalize(modelBaseUrl));
+        instance.setModelApiMode(normalize(modelApiMode));
+        instance.setModelContextLength(modelContextLength == null || modelContextLength <= 0 ? null : modelContextLength);
+        instance.setModelConfigJson(normalize(modelConfigJson));
+        instance.setInputCreditPer1kTokens(defaultDecimal(inputCreditPer1kTokens));
+        instance.setOutputCreditPer1kTokens(defaultDecimal(outputCreditPer1kTokens));
+        instance.setCacheReadCreditPer1kTokens(defaultDecimal(cacheReadCreditPer1kTokens));
+        instance.setCacheWriteCreditPer1kTokens(defaultDecimal(cacheWriteCreditPer1kTokens));
+        instance.setSystemPrompt(normalize(systemPrompt));
+    }
+
     private Long requireCurrentAdminUserId() {
         Long adminUserId = SecurityUtils.getCurrentUserId();
         if (adminUserId == null) {
@@ -537,6 +584,15 @@ public class AgentInstanceServiceImpl implements AgentInstanceService {
     private String defaultIfBlank(String value, String fallback) {
         String normalized = normalize(value);
         return normalized == null ? fallback : normalized;
+    }
+
+    private String firstNonBlank(String primary, String fallback) {
+        String normalized = normalize(primary);
+        return normalized == null ? normalize(fallback) : normalized;
+    }
+
+    private BigDecimal defaultDecimal(BigDecimal value) {
+        return value == null ? BigDecimal.ZERO : value;
     }
 
     private String decryptOptional(String cipher) {
