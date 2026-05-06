@@ -31,7 +31,7 @@
 - 日志页：读取 Hermes Dashboard `/api/logs`
 - LLM 配置页：管理模型连接配置、上下文长度、系统提示词、模型积分费率
 - Skill 管理页：展示 Hermes skills，并仅支持启用/禁用开关
-- 调试台增强：左侧增加临时 system prompt 输入，用于测试该 Agent 的系统提示词效果
+- 调试台增强：左侧增加临时 system prompt 输入，并新增积分消耗统计，用于同时测试提示词效果和模型费率口径
 - 后端代理：所有 Dashboard API 均由 Spring Boot admin 接口转发，不暴露 dashboard token
 
 ### 2.2 本次不做
@@ -622,6 +622,11 @@ Skill 管理页只做：
 
 ## 8. Agent 调试台增强
 
+本次 Agent 调试台需要同步更新两类能力：
+
+- 临时 system prompt：用于测试实例默认系统提示词或临时覆盖提示词。
+- 积分消耗统计：用于按当前 Agent 实例费率展示本轮与会话累计积分消耗。
+
 ### 8.1 左侧临时 System Prompt
 
 Agent 调试台左侧配置区新增折叠项：
@@ -668,6 +673,49 @@ Agent 调试台左侧配置区新增折叠项：
 
 - 可在助手消息扩展字段中保存 `system_prompt_source`：`INSTANCE_DEFAULT` / `TEMPORARY` / `NONE`。
 - 不保存临时 system prompt 明文，除非后续明确需要审计该内容。
+
+### 8.3 积分消耗统计
+
+Agent 调试台需要在消息与会话层面展示积分消耗统计，和临时 system prompt 一起作为本次调试台改造项。
+
+展示位置建议：
+
+- 助手消息卡片底部：展示本轮 token 与本轮积分消耗。
+- 上下文/用量详情弹窗：展示输入、输出、缓存读取、缓存写入四类 token 和对应积分。
+- 会话顶部或右侧摘要：展示当前会话累计 token 与累计积分。
+
+统计口径：
+
+- token 来源优先使用 `agent_response_usage` 中 Dashboard 归因后的逐条 response 用量。
+- 费率来源使用当前请求所属 `agent_instance` 的四类费率字段。
+- 本轮积分按本次 response 的输入、输出、缓存读取、缓存写入 token 分项计算。
+- 会话累计积分按该会话所有 `agent_response_usage` 记录累加，不能只依赖前端临时状态。
+- 当 usage 为 `PARTIAL` 或 Dashboard 不可用时，前端应明确展示“统计不完整”，不应显示为最终扣费结果。
+
+本次语义：
+
+- 这是调试统计与费率校验能力。
+- 不执行真实用户扣费。
+- 不修改订单、钱包、积分流水。
+- 若费率为空或 0，对应分项积分显示为 0。
+
+后端返回建议：
+
+```json
+{
+  "turnCreditUsage": {
+    "inputCredits": 0.12,
+    "outputCredits": 0.08,
+    "cacheReadCredits": 0.01,
+    "cacheWriteCredits": 0.00,
+    "totalCredits": 0.21
+  },
+  "conversationCreditUsage": {
+    "totalCredits": 1.35
+  },
+  "creditUsageStatus": "COMPLETE"
+}
+```
 
 ## 9. 权限与安全
 
@@ -730,6 +778,7 @@ Agent 调试台左侧配置区新增折叠项：
 - 更新 Agent LLM 配置
 - 更新模型费率
 - 更新系统提示词
+- 刷新或补偿计算调试台积分消耗统计
 - 写入 Dashboard env
 - 切换 skill
 - 重启 gateway
@@ -805,10 +854,10 @@ API 调用：
 3. 后端 DTO/VO 与实例详情接口
 4. `HermesDashboardClient` 与 Dashboard 代理白名单
 5. 状态、日志、LLM 配置、Skill 开关接口
-6. 调试台流式接口增加临时 system prompt
+6. 调试台流式接口增加临时 system prompt 与积分消耗统计返回
 7. 等待用户运行 `npm run generate:api`
 8. 前端 Agent 详细配置页
-9. 前端 Agent 调试台左侧临时 system prompt
+9. 前端 Agent 调试台左侧临时 system prompt 与积分消耗统计展示
 10. 后端编译、前端构建、手动权限同步
 
 ## 13. 验证清单
@@ -832,6 +881,8 @@ API 调用：
 - token/API key 不回显明文
 - 调试台临时 system prompt 能影响下一次 `/v1/responses` 调试
 - 清空临时 prompt 后回到实例默认 system prompt
+- 调试台能展示本轮积分消耗和会话累计积分消耗
+- Dashboard 用量不完整时，积分统计能明确标记为不完整而不是最终扣费
 
 数据：
 
@@ -839,6 +890,7 @@ API 调用：
 - 未配置 Dashboard 的实例展示明确空状态
 - 费率字段为空或 0 时不会触发扣费
 - 保存系统提示词不会污染历史消息正文
+- 积分消耗统计来自后端 `agent_response_usage` 与实例费率计算结果，不只依赖前端估算
 
 ## 14. 当前决策总结
 
@@ -849,4 +901,5 @@ API 调用：
 - 不实现 Hermes update，只实现 gateway restart。
 - `agent_instance` 扩展模型配置、四类积分费率、系统提示词。
 - Agent 调试台新增临时 system prompt，用于测试但不自动落库。
+- Agent 调试台新增积分消耗统计，按 Dashboard 用量和实例费率展示本轮与会话累计消耗，但不执行真实扣费。
 - Skill 管理一期仅做启用/禁用开关。
