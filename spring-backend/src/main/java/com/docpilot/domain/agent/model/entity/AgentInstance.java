@@ -1,5 +1,6 @@
 package com.docpilot.domain.agent.model.entity;
 
+import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableName;
 import com.docpilot.common.BaseEntity;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -55,15 +56,19 @@ public class AgentInstance extends BaseEntity {
     private String modelConfigJson;
 
     @Schema(description = "输入Token每千积分费率")
+    @TableField("input_credit_per_1k_tokens")
     private BigDecimal inputCreditPer1kTokens;
 
     @Schema(description = "输出Token每千积分费率")
+    @TableField("output_credit_per_1k_tokens")
     private BigDecimal outputCreditPer1kTokens;
 
     @Schema(description = "缓存读取Token每千积分费率")
+    @TableField("cache_read_credit_per_1k_tokens")
     private BigDecimal cacheReadCreditPer1kTokens;
 
     @Schema(description = "缓存写入Token每千积分费率")
+    @TableField("cache_write_credit_per_1k_tokens")
     private BigDecimal cacheWriteCreditPer1kTokens;
 
     @Schema(description = "系统提示词")
