@@ -113,6 +113,10 @@ function healthBadge(instance: Pick<AgentInstanceRecord, "enabled" | "healthStat
   }
 }
 
+function enabledModelName(instance: AgentInstanceRecord) {
+  return instance.modelName || instance.defaultModel || ""
+}
+
 export default function AgentManagementPage() {
   const { toast } = useToast()
   const navigate = useNavigate()
@@ -558,8 +562,8 @@ export default function AgentManagementPage() {
                                 onCheckedChange={(checked) => void handleToggleEnabled(instance, checked)}
                               />
                             </div>
-                            <span className="truncate text-sm text-muted-foreground" title={instance.defaultModel || undefined}>
-                              {instance.defaultModel || "未设置默认模型"}
+                            <span className="truncate text-sm text-muted-foreground" title={enabledModelName(instance) || undefined}>
+                              启用模型：{enabledModelName(instance) || "未设置"}
                             </span>
                           </div>
                         </TableCell>
@@ -655,7 +659,9 @@ export default function AgentManagementPage() {
                           >
                             Dashboard：{instance.dashboardBaseUrl || "未配置"}
                           </div>
-                          <div>默认模型：{instance.defaultModel || "未设置"}</div>
+                          <div className="truncate" title={enabledModelName(instance) || undefined}>
+                            启用模型：{enabledModelName(instance) || "未设置"}
+                          </div>
                           <div>今日会话：{instance.todayConversationCount} / 消息：{instance.todayMessageCount}</div>
                           <div>最近检测：{formatDateTime(instance.lastHealthCheckedAt)}</div>
                           <div className="text-muted-foreground">

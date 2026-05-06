@@ -3,6 +3,7 @@ import { useNavigate, useSearchParams } from "react-router-dom"
 import {
   Activity,
   ArrowLeft,
+  Database,
   FileText,
   KeyRound,
   ListRestart,
@@ -51,6 +52,7 @@ import {
 } from "./agent-instance-detail/agent-dashboard-api"
 
 type DetailTab = "status" | "logs" | "llm" | "skills"
+type JsonRecord = Record<string, unknown>
 
 const DETAIL_TABS: Array<{
   description: string
@@ -108,6 +110,58 @@ function readJsonText(value?: string, path: string[] = []) {
   } catch {
     return "-"
   }
+}
+
+function parseJsonRecord(value?: string): JsonRecord | null {
+  if (!value) return null
+  try {
+    const parsed: unknown = JSON.parse(value)
+    return parsed && typeof parsed === "object" && !Array.isArray(parsed)
+      ? parsed as JsonRecord
+      : null
+  } catch {
+    return null
+  }
+}
+
+function readNestedValue(record: JsonRecord | null, path: string[]) {
+  let current: unknown = record
+  for (const key of path) {
+    if (!current || typeof current !== "object" || Array.isArray(current)) {
+      return undefined
+    }
+    current = (current as JsonRecord)[key]
+  }
+  return current
+}
+
+function readTextFrom(record: JsonRecord | null, paths: string[][]) {
+  for (const path of paths) {
+    const value = readNestedValue(record, path)
+    if (typeof value === "string" && value.trim()) {
+      return value.trim()
+    }
+    if (typeof value === "number" && Number.isFinite(value)) {
+      return String(value)
+    }
+  }
+  return undefined
+}
+
+function readNumberFrom(record: JsonRecord | null, paths: string[][]) {
+  for (const path of paths) {
+    const value = readNestedValue(record, path)
+    if (typeof value === "number" && Number.isFinite(value)) {
+      return value
+    }
+    if (typeof value === "string" && value.trim()) {
+      const numberValue = Number(value)
+      if (Number.isFinite(numberValue)) {
+        return numberValue
+      }
+    }
+  }
+  return undefined
 }
 
 function statusBadge(instance?: AgentInstanceRecord | null) {
@@ -283,6 +337,71 @@ export default function AgentInstanceDetailPage() {
       toast({
         description: error instanceof Error ? error.message : undefined,
         title: "保存 LLM 配置失败",
+        variant: "destructive",
+      })
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  async function handleBackfillFromDashboardModelInfo() {
+    if (!agentInstanceId || !llmConfig) return
+    const modelInfo = parseJsonRecord(llmConfig.modelInfoJson)
+    const dashboardConfig = parseJsonRecord(llmConfig.configJson)
+    const modelName = readTextFrom(modelInfo, [
+      ["model"],
+      ["model_name"],
+      ["default_model"],
+    ]) ?? readTextFrom(dashboardConfig, [
+      ["model", "default"],
+      ["model", "name"],
+      ["model"],
+    ])
+    if (!modelName) {
+      toast({ title: "Dashboard 模型信息中没有可反写的模型名称", variant: "destructive" })
+      return
+    }
+
+    const nextForm: LlmConfigForm = {
+      ...llmForm,
+      applyToDashboard: false,
+      modelApiMode: readTextFrom(modelInfo, [
+        ["api_mode"],
+        ["apiMode"],
+        ["model", "api_mode"],
+      ]) ?? readTextFrom(dashboardConfig, [["model", "api_mode"]]) ?? llmForm.modelApiMode,
+      modelBaseUrl: readTextFrom(modelInfo, [
+        ["base_url"],
+        ["baseUrl"],
+        ["model", "base_url"],
+      ]) ?? readTextFrom(dashboardConfig, [["model", "base_url"]]) ?? llmForm.modelBaseUrl,
+      modelContextLength: readNumberFrom(modelInfo, [
+        ["context_length"],
+        ["contextLength"],
+        ["model", "context_length"],
+      ]) ?? readNumberFrom(dashboardConfig, [
+        ["model", "context_length"],
+        ["model_context_length"],
+      ]) ?? llmForm.modelContextLength,
+      modelName,
+      modelProvider: readTextFrom(modelInfo, [
+        ["provider"],
+        ["model_provider"],
+        ["model", "provider"],
+      ]) ?? readTextFrom(dashboardConfig, [["model", "provider"]]) ?? llmForm.modelProvider,
+    }
+
+    setSaving(true)
+    try {
+      const nextConfig = await updateDashboardLlmConfig(agentInstanceId, nextForm)
+      setLlmConfig(nextConfig)
+      setLlmForm(nextForm)
+      await loadInstance()
+      toast({ title: "已从 Dashboard 模型信息反写到数据库" })
+    } catch (error) {
+      toast({
+        description: error instanceof Error ? error.message : undefined,
+        title: "反写 Dashboard 模型信息失败",
         variant: "destructive",
       })
     } finally {
@@ -570,8 +689,21 @@ export default function AgentInstanceDetailPage() {
 
           <Card>
             <CardHeader>
-              <CardTitle>Dashboard 模型信息</CardTitle>
-              <CardDescription>只读摘要</CardDescription>
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <CardTitle>Dashboard 模型信息</CardTitle>
+                  <CardDescription>只读摘要</CardDescription>
+                </div>
+                <Button
+                  disabled={saving || !llmConfig?.modelInfoJson}
+                  onClick={() => void handleBackfillFromDashboardModelInfo()}
+                  size="sm"
+                  variant="outline"
+                >
+                  <Database data-icon="inline-start" />
+                  反写到数据库
+                </Button>
+              </div>
             </CardHeader>
             <CardContent className="grid gap-2 text-sm">
               <InfoRow label="当前模型" value={readJsonText(llmConfig?.modelInfoJson, ["model"])} />
