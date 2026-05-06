@@ -519,7 +519,7 @@ export default function AgentManagementPage() {
                 <Table className="min-w-[680px] table-fixed">
                   <colgroup>
                     <col />
-                    <col className="w-[11rem]" />
+                    <col className="w-[20rem]" />
                     <col className="w-[12rem]" />
                     <col className="w-[12rem]" />
                   </colgroup>
