@@ -1,10 +1,10 @@
 import { useAuthStore } from "@/store/auth"
-import type { ToolCallDelta } from "../agent-debug/agent-types"
+import type { LlmToolCallDelta } from "./llm-playground-types"
 
 type StreamCallbacks = {
   onContentDelta: (delta: string) => void
   onReasoningDelta?: (delta: string) => void
-  onToolCallDelta?: (delta: ToolCallDelta) => void
+  onToolCallDelta?: (delta: LlmToolCallDelta) => void
   onError?: (message: string) => void
 }
 
@@ -74,7 +74,7 @@ function readPayloadErrorMessage(payload: Record<string, unknown>): string {
 function normalizeToolCallDeltas(
   rawToolCalls: unknown,
   complete: boolean,
-): ToolCallDelta[] {
+): LlmToolCallDelta[] {
   if (!Array.isArray(rawToolCalls)) {
     return []
   }

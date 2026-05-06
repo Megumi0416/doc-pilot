@@ -1,42 +1,54 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
-import type { FormEvent } from "react"
+import type { ChangeEvent, FormEvent } from "react"
 import {
+  ArrowDown,
   Bot,
+  CheckCircle2,
+  ChevronDown,
+  Menu,
+  MessageSquarePlus,
+  PanelLeftOpen,
   RefreshCw,
+  Search,
   SendHorizontal,
+  Settings2,
+  SlidersHorizontal,
   Sparkles,
   Square,
   Trash2,
+  X,
 } from "lucide-react"
-import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import { Label } from "@/components/ui/label"
-import {
-  Select,
-  SelectContent,
-  SelectGroup,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select"
-import { Slider } from "@/components/ui/slider"
-import { Textarea } from "@/components/ui/textarea"
 import { useToast } from "@/hooks/use-toast"
-import type { ChatMessage, ToolCallDelta, ToolCallItem } from "./agent-debug/agent-types"
-import { MessageCard } from "./agent-debug/components/MessageCard"
-import "./agent-debug/agent-debug.css"
 import { listManagedLlmModelConfigs } from "./llm-management/llm-api"
 import type { LlmModelConfigRecord } from "./llm-management/llm-types"
+import { LlmMessageCard } from "./llm-playground/components/LlmMessageCard"
 import { streamLlmPlaygroundChat } from "./llm-playground/llm-playground-api"
+import type {
+  LlmChatMessage,
+  LlmToolCallDelta,
+  LlmToolCallItem,
+} from "./llm-playground/llm-playground-types"
+import "./llm-playground/llm-playground.css"
 
-const STORAGE_KEY = "admin-llm-playground:v1"
+const STORAGE_KEY = "admin-llm-playground:v2"
+const LEGACY_STORAGE_KEY = "admin-llm-playground:v1"
+const DEFAULT_TEMPERATURE = 1
 const QUICK_PROMPTS = ["给我一段产品发布公告", "解释一下向量数据库如何工作", "写一个 Java DTO 示例"]
 
-type PersistedState = {
+type PlaygroundConversation = {
+  id: string
+  title: string
+  createdAt: number
+  updatedAt: number
+  messages: LlmChatMessage[]
   selectedModelConfigId?: number
   systemPrompt: string
   temperature: number
-  messages: ChatMessage[]
+}
+
+type PersistedState = {
+  activeConversationId: string
+  conversations: PlaygroundConversation[]
 }
 
 function createUuidFallback(): string {
@@ -51,50 +63,164 @@ function createId(prefix: string): string {
   return `${prefix}-${createUuidFallback()}`
 }
 
+function buildConversationTitle(content: string): string {
+  const normalized = content.replace(/\s+/g, " ").trim()
+  if (!normalized) {
+    return "新聊天"
+  }
+  return normalized.length > 24 ? `${normalized.slice(0, 24)}...` : normalized
+}
+
+function createConversation(seed?: Partial<PlaygroundConversation>): PlaygroundConversation {
+  const now = Date.now()
+  return {
+    createdAt: now,
+    id: createId("llm-chat"),
+    messages: seed?.messages ?? [],
+    selectedModelConfigId: seed?.selectedModelConfigId,
+    systemPrompt: seed?.systemPrompt ?? "",
+    temperature: seed?.temperature ?? DEFAULT_TEMPERATURE,
+    title: seed?.title ?? "新聊天",
+    updatedAt: now,
+  }
+}
+
+function normalizeStoredMessages(value: unknown): LlmChatMessage[] {
+  if (!Array.isArray(value)) {
+    return []
+  }
+
+  const messages: LlmChatMessage[] = []
+
+  for (const item of value) {
+    if (!item || typeof item !== "object") {
+      continue
+    }
+
+    const record = item as Partial<LlmChatMessage>
+    const role = record.role === "assistant" ? "assistant" : "user"
+    messages.push({
+      content: typeof record.content === "string" ? record.content : "",
+      createdAt: typeof record.createdAt === "number" ? record.createdAt : Date.now(),
+      error: typeof record.error === "string" ? record.error : undefined,
+      id: typeof record.id === "string" ? record.id : createId(role),
+      model: typeof record.model === "string" ? record.model : undefined,
+      provider: typeof record.provider === "string" ? record.provider : undefined,
+      reasoning: typeof record.reasoning === "string" ? record.reasoning : undefined,
+      role,
+      streaming: false,
+      toolCalls: Array.isArray(record.toolCalls) ? record.toolCalls : [],
+    })
+  }
+
+  return messages
+}
+
+function normalizeConversation(value: unknown): PlaygroundConversation | null {
+  if (!value || typeof value !== "object") {
+    return null
+  }
+  const record = value as Partial<PlaygroundConversation>
+  const id = typeof record.id === "string" ? record.id : createId("llm-chat")
+  const messages = normalizeStoredMessages(record.messages)
+  return {
+    createdAt: typeof record.createdAt === "number" ? record.createdAt : Date.now(),
+    id,
+    messages,
+    selectedModelConfigId:
+      typeof record.selectedModelConfigId === "number" ? record.selectedModelConfigId : undefined,
+    systemPrompt: typeof record.systemPrompt === "string" ? record.systemPrompt : "",
+    temperature:
+      typeof record.temperature === "number" && Number.isFinite(record.temperature)
+        ? record.temperature
+        : DEFAULT_TEMPERATURE,
+    title: typeof record.title === "string" && record.title.trim() ? record.title : "新聊天",
+    updatedAt: typeof record.updatedAt === "number" ? record.updatedAt : Date.now(),
+  }
+}
+
 function getInitialState(): PersistedState {
+  const fallbackConversation = createConversation()
   if (typeof window === "undefined") {
-    return { messages: [], systemPrompt: "", temperature: 1 }
+    return {
+      activeConversationId: fallbackConversation.id,
+      conversations: [fallbackConversation],
+    }
   }
 
   const raw = window.localStorage.getItem(STORAGE_KEY)
-  if (!raw) {
-    return { messages: [], systemPrompt: "", temperature: 1 }
+  if (raw) {
+    try {
+      const parsed = JSON.parse(raw) as Partial<PersistedState>
+      const conversations = Array.isArray(parsed.conversations)
+        ? parsed.conversations
+            .map(normalizeConversation)
+            .filter((conversation): conversation is PlaygroundConversation => conversation != null)
+        : []
+      if (conversations.length > 0) {
+        const activeConversationId = conversations.some((item) => item.id === parsed.activeConversationId)
+          ? String(parsed.activeConversationId)
+          : conversations[0]?.id
+        return {
+          activeConversationId: activeConversationId ?? conversations[0].id,
+          conversations,
+        }
+      }
+    } catch {
+      // Fall through to legacy migration.
+    }
   }
 
-  try {
-    const parsed = JSON.parse(raw) as Partial<PersistedState>
-    return {
-      messages: Array.isArray(parsed.messages) ? parsed.messages : [],
-      selectedModelConfigId:
-        typeof parsed.selectedModelConfigId === "number"
-          ? parsed.selectedModelConfigId
-          : undefined,
-      systemPrompt: typeof parsed.systemPrompt === "string" ? parsed.systemPrompt : "",
-      temperature:
-        typeof parsed.temperature === "number" && Number.isFinite(parsed.temperature)
-          ? parsed.temperature
-          : 1,
+  const legacyRaw = window.localStorage.getItem(LEGACY_STORAGE_KEY)
+  if (legacyRaw) {
+    try {
+      const parsed = JSON.parse(legacyRaw) as {
+        messages?: unknown
+        selectedModelConfigId?: unknown
+        systemPrompt?: unknown
+        temperature?: unknown
+      }
+      const legacyConversation = createConversation({
+        messages: normalizeStoredMessages(parsed.messages),
+        selectedModelConfigId:
+          typeof parsed.selectedModelConfigId === "number" ? parsed.selectedModelConfigId : undefined,
+        systemPrompt: typeof parsed.systemPrompt === "string" ? parsed.systemPrompt : "",
+        temperature:
+          typeof parsed.temperature === "number" && Number.isFinite(parsed.temperature)
+            ? parsed.temperature
+            : DEFAULT_TEMPERATURE,
+        title: "本地对话",
+      })
+      return {
+        activeConversationId: legacyConversation.id,
+        conversations: [legacyConversation],
+      }
+    } catch {
+      // Use the empty conversation below.
     }
-  } catch {
-    return { messages: [], systemPrompt: "", temperature: 1 }
+  }
+
+  return {
+    activeConversationId: fallbackConversation.id,
+    conversations: [fallbackConversation],
   }
 }
 
 function withUpdatedMessage(
-  messages: ChatMessage[],
+  messages: LlmChatMessage[],
   messageId: string,
-  updater: (message: ChatMessage) => ChatMessage,
-): ChatMessage[] {
-  return messages.map((message) => (
-    message.id === messageId ? updater(message) : message
-  ))
+  updater: (message: LlmChatMessage) => LlmChatMessage,
+): LlmChatMessage[] {
+  return messages.map((message) =>
+    message.id === messageId ? updater(message) : message,
+  )
 }
 
 function mergeToolCallDelta(
-  toolCalls: ToolCallItem[],
-  delta: ToolCallDelta,
+  toolCalls: LlmToolCallItem[],
+  delta: LlmToolCallDelta,
   anchorOffset: number,
-): ToolCallItem[] {
+): LlmToolCallItem[] {
   const existingIndex = toolCalls.findIndex(
     (tool) =>
       (delta.id && tool.id === delta.id) || tool.streamIndex === delta.index,
@@ -130,7 +256,7 @@ function mergeToolCallDelta(
   return nextToolCalls
 }
 
-function completeToolCalls(toolCalls: ToolCallItem[]): ToolCallItem[] {
+function completeToolCalls(toolCalls: LlmToolCallItem[]): LlmToolCallItem[] {
   return toolCalls.map((tool) =>
     tool.status === "running" || tool.status === "pending"
       ? { ...tool, status: "complete", updatedAt: Date.now() }
@@ -138,7 +264,7 @@ function completeToolCalls(toolCalls: ToolCallItem[]): ToolCallItem[] {
   )
 }
 
-function failToolCalls(toolCalls: ToolCallItem[]): ToolCallItem[] {
+function failToolCalls(toolCalls: LlmToolCallItem[]): LlmToolCallItem[] {
   return toolCalls.map((tool) =>
     tool.status === "running" || tool.status === "pending"
       ? { ...tool, status: "error", updatedAt: Date.now() }
@@ -146,59 +272,127 @@ function failToolCalls(toolCalls: ToolCallItem[]): ToolCallItem[] {
   )
 }
 
-function buildPlaygroundMessages(messages: ChatMessage[]): Array<{ role: "assistant" | "user"; content: string }> {
+function buildPlaygroundMessages(messages: LlmChatMessage[]): Array<{ role: "assistant" | "user"; content: string }> {
   return messages
-    .filter((message) => message.role === "assistant" || message.role === "user")
+    .filter((message) =>
+      (message.role === "assistant" || message.role === "user") && message.content.trim().length > 0,
+    )
     .map((message) => ({
       content: message.content,
       role: message.role,
     }))
 }
 
+function formatConversationTime(value: number): string {
+  return new Intl.DateTimeFormat("zh-CN", {
+    day: "numeric",
+    month: "numeric",
+  }).format(value)
+}
+
+function modelLabel(modelConfig?: LlmModelConfigRecord | null): string {
+  if (!modelConfig) {
+    return "选择模型"
+  }
+  return modelConfig.displayName || modelConfig.modelName
+}
+
 export default function LlmPlaygroundPage() {
   const { toast } = useToast()
   const initialState = useMemo(getInitialState, [])
+  const [conversations, setConversations] = useState<PlaygroundConversation[]>(initialState.conversations)
+  const [activeConversationId, setActiveConversationId] = useState(initialState.activeConversationId)
+  const [searchTerm, setSearchTerm] = useState("")
+  const [sidebarOpen, setSidebarOpen] = useState(false)
   const [modelConfigs, setModelConfigs] = useState<LlmModelConfigRecord[]>([])
   const [loadingModels, setLoadingModels] = useState(false)
-  const [selectedModelConfigId, setSelectedModelConfigId] = useState<number | undefined>(
-    initialState.selectedModelConfigId,
-  )
-  const [systemPrompt, setSystemPrompt] = useState(initialState.systemPrompt)
-  const [temperature, setTemperature] = useState(initialState.temperature)
-  const [messages, setMessages] = useState<ChatMessage[]>(initialState.messages)
+  const [modelsError, setModelsError] = useState("")
   const [input, setInput] = useState("")
   const [isStreaming, setIsStreaming] = useState(false)
   const [bannerMessage, setBannerMessage] = useState("")
+  const [showScrollToBottom, setShowScrollToBottom] = useState(false)
   const abortRef = useRef<AbortController | null>(null)
-  const bottomRef = useRef<HTMLDivElement | null>(null)
+  const messageStageRef = useRef<HTMLElement | null>(null)
+  const formRef = useRef<HTMLFormElement | null>(null)
+  const textareaRef = useRef<HTMLTextAreaElement | null>(null)
+
+  const activeConversation = useMemo(
+    () => conversations.find((conversation) => conversation.id === activeConversationId) ?? conversations[0] ?? null,
+    [activeConversationId, conversations],
+  )
 
   const selectedModelConfig = useMemo(
-    () => modelConfigs.find((item) => item.id === selectedModelConfigId) ?? null,
-    [modelConfigs, selectedModelConfigId],
+    () => modelConfigs.find((item) => item.id === activeConversation?.selectedModelConfigId) ?? null,
+    [activeConversation?.selectedModelConfigId, modelConfigs],
   )
+
+  const sortedConversations = useMemo(
+    () => [...conversations].sort((left, right) => right.updatedAt - left.updatedAt),
+    [conversations],
+  )
+
+  const filteredConversations = useMemo(() => {
+    const needle = searchTerm.trim().toLowerCase()
+    if (!needle) {
+      return sortedConversations
+    }
+    return sortedConversations.filter((conversation) =>
+      conversation.title.toLowerCase().includes(needle),
+    )
+  }, [searchTerm, sortedConversations])
+
+  const activeMessages = activeConversation?.messages ?? []
+  const hasMessages = activeMessages.length > 0
+  const systemPrompt = activeConversation?.systemPrompt ?? ""
+  const temperature = activeConversation?.temperature ?? DEFAULT_TEMPERATURE
+  const canSubmit = Boolean(input.trim() && selectedModelConfig && !isStreaming)
+  const selectedModelNote = selectedModelConfig
+    ? `${selectedModelConfig.provider} · ${selectedModelConfig.protocolType}`
+    : "请选择已启用模型"
 
   useEffect(() => {
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify({
-      messages,
-      selectedModelConfigId,
-      systemPrompt,
-      temperature,
+      activeConversationId,
+      conversations,
     }))
-  }, [messages, selectedModelConfigId, systemPrompt, temperature])
+  }, [activeConversationId, conversations])
 
-  useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: "smooth", block: "end" })
-  }, [messages, isStreaming])
+  const updateConversation = useCallback((
+    conversationId: string,
+    updater: (conversation: PlaygroundConversation) => PlaygroundConversation,
+  ) => {
+    setConversations((current) =>
+      current.map((conversation) => {
+        if (conversation.id !== conversationId) {
+          return conversation
+        }
+        const nextConversation = updater(conversation)
+        return {
+          ...nextConversation,
+          updatedAt: Date.now(),
+        }
+      }),
+    )
+  }, [])
 
   const loadModelConfigs = useCallback(async () => {
     setLoadingModels(true)
+    setModelsError("")
     try {
       const configs = await listManagedLlmModelConfigs({ enabled: "ENABLED" })
       setModelConfigs(configs)
-      if (!selectedModelConfigId && configs[0]) {
-        setSelectedModelConfigId(configs[0].id)
+      if (configs[0]) {
+        setConversations((current) =>
+          current.map((conversation) =>
+            conversation.id === activeConversationId && !conversation.selectedModelConfigId
+              ? { ...conversation, selectedModelConfigId: configs[0].id, updatedAt: Date.now() }
+              : conversation,
+          ),
+        )
       }
     } catch (error) {
+      const message = error instanceof Error ? error.message : "模型加载失败"
+      setModelsError(message)
       toast({
         description: error instanceof Error ? error.message : undefined,
         title: "加载可用模型失败",
@@ -207,26 +401,138 @@ export default function LlmPlaygroundPage() {
     } finally {
       setLoadingModels(false)
     }
-  }, [selectedModelConfigId, toast])
+  }, [activeConversationId, toast])
 
   useEffect(() => {
     void loadModelConfigs()
   }, [loadModelConfigs])
 
-  function clearConversation() {
+  useEffect(() => {
+    const stage = messageStageRef.current
+    if (!stage) {
+      return
+    }
+    window.requestAnimationFrame(() => {
+      stage.scrollTo({
+        behavior: isStreaming ? "auto" : "smooth",
+        top: stage.scrollHeight,
+      })
+    })
+  }, [activeConversationId, activeMessages.length, isStreaming])
+
+  function updateScrollToBottomVisibility() {
+    const stage = messageStageRef.current
+    if (!stage) {
+      return
+    }
+    const distanceToBottom = stage.scrollHeight - stage.scrollTop - stage.clientHeight
+    setShowScrollToBottom(distanceToBottom > 160)
+  }
+
+  function scrollMessagesToBottom() {
+    const stage = messageStageRef.current
+    if (!stage) {
+      return
+    }
+    stage.scrollTo({ behavior: "smooth", top: stage.scrollHeight })
+    setShowScrollToBottom(false)
+  }
+
+  function startNewConversation() {
+    const nextConversation = createConversation({
+      selectedModelConfigId: activeConversation?.selectedModelConfigId,
+      systemPrompt,
+      temperature,
+    })
+    setConversations((current) => [nextConversation, ...current])
+    setActiveConversationId(nextConversation.id)
+    setInput("")
+    setBannerMessage("")
+    setSidebarOpen(false)
+    window.requestAnimationFrame(() => textareaRef.current?.focus())
+  }
+
+  function selectConversation(conversationId: string) {
+    setActiveConversationId(conversationId)
+    setInput("")
+    setBannerMessage("")
+    setSidebarOpen(false)
+  }
+
+  function clearCurrentConversation() {
+    if (!activeConversation) {
+      return
+    }
     if (isStreaming) {
       abortRef.current?.abort()
-      abortRef.current = null
-      setIsStreaming(false)
     }
-    setMessages([])
-    setBannerMessage("本地对话已清空。")
+    updateConversation(activeConversation.id, (conversation) => ({
+      ...conversation,
+      messages: [],
+      title: "新聊天",
+    }))
+    setBannerMessage("当前对话已清空。")
+  }
+
+  function deleteCurrentConversation() {
+    if (!activeConversation) {
+      return
+    }
+    if (isStreaming) {
+      abortRef.current?.abort()
+    }
+    const remaining = conversations.filter((conversation) => conversation.id !== activeConversation.id)
+    const nextConversations = remaining.length > 0
+      ? remaining
+      : [createConversation({
+          selectedModelConfigId: activeConversation.selectedModelConfigId,
+          systemPrompt: activeConversation.systemPrompt,
+          temperature: activeConversation.temperature,
+        })]
+    setConversations(nextConversations)
+    setActiveConversationId(nextConversations[0]?.id ?? "")
+    setInput("")
+  }
+
+  function updateSelectedModel(event: ChangeEvent<HTMLSelectElement>) {
+    if (!activeConversation) {
+      return
+    }
+    const nextId = Number(event.target.value)
+    updateConversation(activeConversation.id, (conversation) => ({
+      ...conversation,
+      selectedModelConfigId: Number.isFinite(nextId) && nextId > 0 ? nextId : undefined,
+    }))
+  }
+
+  function updateSystemPrompt(value: string) {
+    if (!activeConversation) {
+      return
+    }
+    updateConversation(activeConversation.id, (conversation) => ({
+      ...conversation,
+      systemPrompt: value,
+    }))
+  }
+
+  function updateTemperature(value: number) {
+    if (!activeConversation) {
+      return
+    }
+    updateConversation(activeConversation.id, (conversation) => ({
+      ...conversation,
+      temperature: Number(value.toFixed(1)),
+    }))
+  }
+
+  function stopStreaming() {
+    abortRef.current?.abort()
   }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const content = input.trim()
-    if (!content || isStreaming) {
+    if (!content || isStreaming || !activeConversation) {
       return
     }
     if (!selectedModelConfig) {
@@ -234,7 +540,8 @@ export default function LlmPlaygroundPage() {
       return
     }
 
-    const userMessage: ChatMessage = {
+    const conversationId = activeConversation.id
+    const userMessage: LlmChatMessage = {
       content,
       createdAt: Date.now(),
       id: createId("user"),
@@ -242,19 +549,24 @@ export default function LlmPlaygroundPage() {
       toolCalls: [],
     }
     const assistantMessageId = createId("assistant")
-    const assistantMessage: ChatMessage = {
+    const assistantMessage: LlmChatMessage = {
       content: "",
       createdAt: Date.now(),
       id: assistantMessageId,
       model: selectedModelConfig.modelName,
+      provider: selectedModelConfig.provider,
       reasoning: "",
       role: "assistant",
       streaming: true,
       toolCalls: [],
     }
-    const nextMessages = [...messages, userMessage, assistantMessage]
+    const requestMessages = buildPlaygroundMessages([...activeConversation.messages, userMessage])
 
-    setMessages(nextMessages)
+    updateConversation(conversationId, (conversation) => ({
+      ...conversation,
+      messages: [...conversation.messages, userMessage, assistantMessage],
+      title: conversation.messages.length === 0 ? buildConversationTitle(content) : conversation.title,
+    }))
     setInput("")
     setBannerMessage("")
     setIsStreaming(true)
@@ -266,7 +578,7 @@ export default function LlmPlaygroundPage() {
     try {
       await streamLlmPlaygroundChat(
         {
-          messages: buildPlaygroundMessages([...messages, userMessage]),
+          messages: requestMessages,
           modelConfigId: selectedModelConfig.id,
           signal: abortController.signal,
           systemPrompt: systemPrompt || undefined,
@@ -274,31 +586,34 @@ export default function LlmPlaygroundPage() {
         },
         {
           onContentDelta: (delta) => {
-            setMessages((current) =>
-              withUpdatedMessage(current, assistantMessageId, (message) => ({
+            updateConversation(conversationId, (conversation) => ({
+              ...conversation,
+              messages: withUpdatedMessage(conversation.messages, assistantMessageId, (message) => ({
                 ...message,
                 content: `${message.content}${delta}`,
               })),
-            )
+            }))
           },
           onError: (message) => {
             streamError = message
           },
           onReasoningDelta: (delta) => {
-            setMessages((current) =>
-              withUpdatedMessage(current, assistantMessageId, (message) => ({
+            updateConversation(conversationId, (conversation) => ({
+              ...conversation,
+              messages: withUpdatedMessage(conversation.messages, assistantMessageId, (message) => ({
                 ...message,
                 reasoning: `${message.reasoning ?? ""}${delta}`,
               })),
-            )
+            }))
           },
           onToolCallDelta: (delta) => {
-            setMessages((current) =>
-              withUpdatedMessage(current, assistantMessageId, (message) => ({
+            updateConversation(conversationId, (conversation) => ({
+              ...conversation,
+              messages: withUpdatedMessage(conversation.messages, assistantMessageId, (message) => ({
                 ...message,
                 toolCalls: mergeToolCallDelta(message.toolCalls, delta, message.content.length),
               })),
-            )
+            }))
           },
         },
       )
@@ -307,8 +622,9 @@ export default function LlmPlaygroundPage() {
         throw new Error(streamError)
       }
 
-      setMessages((current) =>
-        withUpdatedMessage(current, assistantMessageId, (message) => ({
+      updateConversation(conversationId, (conversation) => ({
+        ...conversation,
+        messages: withUpdatedMessage(conversation.messages, assistantMessageId, (message) => ({
           ...message,
           content:
             message.content ||
@@ -316,11 +632,12 @@ export default function LlmPlaygroundPage() {
           streaming: false,
           toolCalls: completeToolCalls(message.toolCalls),
         })),
-      )
+      }))
     } catch (error) {
       const wasAborted = abortController.signal.aborted
-      setMessages((current) =>
-        withUpdatedMessage(current, assistantMessageId, (message) => ({
+      updateConversation(conversationId, (conversation) => ({
+        ...conversation,
+        messages: withUpdatedMessage(conversation.messages, assistantMessageId, (message) => ({
           ...message,
           error: wasAborted
             ? "本次响应已停止。"
@@ -330,7 +647,7 @@ export default function LlmPlaygroundPage() {
           streaming: false,
           toolCalls: failToolCalls(message.toolCalls),
         })),
-      )
+      }))
     } finally {
       if (abortRef.current === abortController) {
         abortRef.current = null
@@ -339,180 +656,341 @@ export default function LlmPlaygroundPage() {
     }
   }
 
-  return (
-    <div className="agent-debug-page">
-      <div className="app-frame grid grid-cols-1 gap-0 lg:grid-cols-[320px_minmax(0,1fr)]">
-        <aside className="border-r bg-muted/20 p-4">
-          <div className="space-y-4">
-            <div>
-              <h2 className="text-lg font-semibold">模型 Playground</h2>
-              <p className="mt-1 text-sm text-muted-foreground">
-                当前对话只保存在浏览器本地，不会写入数据库。
-              </p>
+  function renderComposer(placement: "center" | "dock") {
+    return (
+      <form
+        className={`composer composer-${placement}`}
+        onSubmit={handleSubmit}
+        ref={formRef}
+      >
+        <div className="composer-shell">
+          <textarea
+            aria-label="Message model"
+            className="composer-input"
+            onChange={(textareaEvent) => setInput(textareaEvent.target.value)}
+            onKeyDown={(keyboardEvent) => {
+              if (keyboardEvent.key === "Enter" && !keyboardEvent.shiftKey) {
+                keyboardEvent.preventDefault()
+                formRef.current?.requestSubmit()
+              }
+            }}
+            placeholder="测试模型回复"
+            ref={textareaRef}
+            rows={1}
+            value={input}
+          />
+
+          <div className="composer-footer">
+            <div className="composer-tools">
+              <label className="composer-model">
+                <Sparkles size={16} />
+                <select
+                  aria-label="选择模型"
+                  onChange={updateSelectedModel}
+                  value={selectedModelConfig ? String(selectedModelConfig.id) : ""}
+                >
+                  <option value="">
+                    {loadingModels ? "加载中" : "选择模型"}
+                  </option>
+                  {modelConfigs.map((modelConfig) => (
+                    <option key={modelConfig.id} value={String(modelConfig.id)}>
+                      {modelConfig.displayName} · {modelConfig.modelName}
+                    </option>
+                  ))}
+                </select>
+                <ChevronDown size={14} />
+              </label>
+              <span className="composer-model" title="Temperature">
+                <SlidersHorizontal size={16} />
+                <span>{temperature.toFixed(1)}</span>
+              </span>
             </div>
 
-            <Card>
-              <CardHeader className="pb-3">
-                <CardTitle className="text-base">参数设置</CardTitle>
-                <CardDescription>选择模型并调整 system prompt 与 temperature</CardDescription>
-              </CardHeader>
-              <CardContent className="space-y-4">
-                <div className="grid gap-2">
-                  <Label htmlFor="llm-playground-model">模型配置</Label>
-                  <Select
-                    onValueChange={(value) => setSelectedModelConfigId(Number(value))}
-                    value={selectedModelConfigId ? String(selectedModelConfigId) : ""}
+            {isStreaming ? (
+              <button
+                aria-label="停止生成"
+                className="send-button stop-button"
+                onClick={stopStreaming}
+                type="button"
+              >
+                <Square size={15} />
+              </button>
+            ) : (
+              <button
+                aria-label="发送消息"
+                className="send-button"
+                disabled={!canSubmit}
+                type="submit"
+              >
+                <SendHorizontal size={18} />
+              </button>
+            )}
+          </div>
+        </div>
+      </form>
+    )
+  }
+
+  return (
+    <div className="llm-playground-page">
+      <button
+        aria-label="打开会话栏"
+        className="sidebar-edge-trigger"
+        onClick={() => setSidebarOpen(true)}
+        type="button"
+      >
+        <PanelLeftOpen size={18} />
+      </button>
+
+      <div className="app-frame">
+        <div
+          className={`sidebar-backdrop ${sidebarOpen ? "is-visible" : ""}`}
+          onClick={() => setSidebarOpen(false)}
+        />
+
+        <aside className={`chat-sidebar ${sidebarOpen ? "is-open" : ""}`}>
+          <div className="sidebar-header">
+            <div className="brand-lockup">
+              <span className="brand-mark">
+                <Sparkles size={19} />
+              </span>
+              <span>模型调试</span>
+            </div>
+            <button
+              aria-label="关闭侧栏"
+              className="icon-button"
+              onClick={() => setSidebarOpen(false)}
+              type="button"
+            >
+              <X size={18} />
+            </button>
+          </div>
+
+          <div className="sidebar-actions">
+            <button className="sidebar-primary-action" onClick={startNewConversation} type="button">
+              <MessageSquarePlus size={18} />
+              <span>新聊天</span>
+            </button>
+            <label className="sidebar-search">
+              <Search size={17} />
+              <input
+                onChange={(searchEvent) => setSearchTerm(searchEvent.target.value)}
+                placeholder="搜索聊天"
+                value={searchTerm}
+              />
+            </label>
+          </div>
+
+          <div className="history-panel">
+            <p className="sidebar-section-title">最近</p>
+            <div className="history-list">
+              {filteredConversations.length === 0 ? (
+                <p className="history-empty">没有匹配的聊天</p>
+              ) : (
+                filteredConversations.map((conversation) => (
+                  <button
+                    className={`history-item ${
+                      conversation.id === activeConversation?.id ? "is-active" : ""
+                    }`}
+                    key={conversation.id}
+                    onClick={() => selectConversation(conversation.id)}
+                    type="button"
                   >
-                    <SelectTrigger id="llm-playground-model">
-                      <SelectValue placeholder={loadingModels ? "加载模型中..." : "请选择模型配置"} />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectGroup>
-                        {modelConfigs.map((item) => (
-                          <SelectItem key={item.id} value={String(item.id)}>
-                            {item.displayName} · {item.modelName}
-                          </SelectItem>
-                        ))}
-                      </SelectGroup>
-                    </SelectContent>
-                  </Select>
-                </div>
+                    <span className="history-title">{conversation.title}</span>
+                    <span className="history-meta">
+                      {conversation.messages.length} 条 · {formatConversationTime(conversation.updatedAt)}
+                    </span>
+                  </button>
+                ))
+              )}
+            </div>
+          </div>
 
-                <div className="rounded-lg border bg-muted/30 px-3 py-2 text-sm">
-                  <div className="font-medium">{selectedModelConfig?.provider || "未选择模型"}</div>
-                  <div className="mt-1 text-muted-foreground">{selectedModelConfig?.baseUrl || "请选择一个已启用的模型配置"}</div>
-                </div>
+          <div className="sidebar-footer">
+            <details className="settings-panel" open>
+              <summary>
+                <Settings2 size={17} />
+                <span>调试参数</span>
+              </summary>
 
-                <div className="grid gap-2">
-                  <Label htmlFor="llm-playground-system">System Prompt</Label>
-                  <Textarea
-                    id="llm-playground-system"
-                    onChange={(event) => setSystemPrompt(event.target.value)}
+              <div className="settings-stack">
+                <label className="settings-field">
+                  <span>
+                    <Sparkles size={14} />
+                    模型配置
+                  </span>
+                  <select
+                    onChange={updateSelectedModel}
+                    value={selectedModelConfig ? String(selectedModelConfig.id) : ""}
+                  >
+                    <option value="">
+                      {loadingModels ? "加载模型中..." : "请选择已启用模型"}
+                    </option>
+                    {modelConfigs.map((modelConfig) => (
+                      <option key={modelConfig.id} value={String(modelConfig.id)}>
+                        {modelConfig.displayName} · {modelConfig.modelName}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+
+                <label className="settings-field">
+                  <span>
+                    <Bot size={14} />
+                    System Prompt
+                  </span>
+                  <textarea
+                    onChange={(promptEvent) => updateSystemPrompt(promptEvent.target.value)}
                     placeholder="可选，用于约束助手的行为和输出风格"
-                    rows={6}
+                    rows={5}
                     value={systemPrompt}
                   />
-                </div>
+                </label>
 
-                <div className="grid gap-2">
-                  <div className="flex items-center justify-between">
-                    <Label htmlFor="llm-playground-temp">Temperature</Label>
-                    <span className="text-sm text-muted-foreground">{temperature.toFixed(1)}</span>
-                  </div>
-                  <Slider
-                    id="llm-playground-temp"
+                <label className="settings-field">
+                  <span>
+                    <SlidersHorizontal size={14} />
+                    Temperature：{temperature.toFixed(1)}
+                  </span>
+                  <input
                     max={2}
                     min={0}
-                    onValueChange={(value) => setTemperature(Number((value[0] ?? 1).toFixed(1)))}
+                    onChange={(rangeEvent) => updateTemperature(Number(rangeEvent.target.value))}
                     step={0.1}
-                    value={[temperature]}
+                    type="range"
+                    value={temperature}
                   />
+                </label>
+
+                <div className="settings-actions">
+                  <button disabled={loadingModels} onClick={() => void loadModelConfigs()} type="button">
+                    <RefreshCw size={15} />
+                    刷新
+                  </button>
+                  <button onClick={clearCurrentConversation} type="button">
+                    <Trash2 size={15} />
+                    清空
+                  </button>
+                  <button onClick={deleteCurrentConversation} type="button">
+                    <Trash2 size={15} />
+                    删除
+                  </button>
                 </div>
 
-                <div className="flex flex-wrap gap-2">
-                  <Button disabled={loadingModels} onClick={() => void loadModelConfigs()} type="button" variant="outline">
-                    <RefreshCw className={`mr-2 h-4 w-4 ${loadingModels ? "animate-spin" : ""}`} />
-                    刷新模型
-                  </Button>
-                  <Button onClick={clearConversation} type="button" variant="outline">
-                    <Trash2 className="mr-2 h-4 w-4" />
-                    清空对话
-                  </Button>
-                </div>
-              </CardContent>
-            </Card>
+                {modelsError ? (
+                  <p className="settings-error">{modelsError}</p>
+                ) : (
+                  <p className="settings-note">{selectedModelNote}</p>
+                )}
+              </div>
+            </details>
+
+            <div className="profile-strip">
+              <span className="profile-avatar">L</span>
+              <span>
+                <strong>LLM Playground</strong>
+                <small>本地会话，不写入数据库</small>
+              </span>
+            </div>
           </div>
         </aside>
 
-        <main className="flex min-h-0 flex-col bg-background">
-          <header className="flex items-center justify-between border-b px-6 py-4">
-            <div className="min-w-0">
-              <div className="flex items-center gap-2">
-                <Bot className="h-5 w-5 text-muted-foreground" />
-                <h1 className="truncate text-lg font-semibold">
-                  {selectedModelConfig?.displayName || "请选择模型配置"}
-                </h1>
-              </div>
-              <p className="mt-1 truncate text-sm text-muted-foreground">
-                {selectedModelConfig
-                  ? `${selectedModelConfig.modelName} · ${selectedModelConfig.protocolType}`
-                  : "模型中心里的已启用配置会出现在这里"}
-              </p>
+        <main className="chat-main">
+          <header className="chat-topbar">
+            <div className="topbar-left">
+              <button
+                aria-label="打开侧栏"
+                className="icon-button mobile-only"
+                onClick={() => setSidebarOpen(true)}
+                type="button"
+              >
+                <Menu size={19} />
+              </button>
+              <button className="model-menu-button" type="button">
+                <span>{modelLabel(selectedModelConfig)}</span>
+                <ChevronDown size={16} />
+              </button>
             </div>
-            {bannerMessage ? (
-              <div className="rounded-full border px-3 py-1 text-sm text-muted-foreground">
-                {bannerMessage}
-              </div>
-            ) : null}
+
+            <div className="topbar-right">
+              <button
+                className="status-button"
+                data-state={selectedModelConfig ? "online" : "idle"}
+                type="button"
+              >
+                <Sparkles size={16} />
+                <span>{selectedModelConfig?.protocolType ?? "本地调试"}</span>
+              </button>
+              <button
+                aria-label="刷新模型"
+                className="icon-button"
+                onClick={() => void loadModelConfigs()}
+                type="button"
+              >
+                <RefreshCw size={17} />
+              </button>
+            </div>
           </header>
 
-          <section className="min-h-0 flex-1 overflow-y-auto px-4 py-6">
-            <div className="mx-auto flex max-w-4xl flex-col gap-4">
-              {messages.length === 0 ? (
-                <div className="grid place-items-center rounded-2xl border border-dashed px-6 py-16 text-center">
-                  <div className="space-y-4">
-                    <div className="inline-flex rounded-full bg-muted px-4 py-2 text-sm text-muted-foreground">
-                      <Sparkles className="mr-2 h-4 w-4" />
-                      Admin Playground
-                    </div>
-                    <h2 className="text-2xl font-semibold">开始测试你的模型配置</h2>
-                    <p className="max-w-2xl text-sm text-muted-foreground">
-                      这里不会保存数据库会话。选择左侧模型配置后，就可以直接验证不同 provider、协议和 system prompt 的真实效果。
-                    </p>
-                    <div className="flex flex-wrap justify-center gap-2">
-                      {QUICK_PROMPTS.map((prompt) => (
-                        <Button key={prompt} onClick={() => setInput(prompt)} type="button" variant="outline">
-                          {prompt}
-                        </Button>
-                      ))}
-                    </div>
-                  </div>
-                </div>
-              ) : (
-                messages.map((message) => (
-                  <MessageCard key={message.id} message={message} />
-                ))
-              )}
-              <div ref={bottomRef} />
+          {bannerMessage ? (
+            <div className="inline-banner">
+              <CheckCircle2 size={16} />
+              <span>{bannerMessage}</span>
             </div>
-          </section>
+          ) : null}
 
-          <footer className="border-t bg-background px-4 py-4">
-            <div className="mx-auto max-w-4xl">
-              <form className="space-y-3" onSubmit={handleSubmit}>
-                <Textarea
-                  onChange={(event) => setInput(event.target.value)}
-                  onKeyDown={(event) => {
-                    if (event.key === "Enter" && !event.shiftKey) {
-                      event.preventDefault()
-                      void handleSubmit(event as unknown as FormEvent<HTMLFormElement>)
-                    }
-                  }}
-                  placeholder="输入你想测试的问题，Shift + Enter 换行"
-                  rows={4}
-                  value={input}
-                />
-                <div className="flex items-center justify-between gap-3">
-                  <div className="text-sm text-muted-foreground">
-                    {selectedModelConfig
-                      ? `当前模型：${selectedModelConfig.displayName}`
-                      : "请先选择一个已启用的模型配置"}
-                  </div>
-                  {isStreaming ? (
-                    <Button onClick={() => abortRef.current?.abort()} type="button" variant="outline">
-                      <Square className="mr-2 h-4 w-4" />
-                      停止生成
-                    </Button>
-                  ) : (
-                    <Button disabled={!input.trim() || !selectedModelConfig} type="submit">
-                      <SendHorizontal className="mr-2 h-4 w-4" />
-                      发送
-                    </Button>
-                  )}
+          {hasMessages ? (
+            <>
+              <section
+                className="message-stage"
+                onScroll={updateScrollToBottomVisibility}
+                ref={messageStageRef}
+              >
+                <div className="message-list">
+                  {activeMessages.map((message) => (
+                    <LlmMessageCard key={message.id} message={message} />
+                  ))}
                 </div>
-              </form>
-            </div>
-          </footer>
+              </section>
+              {showScrollToBottom ? (
+                <button
+                  aria-label="回到底部"
+                  className="scroll-to-bottom-button"
+                  onClick={scrollMessagesToBottom}
+                  type="button"
+                >
+                  <ArrowDown size={18} />
+                </button>
+              ) : null}
+              <footer className="docked-composer">{renderComposer("dock")}</footer>
+            </>
+          ) : (
+            <section className="new-chat-stage">
+              <div className="new-chat-inner">
+                <h1>测试一个模型</h1>
+                <p>
+                  {selectedModelConfig
+                    ? `${selectedModelConfig.provider} · ${selectedModelConfig.modelName}`
+                    : "选择模型配置后开始本地调试。"}
+                </p>
+                {renderComposer("center")}
+                <div className="prompt-row">
+                  {QUICK_PROMPTS.map((prompt) => (
+                    <button
+                      key={prompt}
+                      onClick={() => {
+                        setInput(prompt)
+                        window.requestAnimationFrame(() => textareaRef.current?.focus())
+                      }}
+                      type="button"
+                    >
+                      {prompt}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </section>
+          )}
         </main>
       </div>
     </div>

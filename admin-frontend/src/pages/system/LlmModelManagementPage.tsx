@@ -2,7 +2,6 @@ import { useCallback, useEffect, useMemo, useState } from "react"
 import { useNavigate } from "react-router-dom"
 import {
   BadgeCheck,
-  DatabaseZap,
   Pencil,
   PlugZap,
   RefreshCw,
@@ -10,7 +9,6 @@ import {
   ShieldAlert,
   Sparkles,
   Trash2,
-  Waypoints,
 } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -422,7 +420,7 @@ export default function LlmModelManagementPage() {
         <div>
           <h1 className="text-3xl font-bold tracking-tight">模型管理</h1>
           <p className="mt-1 text-muted-foreground">
-            统一维护大模型配置，为后续 playground 和模型选择流程提供稳定的管理中心。
+            统一维护模型配置，并为 Playground 提供可选目标。
           </p>
         </div>
         <div className="flex items-center gap-3">
@@ -447,28 +445,28 @@ export default function LlmModelManagementPage() {
             <CardDescription>模型总数</CardDescription>
             <CardTitle className="text-3xl">{overview.totalCount}</CardTitle>
           </CardHeader>
-          <CardContent className="text-sm text-muted-foreground">当前筛选结果下的模型配置总量</CardContent>
+          <CardContent className="text-sm text-muted-foreground">已登记的模型配置总量</CardContent>
         </Card>
         <Card>
           <CardHeader className="pb-2">
             <CardDescription>已启用模型</CardDescription>
             <CardTitle className="text-3xl text-emerald-600">{overview.enabledCount}</CardTitle>
           </CardHeader>
-          <CardContent className="text-sm text-muted-foreground">后续可被 playground 直接选择的配置数</CardContent>
+          <CardContent className="text-sm text-muted-foreground">可在 Playground 中使用</CardContent>
         </Card>
         <Card>
           <CardHeader className="pb-2">
             <CardDescription>提供商数量</CardDescription>
             <CardTitle className="text-3xl">{overview.providerCount}</CardTitle>
           </CardHeader>
-          <CardContent className="text-sm text-muted-foreground">当前已覆盖到的提供商种类数</CardContent>
+          <CardContent className="text-sm text-muted-foreground">已覆盖的模型提供商</CardContent>
         </Card>
         <Card>
           <CardHeader className="pb-2">
             <CardDescription>已发现模型</CardDescription>
             <CardTitle className="text-3xl text-sky-600">{overview.discoveredCount}</CardTitle>
           </CardHeader>
-          <CardContent className="text-sm text-muted-foreground">已有最近发现记录的模型配置数量</CardContent>
+          <CardContent className="text-sm text-muted-foreground">已有模型发现记录</CardContent>
         </Card>
       </div>
 
@@ -477,7 +475,7 @@ export default function LlmModelManagementPage() {
           <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
             <div>
               <CardTitle>模型列表</CardTitle>
-              <CardDescription>支持按关键词、提供商、协议类型和启用状态筛选</CardDescription>
+              <CardDescription>支持关键词、提供商、协议和启用状态筛选</CardDescription>
             </div>
             <div className="flex flex-col gap-3 md:flex-row md:items-center">
               <div className="relative min-w-72">
@@ -539,46 +537,9 @@ export default function LlmModelManagementPage() {
           </div>
         </CardHeader>
         <CardContent className="space-y-4">
-          <div className="grid gap-4 md:grid-cols-3">
-            <div className="rounded-xl border bg-muted/20 p-4">
-              <div className="flex items-center gap-3">
-                <div className="rounded-lg bg-sky-100 p-2 text-sky-700">
-                  <DatabaseZap className="h-4 w-4" />
-                </div>
-                <div>
-                  <div className="font-medium">当前结果集</div>
-                  <div className="text-sm text-muted-foreground">
-                    {loading ? "正在加载模型配置..." : `已加载 ${records.length} 条配置`}
-                  </div>
-                </div>
-              </div>
-            </div>
-            <div className="rounded-xl border bg-muted/20 p-4">
-              <div className="flex items-center gap-3">
-                <div className="rounded-lg bg-amber-100 p-2 text-amber-700">
-                  <PlugZap className="h-4 w-4" />
-                </div>
-                <div>
-                  <div className="font-medium">连接调试</div>
-                  <div className="text-sm text-muted-foreground">
-                    弹窗内已经支持模型发现与连接检测，不再需要手工拼请求
-                  </div>
-                </div>
-              </div>
-            </div>
-            <div className="rounded-xl border bg-muted/20 p-4">
-              <div className="flex items-center gap-3">
-                <div className="rounded-lg bg-emerald-100 p-2 text-emerald-700">
-                  <Waypoints className="h-4 w-4" />
-                </div>
-                <div>
-                  <div className="font-medium">后续衔接</div>
-                  <div className="text-sm text-muted-foreground">
-                    这批配置后面会直接进入 playground 的模型选择区
-                  </div>
-                </div>
-              </div>
-            </div>
+          <div className="text-sm text-muted-foreground">
+            共 {records.length} 个模型
+            {loading ? "，正在加载..." : ""}
           </div>
 
           <div className="overflow-hidden rounded-lg border">
@@ -654,8 +615,8 @@ export default function LlmModelManagementPage() {
             <DialogTitle>{editingId ? "编辑模型配置" : "新增模型配置"}</DialogTitle>
             <DialogDescription>
               {editingId
-                ? "编辑时 API Key 可留空，表示保存后继续使用当前密钥；但连接检测和模型发现只使用当前输入框里的值。"
-                : "创建后即可进入模型列表，后续会直接供 playground 选择。"}
+                ? "API Key 留空时继续使用当前密钥。"
+                : "创建后即可在 Playground 中选择。"}
             </DialogDescription>
           </DialogHeader>
 
@@ -724,7 +685,7 @@ export default function LlmModelManagementPage() {
             <div className="rounded-xl border bg-muted/20 p-4 md:col-span-2">
               <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
                 <div>
-                  <div className="font-medium">连接调试</div>
+                  <div className="font-medium">连接检测</div>
                   <div className="text-sm text-muted-foreground">
                     先检测连接，再尝试获取模型列表；拉取失败时仍然可以手动填写模型名称。
                   </div>
@@ -838,7 +799,7 @@ export default function LlmModelManagementPage() {
             <div className="flex items-center justify-between rounded-lg border px-4 py-3 md:col-span-2">
               <div className="space-y-1">
                 <div className="font-medium">启用状态</div>
-                <div className="text-sm text-muted-foreground">停用后，后续 playground 将不再提供该模型选择</div>
+                <div className="text-sm text-muted-foreground">停用后将不再出现在 Playground</div>
               </div>
               <Switch
                 checked={formValues.enabled}
@@ -869,7 +830,7 @@ export default function LlmModelManagementPage() {
           <DialogHeader>
             <DialogTitle>删除模型配置</DialogTitle>
             <DialogDescription>
-              删除后该模型将不再出现在管理页和后续 playground 选择列表中。
+              删除后该模型将不再出现在模型列表和 Playground。
             </DialogDescription>
           </DialogHeader>
           <div className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">

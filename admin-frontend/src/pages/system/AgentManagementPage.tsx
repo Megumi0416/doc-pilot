@@ -495,48 +495,36 @@ export default function AgentManagementPage() {
             </div>
 
             <TabsContent value="list">
-              <div className="overflow-hidden rounded-lg border">
-                <Table className="min-w-[1180px] table-fixed">
+              <div className="overflow-x-auto rounded-lg border">
+                <Table className="min-w-[680px] table-fixed">
                   <colgroup>
-                    <col className="w-[14rem]" />
-                    <col className="w-[20rem]" />
-                    <col className="w-[9rem]" />
-                    <col className="w-[5rem]" />
-                    <col className="w-[7rem]" />
-                    <col className="w-[9rem]" />
-                    <col className="w-[15rem]" />
-                    <col className="w-[17rem]" />
+                    <col />
+                    <col className="w-[11rem]" />
+                    <col className="w-[12rem]" />
+                    <col className="w-[12rem]" />
                   </colgroup>
                   <TableHeader>
                     <TableRow>
-                      <TableHead>实例</TableHead>
-                      <TableHead>Base URL</TableHead>
-                      <TableHead>默认模型</TableHead>
-                      <TableHead>启用</TableHead>
-                      <TableHead>健康状态</TableHead>
-                      <TableHead>今日使用</TableHead>
-                      <TableHead>最近检测</TableHead>
+                      <TableHead>实例与连接</TableHead>
+                      <TableHead>运行状态</TableHead>
+                      <TableHead>今日与检测</TableHead>
                       <TableHead className="text-right">操作</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
                     {instances.length === 0 ? (
                       <TableRow>
-                        <TableCell className="py-12 text-center text-muted-foreground" colSpan={8}>
+                        <TableCell className="py-12 text-center text-muted-foreground" colSpan={4}>
                           {loading ? "正在加载实例..." : "当前没有符合条件的 Agent 实例"}
                         </TableCell>
                       </TableRow>
                     ) : instances.map((instance) => (
                       <TableRow key={instance.id}>
                         <TableCell className="min-w-0">
-                          <div className="flex min-w-0 flex-col gap-1">
+                          <div className="flex min-w-0 flex-col gap-1.5">
                             <span className="truncate font-medium" title={instance.name}>{instance.name}</span>
                             <span className="truncate font-mono text-xs text-muted-foreground" title={instance.code}>{instance.code}</span>
-                          </div>
-                        </TableCell>
-                        <TableCell className="min-w-0">
-                          <div className="flex min-w-0 flex-col gap-1 text-xs">
-                            <span className="truncate font-mono" title={instance.baseUrl}>{instance.baseUrl}</span>
+                            <span className="truncate font-mono text-xs" title={instance.baseUrl}>{instance.baseUrl}</span>
                             <span
                               className="truncate text-muted-foreground"
                               title={instance.dashboardBaseUrl || undefined}
@@ -546,26 +534,26 @@ export default function AgentManagementPage() {
                           </div>
                         </TableCell>
                         <TableCell className="min-w-0">
-                          <span className="block truncate" title={instance.defaultModel || undefined}>
-                            {instance.defaultModel || "-"}
-                          </span>
-                        </TableCell>
-                        <TableCell>
-                          <Switch
-                            checked={instance.enabled}
-                            onCheckedChange={(checked) => void handleToggleEnabled(instance, checked)}
-                          />
-                        </TableCell>
-                        <TableCell>{healthBadge(instance)}</TableCell>
-                        <TableCell>
-                          <div className="flex flex-col gap-1 text-sm">
-                            <span>{instance.todayConversationCount} 个会话</span>
-                            <span className="text-muted-foreground">{instance.todayMessageCount} 条消息</span>
+                          <div className="flex min-w-0 flex-col gap-2">
+                            <div className="flex items-center gap-2">
+                              {healthBadge(instance)}
+                              <Switch
+                                checked={instance.enabled}
+                                onCheckedChange={(checked) => void handleToggleEnabled(instance, checked)}
+                              />
+                            </div>
+                            <span className="truncate text-sm text-muted-foreground" title={instance.defaultModel || undefined}>
+                              {instance.defaultModel || "未设置默认模型"}
+                            </span>
                           </div>
                         </TableCell>
                         <TableCell className="min-w-0">
                           <div className="flex min-w-0 flex-col gap-1 text-sm">
-                            <span>{formatDateTime(instance.lastHealthCheckedAt)}</span>
+                            <span>{instance.todayConversationCount} 个会话</span>
+                            <span className="text-muted-foreground">{instance.todayMessageCount} 条消息</span>
+                            <span className="truncate" title={formatDateTime(instance.lastHealthCheckedAt)}>
+                              {formatDateTime(instance.lastHealthCheckedAt)}
+                            </span>
                             <span className="text-muted-foreground">
                               {instance.lastHealthLatencyMs != null ? `${instance.lastHealthLatencyMs}ms` : "无延迟数据"}
                             </span>
@@ -574,26 +562,28 @@ export default function AgentManagementPage() {
                         <TableCell className="min-w-0">
                           <div className="flex justify-end gap-2">
                             <Button
+                              aria-label={`调试 ${instance.name}`}
                               onClick={() => goToDebug(instance.id)}
-                              size="sm"
+                              size="icon"
+                              title="调试"
                               variant="outline"
                             >
-                              <MessageSquareCode className="mr-2 h-4 w-4" />
-                              调试
+                              <MessageSquareCode className="h-4 w-4" />
                             </Button>
                             <Button
+                              aria-label={`检测 ${instance.name}`}
                               disabled={checkingIds.includes(instance.id)}
                               onClick={() => void handleCheckInstance(instance.id)}
-                              size="sm"
+                              size="icon"
+                              title="检测"
                               variant="outline"
                             >
-                              <Activity className={`mr-2 h-4 w-4 ${checkingIds.includes(instance.id) ? "animate-spin" : ""}`} />
-                              检测
+                              <Activity className={`h-4 w-4 ${checkingIds.includes(instance.id) ? "animate-spin" : ""}`} />
                             </Button>
-                            <Button onClick={() => void openEditDialog(instance.id)} size="icon" variant="ghost">
+                            <Button aria-label={`编辑 ${instance.name}`} onClick={() => void openEditDialog(instance.id)} size="icon" title="编辑" variant="ghost">
                               <Pencil className="h-4 w-4" />
                             </Button>
-                            <Button onClick={() => setDeleteTarget(instance)} size="icon" variant="ghost">
+                            <Button aria-label={`删除 ${instance.name}`} onClick={() => setDeleteTarget(instance)} size="icon" title="删除" variant="ghost">
                               <Trash2 className="h-4 w-4 text-destructive" />
                             </Button>
                           </div>
