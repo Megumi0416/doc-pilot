@@ -82,6 +82,7 @@
 - [DESIGN_ADMIN_AGENT_MANAGEMENT.md](./DESIGN_ADMIN_AGENT_MANAGEMENT.md) — 后台 Agent 管理方案：Hermes Agent 实例管理、集群概览、API Key 加密存储与调试台实例选择改造
 - [DESIGN_LLM_MODEL_CENTER_AND_PLAYGROUND.md](./DESIGN_LLM_MODEL_CENTER_AND_PLAYGROUND.md) — Admin 端大模型管理与 Playground 方案：模型配置中心、协议抽象、自动发现与仅供后台使用的本地会话式聊天页
 - [DESIGN_ADMIN_AGENT_RESPONSES_DASHBOARD_USAGE.md](./DESIGN_ADMIN_AGENT_RESPONSES_DASHBOARD_USAGE.md) — Admin Agent Responses 与 Dashboard 用量记录方案：`/v1/responses` 调试、response id、上下文查询与计费级 token 用量记录
+- [DESIGN_ADMIN_AGENT_DETAIL_CONFIGURATION.md](./DESIGN_ADMIN_AGENT_DETAIL_CONFIGURATION.md) — Admin Agent 详细配置页方案：隐藏详情路由、Dashboard 后端代理、Hermes 日志/LLM/Skill/状态管理与模型费率字段
 
 ---
 
@@ -97,7 +98,7 @@
 
 > 接口协议、数据格式、第三方集成等 API 相关文档。
 
-（暂无文档）
+- [API_HERMES_DASHBOARD.md](./API_HERMES_DASHBOARD.md) — Hermes Dashboard API 手册：鉴权、配置、日志、Skill、Gateway 状态与重启等管理接口说明
 
 ---
 
