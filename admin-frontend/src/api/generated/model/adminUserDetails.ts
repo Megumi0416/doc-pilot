@@ -11,7 +11,7 @@ export interface AdminUserDetails {
   isSuperuser?: number;
   authorities?: GrantedAuthority[];
   enabled?: boolean;
+  accountNonLocked?: boolean;
   accountNonExpired?: boolean;
   credentialsNonExpired?: boolean;
-  accountNonLocked?: boolean;
 }
