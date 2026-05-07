@@ -14,6 +14,9 @@ spring:
     name: spring-backend
   profiles:
     active: dev
+  mvc:
+    async:
+      request-timeout: 1800000
   datasource:
     url: jdbc:postgresql://${database.host}:${database.port}/${database.name}
     username: ${database.username}
