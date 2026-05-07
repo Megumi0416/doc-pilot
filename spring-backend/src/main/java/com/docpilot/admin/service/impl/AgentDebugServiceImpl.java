@@ -114,8 +114,9 @@ public class AgentDebugServiceImpl implements AgentDebugService {
     public AgentConversationDetailVO getConversationDetail(Long id) {
         Long adminUserId = requireCurrentAdminUserId();
         AgentConversation conversation = getOwnedConversation(id, adminUserId);
+        BigDecimal conversationTotalCredits = defaultDecimal(conversation.getTotalCredits());
         List<AgentMessageVO> messages = listConversationMessages(conversation.getId()).stream()
-            .map(this::toMessageVO)
+            .map(message -> toMessageVO(message, conversationTotalCredits))
             .toList();
         String agentInstanceName = loadAgentInstanceNameMap(Collections.singletonList(conversation.getAgentInstanceId()))
             .get(conversation.getAgentInstanceId());
@@ -494,7 +495,29 @@ public class AgentDebugServiceImpl implements AgentDebugService {
         record.setBillingUsageJson(serializeUsage(usage));
         record.setDashboardReportJson(dashboardReport == null ? null : dashboardReport.rawJson());
         record.setBillingStatus(complete ? BILLING_STATUS_PENDING : BILLING_STATUS_IGNORED);
+        applyCreditSnapshot(record, agentInstance);
         return record;
+    }
+
+    private void applyCreditSnapshot(AgentResponseUsage record, AgentInstance agentInstance) {
+        BigDecimal inputRate = agentInstance == null ? null : agentInstance.getInputCreditPer1kTokens();
+        BigDecimal outputRate = agentInstance == null ? null : agentInstance.getOutputCreditPer1kTokens();
+        BigDecimal cacheReadRate = agentInstance == null ? null : agentInstance.getCacheReadCreditPer1kTokens();
+        BigDecimal cacheWriteRate = agentInstance == null ? null : agentInstance.getCacheWriteCreditPer1kTokens();
+        record.setInputRatePer1kTokens(inputRate);
+        record.setOutputRatePer1kTokens(outputRate);
+        record.setCacheReadRatePer1kTokens(cacheReadRate);
+        record.setCacheWriteRatePer1kTokens(cacheWriteRate);
+
+        BigDecimal inputCredits = calculateCredit(record.getInputTokens(), inputRate);
+        BigDecimal outputCredits = calculateCredit(record.getOutputTokens(), outputRate);
+        BigDecimal cacheReadCredits = calculateCredit(record.getCacheReadTokens(), cacheReadRate);
+        BigDecimal cacheWriteCredits = calculateCredit(record.getCacheWriteTokens(), cacheWriteRate);
+        record.setInputCredits(inputCredits);
+        record.setOutputCredits(outputCredits);
+        record.setCacheReadCredits(cacheReadCredits);
+        record.setCacheWriteCredits(cacheWriteCredits);
+        record.setTotalCredits(inputCredits.add(outputCredits).add(cacheReadCredits).add(cacheWriteCredits));
     }
 
     private void upsertUsageRecord(AgentResponseUsage record) {
@@ -535,6 +558,11 @@ public class AgentDebugServiceImpl implements AgentDebugService {
         message.setUsageStatus(usage.getUsageStatus());
         message.setDashboardReportJson(usage.getDashboardReportJson());
         message.setResponseStatus(usage.getResponseStatus());
+        message.setInputCredits(defaultDecimal(usage.getInputCredits()));
+        message.setOutputCredits(defaultDecimal(usage.getOutputCredits()));
+        message.setCacheReadCredits(defaultDecimal(usage.getCacheReadCredits()));
+        message.setCacheWriteCredits(defaultDecimal(usage.getCacheWriteCredits()));
+        message.setTotalCredits(defaultDecimal(usage.getTotalCredits()));
     }
 
     private void applyUsageToConversation(AgentConversation conversation, AgentResponseUsage usage) {
@@ -552,6 +580,7 @@ public class AgentDebugServiceImpl implements AgentDebugService {
             conversation.setTotalCacheReadTokens(usage.getConversationCacheReadTokens());
             conversation.setTotalCacheWriteTokens(usage.getConversationCacheWriteTokens());
             conversation.setTotalReasoningTokens(usage.getConversationReasoningTokens());
+            conversation.setTotalCredits(defaultDecimal(conversation.getTotalCredits()).add(defaultDecimal(usage.getTotalCredits())));
         }
     }
 
@@ -603,6 +632,10 @@ public class AgentDebugServiceImpl implements AgentDebugService {
 
     private Long defaultLong(Long value) {
         return value == null ? 0L : value;
+    }
+
+    private BigDecimal defaultDecimal(BigDecimal value) {
+        return value == null ? BigDecimal.ZERO : value;
     }
 
     private String decryptOptional(String cipher) {
@@ -710,7 +743,7 @@ public class AgentDebugServiceImpl implements AgentDebugService {
         vo.setTotalTokens(conversation.getTotalTokens());
         vo.setTotalCacheReadTokens(conversation.getTotalCacheReadTokens());
         vo.setTotalCacheWriteTokens(conversation.getTotalCacheWriteTokens());
-        vo.setTotalCreditUsage(calculateConversationCreditUsage(conversation));
+        vo.setTotalCreditUsage(creditUsageTotalOnly(conversation.getTotalCredits()));
         vo.setMessageCount(conversation.getMessageCount());
         vo.setLastMessageAt(conversation.getLastMessageAt());
         vo.setCreateTime(conversation.getCreateTime());
@@ -736,7 +769,7 @@ public class AgentDebugServiceImpl implements AgentDebugService {
         vo.setTotalTokens(conversation.getTotalTokens());
         vo.setTotalCacheReadTokens(conversation.getTotalCacheReadTokens());
         vo.setTotalCacheWriteTokens(conversation.getTotalCacheWriteTokens());
-        vo.setTotalCreditUsage(calculateConversationCreditUsage(conversation));
+        vo.setTotalCreditUsage(creditUsageTotalOnly(conversation.getTotalCredits()));
         vo.setMessageCount(conversation.getMessageCount());
         vo.setLastMessageAt(conversation.getLastMessageAt());
         vo.setCreateTime(conversation.getCreateTime());
@@ -745,7 +778,7 @@ public class AgentDebugServiceImpl implements AgentDebugService {
         return vo;
     }
 
-    private AgentMessageVO toMessageVO(AgentMessage message) {
+    private AgentMessageVO toMessageVO(AgentMessage message, BigDecimal conversationTotalCredits) {
         AgentMessageVO vo = new AgentMessageVO();
         vo.setId(message.getId());
         vo.setRole(message.getRole());
@@ -774,21 +807,8 @@ public class AgentDebugServiceImpl implements AgentDebugService {
         vo.setContextLength(message.getContextLength());
         vo.setContextUsagePercent(message.getContextUsagePercent());
         vo.setUsageStatus(message.getUsageStatus());
-        AgentInstance agentInstance = loadAgentInstance(message.getAgentInstanceId());
-        vo.setTurnCreditUsage(calculateCreditUsage(
-            message.getInputTokens(),
-            message.getOutputTokens(),
-            message.getCacheReadTokens(),
-            message.getCacheWriteTokens(),
-            agentInstance
-        ));
-        vo.setConversationCreditUsage(calculateCreditUsage(
-            message.getConversationInputTokens(),
-            message.getConversationOutputTokens(),
-            message.getConversationCacheReadTokens(),
-            message.getConversationCacheWriteTokens(),
-            agentInstance
-        ));
+        vo.setTurnCreditUsage(creditUsageFromMessage(message));
+        vo.setConversationCreditUsage(creditUsageTotalOnly(conversationTotalCredits));
         vo.setCreditUsageStatus(resolveCreditUsageStatus(message.getUsageStatus()));
         vo.setRawStreamResponseUsageJson(message.getRawStreamResponseUsageJson());
         vo.setDashboardReportJson(message.getDashboardReportJson());
@@ -887,20 +907,8 @@ public class AgentDebugServiceImpl implements AgentDebugService {
         payload.put("contextLength", usage.getContextLength());
         payload.put("contextUsagePercent", usage.getContextUsagePercent());
         payload.put("usageStatus", usage.getUsageStatus());
-        payload.put("turnCreditUsage", calculateCreditUsage(
-            usage.getInputTokens(),
-            usage.getOutputTokens(),
-            usage.getCacheReadTokens(),
-            usage.getCacheWriteTokens(),
-            loadAgentInstance(usage.getAgentInstanceId())
-        ));
-        payload.put("conversationCreditUsage", calculateCreditUsage(
-            usage.getConversationInputTokens(),
-            usage.getConversationOutputTokens(),
-            usage.getConversationCacheReadTokens(),
-            usage.getConversationCacheWriteTokens(),
-            loadAgentInstance(usage.getAgentInstanceId())
-        ));
+        payload.put("turnCreditUsage", creditUsageFromUsage(usage));
+        payload.put("conversationCreditUsage", creditUsageTotalOnly(loadConversationTotalCredits(usage.getConversationId())));
         payload.put("creditUsageStatus", resolveCreditUsageStatus(usage.getUsageStatus()));
         payload.put("dashboardReportJson", usage.getDashboardReportJson());
         try {
@@ -968,13 +976,6 @@ public class AgentDebugServiceImpl implements AgentDebugService {
         return agentInstance;
     }
 
-    private AgentInstance loadAgentInstance(Long agentInstanceId) {
-        if (agentInstanceId == null) {
-            return null;
-        }
-        return agentInstanceMapper.selectById(agentInstanceId);
-    }
-
     private String resolveConversationModel(String requestedModel, AgentInstance agentInstance) {
         String model = normalize(requestedModel);
         if (model == null) {
@@ -986,37 +987,49 @@ public class AgentDebugServiceImpl implements AgentDebugService {
         return truncate(model, MAX_MODEL_LENGTH);
     }
 
-    private AgentCreditUsageVO calculateConversationCreditUsage(AgentConversation conversation) {
-        if (conversation == null) {
-            return calculateCreditUsage(null, null, null, null, null);
-        }
-        return calculateCreditUsage(
-            conversation.getTotalInputTokens(),
-            conversation.getTotalOutputTokens(),
-            conversation.getTotalCacheReadTokens(),
-            conversation.getTotalCacheWriteTokens(),
-            loadAgentInstance(conversation.getAgentInstanceId())
-        );
+    private AgentCreditUsageVO creditUsageFromMessage(AgentMessage message) {
+        AgentCreditUsageVO vo = new AgentCreditUsageVO();
+        vo.setInputCredits(defaultDecimal(message.getInputCredits()));
+        vo.setOutputCredits(defaultDecimal(message.getOutputCredits()));
+        vo.setCacheReadCredits(defaultDecimal(message.getCacheReadCredits()));
+        vo.setCacheWriteCredits(defaultDecimal(message.getCacheWriteCredits()));
+        vo.setTotalCredits(defaultDecimal(message.getTotalCredits()));
+        return vo;
     }
 
-    private AgentCreditUsageVO calculateCreditUsage(
-        Long inputTokens,
-        Long outputTokens,
-        Long cacheReadTokens,
-        Long cacheWriteTokens,
-        AgentInstance agentInstance
-    ) {
-        BigDecimal inputCredits = calculateCredit(inputTokens, agentInstance == null ? null : agentInstance.getInputCreditPer1kTokens());
-        BigDecimal outputCredits = calculateCredit(outputTokens, agentInstance == null ? null : agentInstance.getOutputCreditPer1kTokens());
-        BigDecimal cacheReadCredits = calculateCredit(cacheReadTokens, agentInstance == null ? null : agentInstance.getCacheReadCreditPer1kTokens());
-        BigDecimal cacheWriteCredits = calculateCredit(cacheWriteTokens, agentInstance == null ? null : agentInstance.getCacheWriteCreditPer1kTokens());
-
+    private AgentCreditUsageVO creditUsageFromUsage(AgentResponseUsage usage) {
         AgentCreditUsageVO vo = new AgentCreditUsageVO();
-        vo.setInputCredits(inputCredits);
-        vo.setOutputCredits(outputCredits);
-        vo.setCacheReadCredits(cacheReadCredits);
-        vo.setCacheWriteCredits(cacheWriteCredits);
-        vo.setTotalCredits(inputCredits.add(outputCredits).add(cacheReadCredits).add(cacheWriteCredits));
+        if (usage == null) {
+            vo.setInputCredits(BigDecimal.ZERO);
+            vo.setOutputCredits(BigDecimal.ZERO);
+            vo.setCacheReadCredits(BigDecimal.ZERO);
+            vo.setCacheWriteCredits(BigDecimal.ZERO);
+            vo.setTotalCredits(BigDecimal.ZERO);
+            return vo;
+        }
+        vo.setInputCredits(defaultDecimal(usage.getInputCredits()));
+        vo.setOutputCredits(defaultDecimal(usage.getOutputCredits()));
+        vo.setCacheReadCredits(defaultDecimal(usage.getCacheReadCredits()));
+        vo.setCacheWriteCredits(defaultDecimal(usage.getCacheWriteCredits()));
+        vo.setTotalCredits(defaultDecimal(usage.getTotalCredits()));
+        return vo;
+    }
+
+    private BigDecimal loadConversationTotalCredits(Long conversationId) {
+        if (conversationId == null) {
+            return BigDecimal.ZERO;
+        }
+        AgentConversation conversation = agentConversationMapper.selectById(conversationId);
+        return conversation == null ? BigDecimal.ZERO : defaultDecimal(conversation.getTotalCredits());
+    }
+
+    private AgentCreditUsageVO creditUsageTotalOnly(BigDecimal totalCredits) {
+        AgentCreditUsageVO vo = new AgentCreditUsageVO();
+        vo.setInputCredits(BigDecimal.ZERO);
+        vo.setOutputCredits(BigDecimal.ZERO);
+        vo.setCacheReadCredits(BigDecimal.ZERO);
+        vo.setCacheWriteCredits(BigDecimal.ZERO);
+        vo.setTotalCredits(defaultDecimal(totalCredits));
         return vo;
     }
 
