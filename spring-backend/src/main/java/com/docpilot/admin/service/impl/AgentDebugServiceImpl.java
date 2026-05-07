@@ -272,6 +272,7 @@ public class AgentDebugServiceImpl implements AgentDebugService {
         assistantMessage.setAgentInstanceId(agentInstance.getId());
         assistantMessage.setAgentInstanceNameSnapshot(agentInstance.getName());
         assistantMessage.setModel(model);
+        assistantMessage.setModelNameSnapshot(normalize(agentInstance.getModelName()));
         assistantMessage.setApiMode(API_MODE_RESPONSES);
         assistantMessage.setResponseId(blankToNull(capture.getResponseId()));
         assistantMessage.setPreviousResponseId(previousResponseId);
@@ -467,6 +468,7 @@ public class AgentDebugServiceImpl implements AgentDebugService {
         record.setAgentInstanceId(agentInstance.getId());
         record.setAgentInstanceNameSnapshot(agentInstance.getName());
         record.setModel(assistantMessage.getModel());
+        record.setModelNameSnapshot(assistantMessage.getModelNameSnapshot());
         record.setApiMode(API_MODE_RESPONSES);
         record.setResponseId(blankToNull(capture.getResponseId()));
         record.setPreviousResponseId(previousResponseId);

@@ -38,6 +38,9 @@ public class AgentMessage extends BaseEntity {
     @Schema(description = "消息使用模型")
     private String model;
 
+    @Schema(description = "模型展示名快照（取自Agent实例的model_name）")
+    private String modelNameSnapshot;
+
     @Schema(description = "API模式")
     private String apiMode;
 

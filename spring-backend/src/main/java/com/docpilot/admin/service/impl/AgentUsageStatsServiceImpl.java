@@ -114,14 +114,14 @@ public class AgentUsageStatsServiceImpl implements AgentUsageStatsService {
         DateRange range = resolveRange(startDate, endDate);
         QueryWrapper<AgentResponseUsage> query = baseAggregationQuery(range, ownerType, agentInstanceId, null)
             .select(
-                "model AS model",
+                "model_name_snapshot AS model",
                 "COUNT(*) AS message_count",
                 "COALESCE(SUM(input_tokens), 0) AS total_input_tokens",
                 "COALESCE(SUM(output_tokens), 0) AS total_output_tokens",
                 "COALESCE(SUM(total_tokens), 0) AS total_tokens",
                 "COALESCE(SUM(total_credits), 0) AS total_credits"
             )
-            .groupBy("model")
+            .groupBy("model_name_snapshot")
             .orderByDesc("total_credits");
 
         return agentResponseUsageMapper.selectMaps(query).stream()
@@ -196,7 +196,7 @@ public class AgentUsageStatsServiceImpl implements AgentUsageStatsService {
         }
         String normalizedModel = normalize(model);
         if (normalizedModel != null) {
-            query.eq(AgentResponseUsage::getModel, normalizedModel);
+            query.eq(AgentResponseUsage::getModelNameSnapshot, normalizedModel);
         }
 
         Page<AgentResponseUsage> page = new Page<>(normalizedPage, normalizedSize);
@@ -215,7 +215,7 @@ public class AgentUsageStatsServiceImpl implements AgentUsageStatsService {
         vo.setOwnerId(usage.getOwnerId());
         vo.setAgentInstanceId(usage.getAgentInstanceId());
         vo.setAgentInstanceNameSnapshot(usage.getAgentInstanceNameSnapshot());
-        vo.setModel(usage.getModel());
+        vo.setModel(usage.getModelNameSnapshot() != null ? usage.getModelNameSnapshot() : usage.getModel());
         vo.setInputTokens(usage.getInputTokens());
         vo.setOutputTokens(usage.getOutputTokens());
         vo.setCacheReadTokens(usage.getCacheReadTokens());
@@ -243,7 +243,7 @@ public class AgentUsageStatsServiceImpl implements AgentUsageStatsService {
         }
         String normalizedModel = normalize(model);
         if (normalizedModel != null) {
-            query.eq("model", normalizedModel);
+            query.eq("model_name_snapshot", normalizedModel);
         }
         return query;
     }
