@@ -333,7 +333,8 @@ public class AgentDebugServiceImpl implements AgentDebugService {
             }
         }
 
-        UsageResolution usageResolution = resolveUsage(conversation, capture.getResponseUsage(), dashboardReport, dashboardError, streamErrorMessage);
+        boolean streamFailed = streamErrorMessage != null && !isHermesTerminalSuccess(capture);
+        UsageResolution usageResolution = resolveUsage(conversation, capture.getResponseUsage(), dashboardReport, dashboardError, streamFailed);
         AgentResponseUsage usageRecord = buildUsageRecord(
             conversation,
             userMessageId,
@@ -352,15 +353,27 @@ public class AgentDebugServiceImpl implements AgentDebugService {
         return usageRecord;
     }
 
+    private boolean isHermesTerminalSuccess(HermesStreamCapture capture) {
+        if (capture == null) {
+            return false;
+        }
+        String status = normalize(capture.getResponseStatus());
+        if (status == null) {
+            return false;
+        }
+        String lowered = status.toLowerCase();
+        return "completed".equals(lowered)
+            || "incomplete".equals(lowered)
+            || "cancelled".equals(lowered);
+    }
+
     private UsageResolution resolveUsage(
         AgentConversation conversation,
         HermesTokenUsage streamUsage,
         HermesContextUsageReport dashboardReport,
         String dashboardError,
-        String streamErrorMessage
+        boolean streamFailed
     ) {
-        boolean streamFailed = streamErrorMessage != null;
-
         if (dashboardReport != null && dashboardReport.usage() != null && dashboardReport.usage().hasAnyToken()) {
             HermesTokenUsage billingUsage = fillUsageFromDashboardDelta(conversation, dashboardReport.usage(), dashboardReport);
             return new UsageResolution(
