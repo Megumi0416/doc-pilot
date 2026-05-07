@@ -234,8 +234,7 @@ public class AgentInstanceServiceImpl implements AgentInstanceService {
             throw new BusinessException(ResultCode.PARAM_ERROR, "实例ID不能为空");
         }
         AgentInstance instance = getActiveInstance(dto.getId());
-        instance.setIsDeleted(1);
-        agentInstanceMapper.updateById(instance);
+        agentInstanceMapper.deleteById(instance.getId());
     }
 
     @Override

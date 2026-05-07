@@ -186,8 +186,7 @@ public class LlmModelConfigServiceImpl implements LlmModelConfigService {
         }
 
         LlmModelConfig modelConfig = getActiveModelConfig(dto.getId());
-        modelConfig.setIsDeleted(1);
-        llmModelConfigMapper.updateById(modelConfig);
+        llmModelConfigMapper.deleteById(modelConfig.getId());
     }
 
     @Override
