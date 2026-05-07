@@ -1,10 +1,8 @@
+name: hermes-prod
+
 services:
   gateway:
-    build:
-      context: .
-      args:
-        DOTNET_CHANNEL: "8.0"
-    image: kevinroo/hermes-agent:latest
+    image: kevinroo/hermes-agent:0.11.0-bundle
     container_name: hermes-gateway
     restart: unless-stopped
     ports:
@@ -25,7 +23,7 @@ services:
     command: ["gateway", "run"]
 
   dashboard:
-    image: hermes-agent:bundle
+    image: kevinroo/hermes-agent:0.11.0-bundle
     container_name: hermes-dashboard
     restart: unless-stopped
     depends_on:
