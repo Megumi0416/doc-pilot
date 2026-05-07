@@ -333,7 +333,7 @@ public class AgentDebugServiceImpl implements AgentDebugService {
             }
         }
 
-        UsageResolution usageResolution = resolveUsage(conversation, capture.getResponseUsage(), dashboardReport, dashboardError);
+        UsageResolution usageResolution = resolveUsage(conversation, capture.getResponseUsage(), dashboardReport, dashboardError, streamErrorMessage);
         AgentResponseUsage usageRecord = buildUsageRecord(
             conversation,
             userMessageId,
@@ -356,26 +356,41 @@ public class AgentDebugServiceImpl implements AgentDebugService {
         AgentConversation conversation,
         HermesTokenUsage streamUsage,
         HermesContextUsageReport dashboardReport,
-        String dashboardError
+        String dashboardError,
+        String streamErrorMessage
     ) {
+        boolean streamFailed = streamErrorMessage != null;
+
         if (dashboardReport != null && dashboardReport.usage() != null && dashboardReport.usage().hasAnyToken()) {
             HermesTokenUsage billingUsage = fillUsageFromDashboardDelta(conversation, dashboardReport.usage(), dashboardReport);
-            return new UsageResolution(billingUsage, USAGE_SOURCE_DASHBOARD, USAGE_STATUS_COMPLETE);
+            return new UsageResolution(
+                billingUsage,
+                USAGE_SOURCE_DASHBOARD,
+                streamFailed ? USAGE_STATUS_FAILED : USAGE_STATUS_COMPLETE
+            );
         }
 
         HermesTokenUsage derivedUsage = deriveUsageFromDashboardSession(conversation, dashboardReport);
         if (derivedUsage != null && derivedUsage.hasAnyToken()) {
-            return new UsageResolution(derivedUsage, USAGE_SOURCE_DASHBOARD_DERIVED, USAGE_STATUS_PARTIAL);
+            return new UsageResolution(
+                derivedUsage,
+                USAGE_SOURCE_DASHBOARD_DERIVED,
+                streamFailed ? USAGE_STATUS_FAILED : USAGE_STATUS_PARTIAL
+            );
         }
 
         if (streamUsage != null && streamUsage.hasAnyToken()) {
-            return new UsageResolution(fillMissingTotals(streamUsage), USAGE_SOURCE_STREAM_DIAGNOSTIC, USAGE_STATUS_PARTIAL);
+            return new UsageResolution(
+                fillMissingTotals(streamUsage),
+                USAGE_SOURCE_STREAM_DIAGNOSTIC,
+                streamFailed ? USAGE_STATUS_FAILED : USAGE_STATUS_PARTIAL
+            );
         }
 
         return new UsageResolution(
             new HermesTokenUsage(0L, 0L, 0L, 0L, 0L, 0L),
             dashboardError == null ? USAGE_SOURCE_STREAM_DIAGNOSTIC : USAGE_SOURCE_DASHBOARD_DERIVED,
-            dashboardError == null ? USAGE_STATUS_PARTIAL : USAGE_STATUS_FAILED
+            (streamFailed || dashboardError != null) ? USAGE_STATUS_FAILED : USAGE_STATUS_PARTIAL
         );
     }
 
@@ -568,14 +583,14 @@ public class AgentDebugServiceImpl implements AgentDebugService {
     }
 
     private void applyUsageToConversation(AgentConversation conversation, AgentResponseUsage usage) {
-        if (normalize(usage.getResponseId()) != null) {
-            conversation.setLatestResponseId(usage.getResponseId());
-        }
         conversation.setApiMode(API_MODE_RESPONSES);
         conversation.setLatestDashboardSessionId(usage.getLiveSessionId());
         conversation.setLogicalRootSessionId(usage.getLogicalRootSessionId());
         conversation.setLogicalTipSessionId(usage.getLogicalTipSessionId());
         if (USAGE_STATUS_COMPLETE.equals(usage.getUsageStatus())) {
+            if (normalize(usage.getResponseId()) != null) {
+                conversation.setLatestResponseId(usage.getResponseId());
+            }
             conversation.setTotalInputTokens(usage.getConversationInputTokens());
             conversation.setTotalOutputTokens(usage.getConversationOutputTokens());
             conversation.setTotalTokens(usage.getConversationTotalTokens());
