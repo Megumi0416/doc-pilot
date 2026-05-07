@@ -106,4 +106,19 @@ public class AgentMessage extends BaseEntity {
 
     @Schema(description = "会话内消息顺序")
     private Integer messageOrder;
+
+    @Schema(description = "本次输入Token积分")
+    private BigDecimal inputCredits;
+
+    @Schema(description = "本次输出Token积分")
+    private BigDecimal outputCredits;
+
+    @Schema(description = "本次缓存读取Token积分")
+    private BigDecimal cacheReadCredits;
+
+    @Schema(description = "本次缓存写入Token积分")
+    private BigDecimal cacheWriteCredits;
+
+    @Schema(description = "本次总积分")
+    private BigDecimal totalCredits;
 }

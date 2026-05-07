@@ -6,6 +6,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
 @Schema(description = "Agent会话")
@@ -70,4 +71,7 @@ public class AgentConversation extends BaseEntity {
 
     @Schema(description = "最后消息时间")
     private LocalDateTime lastMessageAt;
+
+    @Schema(description = "累计积分消耗")
+    private BigDecimal totalCredits;
 }

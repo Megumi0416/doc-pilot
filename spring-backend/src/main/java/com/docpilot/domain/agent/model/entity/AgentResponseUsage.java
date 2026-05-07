@@ -1,5 +1,6 @@
 package com.docpilot.domain.agent.model.entity;
 
+import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableName;
 import com.docpilot.common.BaseEntity;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -128,4 +129,35 @@ public class AgentResponseUsage extends BaseEntity {
 
     @Schema(description = "计费时间")
     private LocalDateTime billedAt;
+
+    @Schema(description = "本次输入Token积分")
+    private BigDecimal inputCredits;
+
+    @Schema(description = "本次输出Token积分")
+    private BigDecimal outputCredits;
+
+    @Schema(description = "本次缓存读取Token积分")
+    private BigDecimal cacheReadCredits;
+
+    @Schema(description = "本次缓存写入Token积分")
+    private BigDecimal cacheWriteCredits;
+
+    @Schema(description = "本次总积分")
+    private BigDecimal totalCredits;
+
+    @Schema(description = "本次输入Token每千积分费率快照")
+    @TableField("input_rate_per_1k_tokens")
+    private BigDecimal inputRatePer1kTokens;
+
+    @Schema(description = "本次输出Token每千积分费率快照")
+    @TableField("output_rate_per_1k_tokens")
+    private BigDecimal outputRatePer1kTokens;
+
+    @Schema(description = "本次缓存读取Token每千积分费率快照")
+    @TableField("cache_read_rate_per_1k_tokens")
+    private BigDecimal cacheReadRatePer1kTokens;
+
+    @Schema(description = "本次缓存写入Token每千积分费率快照")
+    @TableField("cache_write_rate_per_1k_tokens")
+    private BigDecimal cacheWriteRatePer1kTokens;
 }
