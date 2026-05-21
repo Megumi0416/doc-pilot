@@ -1,4 +1,4 @@
-import type { ContextUsageReport, ModelOption, UsageStats } from '../types'
+import type { ModelOption, UsageStats } from '../types'
 
 export type ChatCompletionMessage = {
   content: string
@@ -383,11 +383,27 @@ function normalizeUsageStats(
     return null
   }
 
+  // Extract extended fields from Business API response
+  const contextWindow = readNumber(usageRecord.context_window)
+  const contextUsed = readNumber(usageRecord.context_used)
+  const contextUsagePct = readNumber(usageRecord.context_usage_pct)
+  const compressionCount = readNumber(usageRecord.compression_count)
+  const cacheReadTokens = readNumber(usageRecord.cache_read_tokens)
+  const cacheWriteTokens = readNumber(usageRecord.cache_write_tokens)
+  const reasoningTokens = readNumber(usageRecord.reasoning_tokens)
+
   return {
     promptTokens: promptTokens ?? 0,
     completionTokens: completionTokens ?? 0,
     totalTokens:
       totalTokens ?? (promptTokens ?? 0) + (completionTokens ?? 0),
+    contextWindow,
+    contextUsed,
+    contextUsagePct,
+    compressionCount,
+    cacheReadTokens,
+    cacheWriteTokens,
+    reasoningTokens,
   }
 }
 
@@ -420,128 +436,166 @@ function normalizeUsageStatsFromAny(
   }
 }
 
-function normalizeContextUsageReport(payload: unknown): ContextUsageReport {
-  const root = readRecord(payload)
-  const lookupRecord = readRecord(root?.lookup)
-  const responseRecord = readRecord(root?.response)
-  const contextRecord = readRecord(root?.context)
-  const snapshotRecord = readRecord(root?.snapshot)
-  const sessionRecord = readRecord(root?.session)
-  const liveSessionRecord = readRecord(sessionRecord?.live)
-  const logicalSessionRecord = readRecord(sessionRecord?.logical)
+export type ContextWindowInfo = {
+  contextWindow: number | null
+  contextUsed: number | null
+  contextUsagePct: number | null
+  compressionCount: number | null
+  // 从 usage.turn 补充流式未返回的字段
+  promptTokens?: number
+  cacheReadTokens?: number
+  cacheWriteTokens?: number
+  reasoningTokens?: number
+  // session 累计
+  sessionInputTokens?: number
+  sessionOutputTokens?: number
+  sessionTotalTokens?: number
+  sessionCacheReadTokens?: number
+  sessionCacheWriteTokens?: number
+  sessionReasoningTokens?: number
+  sessionApiCallCount?: number
+  sessionEstimatedCostUsd?: number
+  sessionModel?: string
+}
+
+export async function fetchContextWindowInfo(
+  baseUrl: string,
+  apiKey: string,
+  responseId: string,
+): Promise<ContextWindowInfo | null> {
+  const response = await requestHermes(
+    baseUrl,
+    apiKey,
+    `/api/responses/${encodeURIComponent(responseId)}/context`,
+    { headers: { Accept: 'application/json' } },
+  )
+  const root = readRecord(await response.json())
+  const usageNode = readRecord(root?.usage)
+  const turnUsage = readRecord(usageNode?.turn)
+  const sessionTotal = readRecord(usageNode?.session_total)
+  const ctxWindow = readRecord(root?.context_window)
+
+  const contextWindow =
+    readNumber(turnUsage?.context_window) ?? readNumber(ctxWindow?.total) ?? null
+  const contextUsed =
+    readNumber(turnUsage?.context_used) ?? readNumber(ctxWindow?.used) ?? null
+  const contextUsagePct =
+    readNumber(turnUsage?.context_usage_pct) ?? readNumber(ctxWindow?.usage_pct) ?? null
+
+  // 如果上下文窗口信息和流式 usage 都没数据，说明 context 端点不可用
+  if (contextWindow === null && !turnUsage) {
+    return null
+  }
 
   return {
-    lookup: lookupRecord
-      ? {
-          conversation: readNullableString(lookupRecord.conversation),
-          followsCompression: Boolean(lookupRecord.follows_compression),
-          kind: readString(lookupRecord.kind) || undefined,
-          requestedSessionId: readNullableString(lookupRecord.requested_session_id),
-          resolvedSessionId: readNullableString(lookupRecord.resolved_session_id),
-          responseId: readString(lookupRecord.response_id) || undefined,
-        }
-      : undefined,
-    response: responseRecord
-      ? {
-          id: readString(responseRecord.id) || undefined,
-          object: readString(responseRecord.object) || undefined,
-          status: readString(responseRecord.status) || undefined,
-          usage: normalizeUsageStatsFromAny(readRecord(responseRecord.usage)),
-        }
-      : null,
-    context: {
-      compressionCount: readNumber(contextRecord?.compression_count) ?? 0,
-      contextLength: readNumber(contextRecord?.context_length) ?? 0,
-      lastCompletionTokens: readNumber(contextRecord?.last_completion_tokens) ?? 0,
-      lastPromptTokens: readNumber(contextRecord?.last_prompt_tokens) ?? 0,
-      thresholdTokens: readNumber(contextRecord?.threshold_tokens) ?? 0,
-      usagePercent: readNumber(contextRecord?.usage_percent) ?? null,
-    },
-    snapshot: snapshotRecord
-      ? {
-          apiCallCount: readNumber(snapshotRecord.api_call_count),
-          apiDuration: readNumber(snapshotRecord.api_duration),
-          apiMode: readString(snapshotRecord.api_mode) || undefined,
-          approxInputTokens: readNumber(snapshotRecord.approx_input_tokens),
-          assistantContentChars: readNumber(snapshotRecord.assistant_content_chars),
-          assistantToolCallCount: readNumber(snapshotRecord.assistant_tool_call_count),
-          baseUrl: readString(snapshotRecord.base_url) || undefined,
-          capturedAt: readNumber(snapshotRecord.captured_at),
-          finishReason: readString(snapshotRecord.finish_reason) || undefined,
-          maxTokens: readNumber(snapshotRecord.max_tokens),
-          messageCount: readNumber(snapshotRecord.message_count),
-          model: readString(snapshotRecord.model) || undefined,
-          platform: readString(snapshotRecord.platform) || undefined,
-          provider: readString(snapshotRecord.provider) || undefined,
-          requestCharCount: readNumber(snapshotRecord.request_char_count),
-          responseModel: readString(snapshotRecord.response_model) || undefined,
-          sessionUsage: normalizeUsageStatsFromAny(
-            readRecord(snapshotRecord.session_usage),
-          ),
-          usage: normalizeUsageStatsFromAny(readRecord(snapshotRecord.usage)),
-        }
-      : null,
-    session: {
-      live: liveSessionRecord
-        ? {
-            apiCallCount: readNumber(liveSessionRecord.api_call_count),
-            cacheReadTokens: readNumber(liveSessionRecord.cache_read_tokens),
-            cacheWriteTokens: readNumber(liveSessionRecord.cache_write_tokens),
-            costSource: readString(liveSessionRecord.cost_source) || undefined,
-            costStatus: readString(liveSessionRecord.cost_status) || undefined,
-            endedAt: readNumber(liveSessionRecord.ended_at),
-            endReason: readNullableString(liveSessionRecord.end_reason),
-            estimatedCostUsd: readNumber(liveSessionRecord.estimated_cost_usd),
-            id: readString(liveSessionRecord.id) || undefined,
-            inputTokens: readNumber(liveSessionRecord.input_tokens),
-            messageCount: readNumber(liveSessionRecord.message_count),
-            model: readString(liveSessionRecord.model) || undefined,
-            outputTokens: readNumber(liveSessionRecord.output_tokens),
-            parentSessionId: readNullableString(
-              liveSessionRecord.parent_session_id,
-            ),
-            reasoningTokens: readNumber(liveSessionRecord.reasoning_tokens),
-            startedAt: readNumber(liveSessionRecord.started_at),
-            toolCallCount: readNumber(liveSessionRecord.tool_call_count),
-            totalTokens: readNumber(liveSessionRecord.total_tokens),
-          }
-        : null,
-      logical: logicalSessionRecord
-        ? {
-            inputTokens: readNumber(logicalSessionRecord.input_tokens),
-            outputTokens: readNumber(logicalSessionRecord.output_tokens),
-            rootSessionId: readString(logicalSessionRecord.root_session_id) || undefined,
-            segmentCount: readNumber(logicalSessionRecord.segment_count),
-            sessionIds: readStringArray(logicalSessionRecord.session_ids),
-            tipSessionId: readString(logicalSessionRecord.tip_session_id) || undefined,
-            totalTokens: readNumber(logicalSessionRecord.total_tokens),
-          }
-        : null,
-    },
+    contextWindow,
+    contextUsed,
+    contextUsagePct,
+    compressionCount: readNumber(ctxWindow?.compression_count) ?? readNumber(turnUsage?.compression_count) ?? null,
+    promptTokens: readNumber(turnUsage?.prompt_tokens),
+    cacheReadTokens: readNumber(turnUsage?.cache_read_tokens),
+    cacheWriteTokens: readNumber(turnUsage?.cache_write_tokens),
+    reasoningTokens: readNumber(turnUsage?.reasoning_tokens),
+    sessionInputTokens: readNumber(sessionTotal?.input_tokens),
+    sessionOutputTokens: readNumber(sessionTotal?.output_tokens),
+    sessionTotalTokens: readNumber(sessionTotal?.total_tokens),
+    sessionCacheReadTokens: readNumber(sessionTotal?.cache_read_tokens),
+    sessionCacheWriteTokens: readNumber(sessionTotal?.cache_write_tokens),
+    sessionReasoningTokens: readNumber(sessionTotal?.reasoning_tokens),
+    sessionApiCallCount: readNumber(sessionTotal?.api_call_count),
+    sessionEstimatedCostUsd: readNumber(sessionTotal?.estimated_cost_usd),
+    sessionModel: readString(sessionTotal?.model) || undefined,
   }
 }
 
-export async function fetchContextUsageByResponse(
-  dashboardBaseUrl: string,
-  apiKey: string,
-  responseId: string,
-): Promise<ContextUsageReport> {
-  const response = await requestProxyTarget(
-    dashboardBaseUrl,
-    apiKey,
-    `/api/plugins/context-usage/by-response/${encodeURIComponent(responseId)}`,
-    {
-      headers: {
-        Accept: 'application/json',
-      },
-    },
-    {
-      label: 'Dashboard',
-      missingBaseUrlMessage: '请先填写 Dashboard API 地址。',
-    },
-  )
+export type UploadFileResult = {
+  file_id: string
+  filename: string
+  path: string
+  size: number
+}
 
-  return normalizeContextUsageReport(await response.json())
+export async function uploadFileToWorkspace(
+  baseUrl: string,
+  apiKey: string,
+  file: File,
+  targetPath: string,
+  overwrite = false,
+): Promise<UploadFileResult> {
+  const formData = new FormData()
+  formData.append('file', file)
+  formData.append('target_path', targetPath)
+  formData.append('overwrite', overwrite ? 'true' : 'false')
+
+  const response = await requestHermes(baseUrl, apiKey, '/api/files', {
+    body: formData,
+    method: 'POST',
+  })
+
+  const json = (await response.json()) as Record<string, unknown>
+  return {
+    file_id: readString(json.file_id) || '',
+    filename: readString(json.filename) || file.name,
+    path: readString(json.path) || targetPath,
+    size: (typeof json.size === 'number' ? json.size : 0) as number,
+  }
+}
+
+export function buildFileDownloadUrl(
+  baseUrl: string,
+  apiKey: string,
+  path: string,
+  fileName: string,
+): string {
+  const normalizedBaseUrl = normalizeBaseUrl(baseUrl)
+  const params = new URLSearchParams()
+  if (path) params.set('path', path)
+  params.set('file_name', fileName)
+  const apiKeyRecord = normalizeApiKey(apiKey)
+  const auth = apiKeyRecord ? apiKeyRecord.authorizationValue : ''
+  return JSON.stringify({
+    proxyUrl: `${PROXY_PREFIX}/api/files?${params.toString()}`,
+    target: normalizedBaseUrl,
+    auth,
+  })
+}
+
+export async function downloadFile(
+  baseUrl: string,
+  apiKey: string,
+  path: string,
+  fileName: string,
+): Promise<void> {
+  const normalizedBaseUrl = normalizeBaseUrl(baseUrl)
+  const params = new URLSearchParams()
+  if (path) params.set('path', path)
+  params.set('file_name', fileName)
+
+  const headers = new Headers()
+  headers.set('x-hermes-target', normalizedBaseUrl)
+  const apiKeyRecord = normalizeApiKey(apiKey)
+  if (apiKeyRecord) {
+    headers.set('authorization', apiKeyRecord.authorizationValue)
+  }
+
+  const response = await fetch(`${PROXY_PREFIX}/api/files?${params.toString()}`, {
+    headers,
+  })
+
+  if (!response.ok) {
+    const text = await response.text().catch(() => '')
+    throw new Error(`下载失败: ${text || response.status}`)
+  }
+
+  const blob = await response.blob()
+  const url = URL.createObjectURL(blob)
+  const a = document.createElement('a')
+  a.href = url
+  a.download = fileName
+  document.body.appendChild(a)
+  a.click()
+  document.body.removeChild(a)
+  URL.revokeObjectURL(url)
 }
 
 function handleToolProgressChunk(
@@ -814,12 +868,14 @@ export async function streamHermesResponse(
     model: string
     previousResponseId?: string
     signal?: AbortSignal
+    instructions?: string
   },
   callbacks: StreamChatCallbacks,
 ): Promise<void> {
   const requestBody: Record<string, unknown> = {
     input: params.input,
     model: params.model,
+    store: true,
     stream: true,
   }
 
@@ -830,6 +886,10 @@ export async function streamHermesResponse(
     params.conversationHistory.length > 0
   ) {
     requestBody.conversation_history = params.conversationHistory
+  }
+
+  if (params.instructions) {
+    requestBody.instructions = params.instructions
   }
 
   const response = await requestHermes(baseUrl, apiKey, '/v1/responses', {

@@ -1,15 +1,20 @@
+import { FileText } from 'lucide-react'
 import { Streamdown } from 'streamdown'
 import type { ChatMessage, ToolCallItem, UsageStats } from '../types'
 import { ToolCallCard } from './tool-call-card'
 
 type MessageCardProps = {
   message: ChatMessage
+  onDownloadFile?: (fileName: string) => void
 }
+
+const FILE_TAG_REGEX = /\[file\]([^\]]+)\[\/file\]/g
 
 type AssistantInlineEntry = {
   content: string
   key: string
   tools: ToolCallItem[]
+  fileTags: string[]
 }
 
 function formatTime(value: number): string {
@@ -48,6 +53,13 @@ function buildAssistantInlineEntries(
     return left.createdAt - right.createdAt
   })
 
+  // Extract file tags from content
+  const fileTags: string[] = []
+  const contentWithoutFiles = content.replace(FILE_TAG_REGEX, (match, fileName) => {
+    fileTags.push(fileName)
+    return ''
+  })
+
   const entries: AssistantInlineEntry[] = []
   let cursor = 0
   let groupIndex = 0
@@ -56,7 +68,7 @@ function buildAssistantInlineEntries(
     const currentTool = sortedTools[groupIndex]
     const anchorOffset = Math.max(
       0,
-      Math.min(currentTool?.anchorOffset ?? content.length, content.length),
+      Math.min(currentTool?.anchorOffset ?? contentWithoutFiles.length, contentWithoutFiles.length),
     )
     const toolsAtOffset: ToolCallItem[] = []
 
@@ -64,7 +76,7 @@ function buildAssistantInlineEntries(
       const nextTool = sortedTools[groupIndex]
       const nextOffset = Math.max(
         0,
-        Math.min(nextTool?.anchorOffset ?? content.length, content.length),
+        Math.min(nextTool?.anchorOffset ?? contentWithoutFiles.length, contentWithoutFiles.length),
       )
 
       if (nextOffset !== anchorOffset) {
@@ -78,25 +90,32 @@ function buildAssistantInlineEntries(
     }
 
     entries.push({
-      content: content.slice(cursor, anchorOffset),
+      content: contentWithoutFiles.slice(cursor, anchorOffset),
       key: `entry-${cursor}-${anchorOffset}-${groupIndex}`,
       tools: toolsAtOffset,
+      fileTags: [],
     })
     cursor = anchorOffset
   }
 
   entries.push({
-    content: content.slice(cursor),
-    key: `tail-${cursor}-${content.length}`,
+    content: contentWithoutFiles.slice(cursor),
+    key: `tail-${cursor}-${contentWithoutFiles.length}`,
     tools: [],
+    fileTags: [],
   })
 
+  // Attach file tags to the first entry that has content
+  if (fileTags.length > 0 && entries.length > 0) {
+    entries[0] = { ...entries[0], fileTags }
+  }
+
   return entries.filter(
-    (entry) => entry.content.trim().length > 0 || entry.tools.length > 0,
+    (entry) => entry.content.trim().length > 0 || entry.tools.length > 0 || entry.fileTags.length > 0,
   )
 }
 
-function renderAssistantContent(message: ChatMessage) {
+function renderAssistantContent(message: ChatMessage, onDownloadFile?: (fileName: string) => void) {
   const inlineEntries = buildAssistantInlineEntries(
     message.content,
     message.toolCalls,
@@ -134,6 +153,23 @@ function renderAssistantContent(message: ChatMessage) {
             </div>
           ) : null}
 
+          {entry.fileTags.length > 0 ? (
+            <div className="file-tag-list">
+              {entry.fileTags.map((fileName) => (
+                <button
+                  className="file-tag-button"
+                  key={`file-${fileName}`}
+                  onClick={() => onDownloadFile?.(fileName)}
+                  type="button"
+                  title={`下载文件: ${fileName}`}
+                >
+                  <FileText size={14} />
+                  <span>{fileName}</span>
+                </button>
+              ))}
+            </div>
+          ) : null}
+
           {entry.tools.length > 0 ? (
             <div className="tool-call-list inline-tool-call-list">
               {entry.tools.map((tool) => (
@@ -147,7 +183,7 @@ function renderAssistantContent(message: ChatMessage) {
   )
 }
 
-export function MessageCard({ message }: MessageCardProps) {
+export function MessageCard({ message, onDownloadFile }: MessageCardProps) {
   const isAssistant = message.role === 'assistant'
 
   return (
@@ -174,7 +210,7 @@ export function MessageCard({ message }: MessageCardProps) {
         ) : null}
 
         {isAssistant ? (
-          renderAssistantContent(message)
+          renderAssistantContent(message, onDownloadFile)
         ) : (
           <div className="user-message-bubble">
             <div className="user-plain-text">{message.content}</div>

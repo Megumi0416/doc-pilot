@@ -4,6 +4,8 @@ import {
   Bot,
   CheckCircle2,
   ChevronDown,
+  FileText,
+  FolderOpen,
   KeyRound,
   Menu,
   MessageSquarePlus,
@@ -26,11 +28,13 @@ import { ContextUsageDialog } from './components/context-usage-dialog'
 import { MessageCard } from './components/message-card'
 import {
   checkHermesHealth,
-  fetchContextUsageByResponse,
+  downloadFile,
+  fetchContextWindowInfo,
   fetchHermesModels,
   normalizeBaseUrl,
   streamHermesChat,
   streamHermesResponse,
+  uploadFileToWorkspace,
   type ToolCallDelta,
   type ToolProgressEvent,
 } from './lib/hermes'
@@ -38,17 +42,17 @@ import type {
   ApiMode,
   ChatConversation,
   ChatMessage,
-  ContextUsageStatus,
   HealthStatus,
   ModelOption,
   PersistedState,
   ToolCallItem,
+  UploadedFile,
   UsageStats,
 } from './types'
 
 const STORAGE_KEY = 'hermes-chat-ui:v1'
 const DEFAULT_BASE_URL = 'http://127.0.0.1:7891'
-const DEFAULT_DASHBOARD_BASE_URL = 'http://127.0.0.1:9119'
+const DEFAULT_WORKSPACE_PATH = '/opt/workspace'
 const QUICK_PROMPTS = ['生成照片请求', '流式 Markdown 组件库', '网络搜索原理解析']
 
 function createUuidFallback(): string {
@@ -117,100 +121,14 @@ function formatUsagePercent(value: number | null): string {
   return `${value.toFixed(value >= 10 ? 1 : 2)}%`
 }
 
-type ContextIndicatorSource = {
-  displayMessage: ChatMessage | null
-  inherited: boolean
-  latestLookupMessage: ChatMessage | null
-  latestResolvedMessage: ChatMessage | null
-}
-
-function getLatestResponseLookupMessage(messages: ChatMessage[]): ChatMessage | null {
-  for (let index = messages.length - 1; index >= 0; index -= 1) {
-    const message = messages[index]
-    if (
-      message?.role === 'assistant' &&
-      (message.responseId ||
-        message.contextUsage ||
-        message.contextUsageStatus === 'loading' ||
-        message.contextUsageError)
-    ) {
-      return message
+function getLatestContextMessage(messages: ChatMessage[]): ChatMessage | null {
+  for (let i = messages.length - 1; i >= 0; i -= 1) {
+    const msg = messages[i]
+    if (msg?.role === 'assistant' && msg.usage?.contextWindow != null) {
+      return msg
     }
   }
-
   return null
-}
-
-function getLatestResolvedContextMessage(messages: ChatMessage[]): ChatMessage | null {
-  for (let index = messages.length - 1; index >= 0; index -= 1) {
-    const message = messages[index]
-    if (message?.role === 'assistant' && message.contextUsage) {
-      return message
-    }
-  }
-
-  return null
-}
-
-function getContextIndicatorSource(messages: ChatMessage[]): ContextIndicatorSource {
-  const latestLookupMessage = getLatestResponseLookupMessage(messages)
-  const latestResolvedMessage = getLatestResolvedContextMessage(messages)
-
-  if (
-    latestLookupMessage &&
-    !latestLookupMessage.contextUsage &&
-    latestResolvedMessage &&
-    latestResolvedMessage.id !== latestLookupMessage.id
-  ) {
-    return {
-      displayMessage: latestResolvedMessage,
-      inherited: true,
-      latestLookupMessage,
-      latestResolvedMessage,
-    }
-  }
-
-  return {
-    displayMessage: latestLookupMessage ?? latestResolvedMessage,
-    inherited: false,
-    latestLookupMessage,
-    latestResolvedMessage,
-  }
-}
-
-function findConversationContextTarget(
-  conversation: ChatConversation | undefined,
-): { assistantMessageId: string; responseId: string } | null {
-  if (!conversation?.latestResponseId) {
-    return null
-  }
-
-  const responseId = conversation.latestResponseId
-  const exactMatch = [...conversation.messages]
-    .reverse()
-    .find(
-      (message) => message.role === 'assistant' && message.responseId === responseId,
-    )
-
-  if (exactMatch) {
-    return {
-      assistantMessageId: exactMatch.id,
-      responseId,
-    }
-  }
-
-  const latestAssistantMessage = [...conversation.messages]
-    .reverse()
-    .find((message) => message.role === 'assistant')
-
-  if (!latestAssistantMessage) {
-    return null
-  }
-
-  return {
-    assistantMessageId: latestAssistantMessage.id,
-    responseId,
-  }
 }
 
 function sanitizeConversations(value: unknown): ChatConversation[] {
@@ -261,10 +179,10 @@ function getBlankState(): PersistedState {
     apiKey: '',
     apiMode: 'chat_completions',
     conversations: [conversation],
-    dashboardApiKey: '',
-    dashboardBaseUrl: DEFAULT_DASHBOARD_BASE_URL,
     draftModel: '',
     messages: [],
+    systemPrompt: '',
+    workspacePath: DEFAULT_WORKSPACE_PATH,
   }
 }
 
@@ -304,15 +222,13 @@ function getInitialState(): PersistedState {
           : DEFAULT_BASE_URL,
       apiKey: typeof parsed.apiKey === 'string' ? parsed.apiKey : '',
       conversations: nextConversations,
-      dashboardApiKey:
-        typeof parsed.dashboardApiKey === 'string' ? parsed.dashboardApiKey : '',
-      dashboardBaseUrl:
-        typeof parsed.dashboardBaseUrl === 'string' &&
-        parsed.dashboardBaseUrl.trim()
-          ? parsed.dashboardBaseUrl
-          : DEFAULT_DASHBOARD_BASE_URL,
       draftModel: typeof parsed.draftModel === 'string' ? parsed.draftModel : '',
       messages: legacyMessages,
+      systemPrompt: typeof parsed.systemPrompt === 'string' ? parsed.systemPrompt : '',
+      workspacePath:
+        typeof parsed.workspacePath === 'string' && parsed.workspacePath.trim()
+          ? parsed.workspacePath
+          : DEFAULT_WORKSPACE_PATH,
     }
   } catch {
     return getBlankState()
@@ -464,12 +380,6 @@ export default function App() {
   const initialState = useMemo(getInitialState, [])
   const [apiBaseUrl, setApiBaseUrl] = useState(initialState.apiBaseUrl)
   const [apiKey, setApiKey] = useState(initialState.apiKey)
-  const [dashboardBaseUrl, setDashboardBaseUrl] = useState(
-    initialState.dashboardBaseUrl ?? DEFAULT_DASHBOARD_BASE_URL,
-  )
-  const [dashboardApiKey, setDashboardApiKey] = useState(
-    initialState.dashboardApiKey ?? '',
-  )
   const [apiMode, setApiMode] = useState<ApiMode>(
     initialState.apiMode ?? 'chat_completions',
   )
@@ -494,9 +404,14 @@ export default function App() {
     state: 'idle',
   })
   const [bannerMessage, setBannerMessage] = useState('')
+  const [systemPrompt, setSystemPrompt] = useState(initialState.systemPrompt ?? '')
+  const [workspacePath, setWorkspacePath] = useState(
+    initialState.workspacePath ?? DEFAULT_WORKSPACE_PATH,
+  )
+  const [pendingFiles, setPendingFiles] = useState<UploadedFile[]>([])
+  const [uploadingFiles, setUploadingFiles] = useState<Set<string>>(new Set())
   const abortRef = useRef<AbortController | null>(null)
   const bottomRef = useRef<HTMLDivElement | null>(null)
-  const contextUsageRequestsRef = useRef(new Set<string>())
   const formRef = useRef<HTMLFormElement | null>(null)
   const textareaRef = useRef<HTMLTextAreaElement | null>(null)
 
@@ -512,10 +427,6 @@ export default function App() {
   const normalizedBaseUrl = useMemo(
     () => safeNormalizeBaseUrl(apiBaseUrl),
     [apiBaseUrl],
-  )
-  const normalizedDashboardBaseUrl = useMemo(
-    () => safeNormalizeBaseUrl(dashboardBaseUrl),
-    [dashboardBaseUrl],
   )
   const selectedModel = draftModel.trim()
   const canSubmit = Boolean(input.trim()) && Boolean(selectedModel) && !isStreaming
@@ -540,72 +451,29 @@ export default function App() {
       return haystack.includes(needle)
     })
   }, [conversations, searchTerm])
-  const contextIndicatorSource = useMemo(
-    () => getContextIndicatorSource(messages),
+  const latestContextMessage = useMemo(
+    () => getLatestContextMessage(messages),
     [messages],
   )
-  const latestResolvedContextMessage = contextIndicatorSource.latestResolvedMessage
   const contextIndicator = useMemo(() => {
-    const message = contextIndicatorSource.displayMessage
-    const pendingLookupMessage =
-      contextIndicatorSource.inherited
-        ? contextIndicatorSource.latestLookupMessage
-        : null
-    const report = message?.contextUsage ?? null
-    const context = report?.context
-    const contextLength = context?.contextLength ?? 0
-    const usedTokens = context?.lastPromptTokens ?? 0
-    const compressionCount = context?.compressionCount ?? 0
-    const usagePercent =
-      context?.usagePercent ??
-      (contextLength > 0 ? (usedTokens / contextLength) * 100 : null)
-    const showIndicator =
-      apiMode === 'responses' ||
-      Boolean(
-        message?.contextUsage ||
-          pendingLookupMessage ||
-          message?.contextUsageStatus === 'loading' ||
-          message?.contextUsageError,
-      )
+    const message = latestContextMessage
+    const usage = message?.usage
 
-    let status: ContextUsageStatus = pendingLookupMessage
-      ? 'ready'
-      : (message?.contextUsageStatus ?? 'idle')
+    // Get context window info from usage (returned by /v1/responses)
+    const contextLength = usage?.contextWindow ?? 0
+    const usedTokens = usage?.contextUsed ?? usage?.promptTokens ?? 0
+    const usagePercent = usage?.contextUsagePct ?? null
+    const compressionCount = usage?.compressionCount ?? 0
+
+    const showIndicator = apiMode === 'responses' && (usage?.contextWindow != null)
+
+    let status: 'idle' | 'ready' = 'idle'
     let label = '--'
     let summary = '完成一次 /v1/responses 对话后，这里会显示上下文占用。'
     let detail = '悬浮查看当前占用和总上下文长度，点击查看模型用量明细。'
     let interactive = false
 
-    if (pendingLookupMessage && report && contextLength > 0) {
-      label =
-        usagePercent === null
-          ? 'ctx'
-          : usagePercent >= 100
-            ? '99+'
-            : `${Math.max(0, Math.round(usagePercent))}`
-      summary = `${formatCompactNumber(usedTokens)} / ${formatCompactNumber(
-        contextLength,
-      )} tokens`
-      detail =
-        pendingLookupMessage.contextUsageStatus === 'error'
-          ? `沿用上一轮数据，最新查询失败：${
-              pendingLookupMessage.contextUsageError || '请检查 Dashboard API 配置'
-            }`
-          : pendingLookupMessage.responseId
-            ? `沿用上一轮数据，当前回复完成后将按 ${pendingLookupMessage.responseId} 自动刷新`
-            : '沿用上一轮数据，等待本轮回复结束后自动刷新'
-      interactive = true
-    } else if (status === 'loading') {
-      label = '...'
-      summary = '正在查询 Dashboard API...'
-      detail = message?.responseId
-        ? `按 response.id ${message.responseId} 获取上下文详情`
-        : '等待返回 response.id'
-    } else if (status === 'error') {
-      label = '!'
-      summary = '上下文查询失败'
-      detail = message?.contextUsageError || '请检查 Dashboard API 地址或密钥。'
-    } else if (report && contextLength > 0) {
+    if (usage?.contextWindow != null && usage.contextWindow > 0) {
       status = 'ready'
       label =
         usagePercent === null
@@ -616,11 +484,8 @@ export default function App() {
       summary = `${formatCompactNumber(usedTokens)} / ${formatCompactNumber(
         contextLength,
       )} tokens`
-      detail = `${formatUsagePercent(usagePercent)} · 压缩 ${compressionCount} 次`
+      detail = `${formatUsagePercent(usagePercent ?? 0)} · 压缩 ${compressionCount} 次`
       interactive = true
-    } else if (report) {
-      summary = 'Dashboard 已返回，但当前没有可用上下文快照。'
-      detail = '通常表示插件 hook 尚未启用，或当前 session 还没有写入 snapshot。'
     } else if (apiMode !== 'responses') {
       summary = '当前是 /v1/chat/completions 模式。'
       detail = '切换到 /v1/responses 后，会按每轮 response.id 自动查询。'
@@ -640,7 +505,7 @@ export default function App() {
       style,
       summary,
     }
-  }, [apiMode, contextIndicatorSource])
+  }, [apiMode, latestContextMessage])
 
   useEffect(() => {
     window.localStorage.setItem(
@@ -651,10 +516,10 @@ export default function App() {
         apiBaseUrl,
         apiKey,
         conversations,
-        dashboardApiKey,
-        dashboardBaseUrl,
         draftModel,
         messages,
+        systemPrompt,
+        workspacePath,
       }),
     )
   }, [
@@ -663,10 +528,10 @@ export default function App() {
     apiBaseUrl,
     apiKey,
     conversations,
-    dashboardApiKey,
-    dashboardBaseUrl,
     draftModel,
     messages,
+    systemPrompt,
+    workspacePath,
   ])
 
   useEffect(() => {
@@ -691,41 +556,14 @@ export default function App() {
   }, [usageDialogOpen])
 
   useEffect(() => {
-    if (usageDialogOpen && !latestResolvedContextMessage?.contextUsage) {
+    const usage = latestContextMessage?.usage
+    const hasData =
+      (usage?.contextWindow != null && usage.contextWindow > 0) ||
+      usage?.sessionTotalTokens != null
+    if (usageDialogOpen && !hasData) {
       setUsageDialogOpen(false)
     }
-  }, [latestResolvedContextMessage, usageDialogOpen])
-
-  useEffect(() => {
-    if (apiMode !== 'responses') {
-      return
-    }
-
-    const target = findConversationContextTarget(activeConversation)
-    if (!activeConversation?.id || !target) {
-      return
-    }
-
-    const targetMessage = activeConversation.messages.find(
-      (message) => message.id === target.assistantMessageId,
-    )
-
-    if (
-      !targetMessage ||
-      targetMessage.streaming ||
-      targetMessage.contextUsage ||
-      targetMessage.contextUsageStatus === 'loading' ||
-      targetMessage.contextUsageStatus === 'error'
-    ) {
-      return
-    }
-
-    void loadContextUsageForResponse(
-      activeConversation.id,
-      target.assistantMessageId,
-      target.responseId,
-    )
-  }, [activeConversation, apiMode])
+  }, [latestContextMessage, usageDialogOpen])
 
   useEffect(() => {
     const textarea = textareaRef.current
@@ -770,58 +608,6 @@ export default function App() {
         }
       }),
     )
-  }
-
-  async function loadContextUsageForResponse(
-    conversationId: string,
-    assistantMessageId: string,
-    responseId: string,
-  ) {
-    const requestKey = `${conversationId}:${assistantMessageId}:${responseId}`
-    if (contextUsageRequestsRef.current.has(requestKey)) {
-      return
-    }
-
-    contextUsageRequestsRef.current.add(requestKey)
-    updateConversationMessages(conversationId, (currentMessages) =>
-      withUpdatedMessage(currentMessages, assistantMessageId, (message) => ({
-        ...message,
-        contextUsageError: undefined,
-        contextUsageStatus: 'loading',
-        responseId,
-      })),
-    )
-
-    try {
-      const report = await fetchContextUsageByResponse(
-        dashboardBaseUrl,
-        dashboardApiKey,
-        responseId,
-      )
-
-      updateConversationMessages(conversationId, (currentMessages) =>
-        withUpdatedMessage(currentMessages, assistantMessageId, (message) => ({
-          ...message,
-          contextUsage: report,
-          contextUsageError: undefined,
-          contextUsageStatus: 'ready',
-          responseId,
-          usage: report.response?.usage ?? message.usage,
-        })),
-      )
-    } catch (error) {
-      updateConversationMessages(conversationId, (currentMessages) =>
-        withUpdatedMessage(currentMessages, assistantMessageId, (message) => ({
-          ...message,
-          contextUsageError:
-            error instanceof Error ? error.message : '上下文查询失败',
-          contextUsageStatus: 'error',
-          responseId,
-        })),
-      )
-    } finally {
-      contextUsageRequestsRef.current.delete(requestKey)
-    }
   }
 
   async function runHealthCheck() {
@@ -921,6 +707,50 @@ export default function App() {
     setIsStreaming(false)
   }
 
+  function getConversationWorkspacePath(): string {
+    const convWsPath = activeConversation?.workspacePath
+    if (convWsPath) return convWsPath
+    return `${workspacePath}/${activeConversation?.id ?? 'default'}`
+  }
+
+  async function handleFileUpload(file: File) {
+    const fileId = createId('upload')
+    setUploadingFiles((prev) => new Set(prev).add(fileId))
+    try {
+      const targetPath = getConversationWorkspacePath()
+      const result = await uploadFileToWorkspace(
+        apiBaseUrl,
+        apiKey,
+        file,
+        targetPath,
+        true,
+      )
+      setPendingFiles((prev) => [
+        ...prev,
+        {
+          id: createId('file'),
+          name: result.filename,
+          serverPath: result.path,
+          size: result.size,
+        },
+      ])
+    } catch (error) {
+      setBannerMessage(
+        `文件上传失败: ${error instanceof Error ? error.message : '未知错误'}`,
+      )
+    } finally {
+      setUploadingFiles((prev) => {
+        const next = new Set(prev)
+        next.delete(fileId)
+        return next
+      })
+    }
+  }
+
+  function removePendingFile(fileId: string) {
+    setPendingFiles((prev) => prev.filter((f) => f.id !== fileId))
+  }
+
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const content = input.trim()
@@ -944,8 +774,19 @@ export default function App() {
     setBannerMessage('')
     setActiveConversationId(conversationId)
 
+    // Build user content: prepend file info if files are pending
+    let userContent = content
+    const filesToInclude = pendingFiles.length > 0 ? [...pendingFiles] : []
+    if (filesToInclude.length > 0) {
+      const targetPath = getConversationWorkspacePath()
+      const fileLines = filesToInclude
+        .map((f) => `用户已上传文件${f.name}至${f.serverPath || targetPath}目录`)
+        .join('\n')
+      userContent = `${fileLines}\n${content}`
+    }
+
     const userMessage: ChatMessage = {
-      content,
+      content: userContent,
       createdAt: Date.now(),
       id: createId('user'),
       role: 'user',
@@ -955,7 +796,6 @@ export default function App() {
     const assistantMessageId = createId('assistant')
     const assistantMessage: ChatMessage = {
       content: '',
-      contextUsageStatus: apiMode === 'responses' ? 'idle' : undefined,
       createdAt: Date.now(),
       id: assistantMessageId,
       model: selectedModel,
@@ -1002,6 +842,7 @@ export default function App() {
       )
     })
     setInput('')
+    setPendingFiles([])
     setIsStreaming(true)
     window.requestAnimationFrame(() => textareaRef.current?.focus())
 
@@ -1113,6 +954,7 @@ export default function App() {
             model: selectedModel,
             previousResponseId,
             signal: abortController.signal,
+            instructions: systemPrompt.trim() || undefined,
           },
           callbacks,
         )
@@ -1148,12 +990,23 @@ export default function App() {
       )
 
       if (apiMode === 'responses' && resolvedResponseId) {
-        void loadContextUsageForResponse(
-          conversationId,
-          assistantMessageId,
-          resolvedResponseId,
-        )
+        void fetchContextWindowInfo(apiBaseUrl, apiKey, resolvedResponseId)
+          .then((ctx) => {
+            if (!ctx) return
+            updateConversationMessages(conversationId, (currentMessages) =>
+              withUpdatedMessage(currentMessages, assistantMessageId, (message) => ({
+                ...message,
+                usage: message.usage
+                  ? { ...message.usage, ...ctx }
+                  : { promptTokens: 0, completionTokens: 0, totalTokens: 0, ...ctx },
+              })),
+            )
+          })
+          .catch(() => {
+            // context endpoint is optional, don't fail the turn
+          })
       }
+
     } catch (error) {
       const wasAborted = abortController.signal.aborted
       updateConversationMessages(conversationId, (currentMessages) =>
@@ -1182,14 +1035,64 @@ export default function App() {
     }
   }
 
+  function handleDrop(event: React.DragEvent) {
+    event.preventDefault()
+    event.stopPropagation()
+    const files = Array.from(event.dataTransfer.files)
+    for (const file of files) {
+      void handleFileUpload(file)
+    }
+  }
+
+  function handleDragOver(event: React.DragEvent) {
+    event.preventDefault()
+    event.stopPropagation()
+  }
+
+  function handleFileSelect(event: React.ChangeEvent<HTMLInputElement>) {
+    const files = event.target.files
+    if (!files) return
+    for (const file of Array.from(files)) {
+      void handleFileUpload(file)
+    }
+    event.target.value = ''
+  }
+
   function renderComposer(placement: 'center' | 'dock') {
+    const hasPendingFiles = pendingFiles.length > 0 || uploadingFiles.size > 0
     return (
       <form
         className={`composer composer-${placement}`}
         onSubmit={handleSubmit}
         ref={formRef}
+        onDrop={handleDrop}
+        onDragOver={handleDragOver}
       >
         <div className="composer-shell">
+          {hasPendingFiles ? (
+            <div className="pending-files-row">
+              {pendingFiles.map((file) => (
+                <span className="pending-file-chip" key={file.id}>
+                  <FileText size={14} />
+                  <span className="pending-file-name">{file.name}</span>
+                  <button
+                    className="pending-file-remove"
+                    onClick={() => removePendingFile(file.id)}
+                    type="button"
+                  >
+                    <X size={12} />
+                  </button>
+                </span>
+              ))}
+              {Array.from(uploadingFiles).map((fileId) => (
+                <span className="pending-file-chip uploading" key={fileId}>
+                  <RefreshCw size={14} />
+                  <span>上传中...</span>
+                </span>
+              ))}
+            </div>
+          ) : null}
+
           <textarea
             aria-label="Message Hermes"
             className="composer-input"
@@ -1208,13 +1111,19 @@ export default function App() {
 
           <div className="composer-footer">
             <div className="composer-tools">
-              <button
-                aria-label="Add context"
+              <label
+                aria-label="上传文件"
                 className="icon-button composer-tool-button"
-                type="button"
+                title="上传文件到工作目录"
               >
                 <Plus size={18} />
-              </button>
+                <input
+                  className="file-upload-hidden"
+                  multiple
+                  onChange={handleFileSelect}
+                  type="file"
+                />
+              </label>
               <label className="composer-model">
                 <Sparkles size={16} />
                 <select
@@ -1401,27 +1310,25 @@ export default function App() {
 
               <label className="settings-field">
                 <span>
-                  <Server size={14} />
-                  Dashboard API
+                  <Sparkles size={14} />
+                  系统提示词
                 </span>
                 <input
-                  onChange={(event) => setDashboardBaseUrl(event.target.value)}
-                  placeholder="http://127.0.0.1:9119"
-                  value={dashboardBaseUrl}
+                  onChange={(event) => setSystemPrompt(event.target.value)}
+                  placeholder="例如：你是一个有用的助手..."
+                  value={systemPrompt}
                 />
               </label>
 
               <label className="settings-field">
                 <span>
-                  <KeyRound size={14} />
-                  Dashboard Key
+                  <FolderOpen size={14} />
+                  工作目录
                 </span>
                 <input
-                  autoComplete="off"
-                  onChange={(event) => setDashboardApiKey(event.target.value)}
-                  placeholder="直接填 token，会自动拼接 Bearer"
-                  type="password"
-                  value={dashboardApiKey}
+                  onChange={(event) => setWorkspacePath(event.target.value)}
+                  placeholder="/opt/workspace"
+                  value={workspacePath}
                 />
               </label>
 
@@ -1472,7 +1379,6 @@ export default function App() {
 
               <div className="settings-note-stack">
                 <p className="settings-note">{`Hermes: ${normalizedBaseUrl}`}</p>
-                <p className="settings-note">{`Dashboard: ${normalizedDashboardBaseUrl}`}</p>
               </div>
             </div>
           </details>
@@ -1547,7 +1453,18 @@ export default function App() {
             <section className="message-stage">
               <div className="message-list">
                 {messages.map((message) => (
-                  <MessageCard key={message.id} message={message} />
+                  <MessageCard
+                    key={message.id}
+                    message={message}
+                    onDownloadFile={(fileName) => {
+                      void downloadFile(
+                        apiBaseUrl,
+                        apiKey,
+                        workspacePath,
+                        fileName,
+                      )
+                    }}
+                  />
                 ))}
                 <div ref={bottomRef} />
               </div>
@@ -1581,7 +1498,7 @@ export default function App() {
       </main>
 
       <ContextUsageDialog
-        message={latestResolvedContextMessage}
+        message={latestContextMessage}
         onClose={() => setUsageDialogOpen(false)}
         open={usageDialogOpen}
       />
