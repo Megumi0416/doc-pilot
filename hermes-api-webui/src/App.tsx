@@ -53,6 +53,7 @@ import type {
 const STORAGE_KEY = 'hermes-chat-ui:v1'
 const DEFAULT_BASE_URL = 'http://127.0.0.1:7891'
 const DEFAULT_WORKSPACE_PATH = '/opt/workspace'
+const HERMES_MODEL = 'hermes-agent'
 const QUICK_PROMPTS = ['生成照片请求', '流式 Markdown 组件库', '网络搜索原理解析']
 
 function createUuidFallback(): string {
@@ -179,7 +180,7 @@ function getBlankState(): PersistedState {
     apiKey: '',
     apiMode: 'chat_completions',
     conversations: [conversation],
-    draftModel: '',
+    draftModel: HERMES_MODEL,
     messages: [],
     systemPrompt: '',
     workspacePath: DEFAULT_WORKSPACE_PATH,
@@ -222,7 +223,9 @@ function getInitialState(): PersistedState {
           : DEFAULT_BASE_URL,
       apiKey: typeof parsed.apiKey === 'string' ? parsed.apiKey : '',
       conversations: nextConversations,
-      draftModel: typeof parsed.draftModel === 'string' ? parsed.draftModel : '',
+      draftModel: typeof parsed.draftModel === 'string' && parsed.draftModel.trim()
+        ? parsed.draftModel
+        : HERMES_MODEL,
       messages: legacyMessages,
       systemPrompt: typeof parsed.systemPrompt === 'string' ? parsed.systemPrompt : '',
       workspacePath:
@@ -429,7 +432,7 @@ export default function App() {
     [apiBaseUrl],
   )
   const selectedModel = draftModel.trim()
-  const canSubmit = Boolean(input.trim()) && Boolean(selectedModel) && !isStreaming
+  const canSubmit = Boolean(input.trim()) && !isStreaming
   const StatusIcon = statusIcon(health)
   const filteredConversations = useMemo(() => {
     const needle = searchTerm.trim().toLowerCase()
@@ -640,9 +643,6 @@ export default function App() {
     try {
       const nextModels = await fetchHermesModels(apiBaseUrl, apiKey)
       setModels(nextModels)
-      if (!selectedModel && nextModels[0]) {
-        setDraftModel(nextModels[0].id)
-      }
     } catch (error) {
       setModels([])
       setModelsError(error instanceof Error ? error.message : '模型拉取失败')
@@ -759,11 +759,6 @@ export default function App() {
       return
     }
 
-    if (!selectedModel) {
-      setBannerMessage('请先选择或填写一个模型。')
-      return
-    }
-
     const conversation = activeConversation ?? createConversation()
     const conversationId = conversation.id
     const currentMessages = conversation.messages
@@ -798,7 +793,7 @@ export default function App() {
       content: '',
       createdAt: Date.now(),
       id: assistantMessageId,
-      model: selectedModel,
+      model: HERMES_MODEL,
       reasoning: '',
       role: 'assistant',
       streaming: true,
@@ -816,7 +811,7 @@ export default function App() {
                 ? conversation.latestResponseId
                 : undefined,
             messages: nextMessages,
-            model: selectedModel,
+            model: HERMES_MODEL,
             title: deriveConversationTitle(nextMessages),
             updatedAt: Date.now(),
           },
@@ -831,7 +826,7 @@ export default function App() {
               latestResponseId:
                 apiMode === 'responses' ? item.latestResponseId : undefined,
               messages: nextMessages,
-              model: selectedModel,
+              model: HERMES_MODEL,
               title:
                 item.messages.length === 0
                   ? deriveConversationTitle(nextMessages)
@@ -950,8 +945,8 @@ export default function App() {
           apiKey,
           {
             conversationHistory: fallbackConversationHistory,
-            input: content,
-            model: selectedModel,
+            input: userContent,
+            model: HERMES_MODEL,
             previousResponseId,
             signal: abortController.signal,
             instructions: systemPrompt.trim() || undefined,
@@ -969,7 +964,7 @@ export default function App() {
                 content: message.content,
                 role: message.role,
               })),
-            model: selectedModel,
+            model: HERMES_MODEL,
             signal: abortController.signal,
           },
           callbacks,

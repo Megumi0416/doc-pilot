@@ -13,8 +13,8 @@ const FILE_TAG_REGEX = /\[file\]([^\]]+)\[\/file\]/g
 type AssistantInlineEntry = {
   content: string
   key: string
+  fileName?: string // file tag 内联下载
   tools: ToolCallItem[]
-  fileTags: string[]
 }
 
 function formatTime(value: number): string {
@@ -38,84 +38,81 @@ function renderUsageStats(usage: UsageStats) {
   )
 }
 
+type SplitPoint =
+  | { kind: 'file-start'; pos: number; fileName: string; endPos: number }
+  | { kind: 'tool'; pos: number; tools: ToolCallItem[] }
+
 function buildAssistantInlineEntries(
   content: string,
   toolCalls: ToolCallItem[],
 ): AssistantInlineEntry[] {
-  if (!content && toolCalls.length === 0) {
-    return []
+  if (!content && toolCalls.length === 0) return []
+
+  // Collect file tag positions
+  const fileTags: Array<{ pos: number; fileName: string; endPos: number }> = []
+  FILE_TAG_REGEX.lastIndex = 0
+  let m: RegExpExecArray | null
+  while ((m = FILE_TAG_REGEX.exec(content)) !== null) {
+    fileTags.push({ pos: m.index, fileName: m[1]!, endPos: m.index + m[0].length })
   }
 
-  const sortedTools = [...toolCalls].sort((left, right) => {
-    const leftOffset = left.anchorOffset ?? content.length
-    const rightOffset = right.anchorOffset ?? content.length
-    if (leftOffset !== rightOffset) return leftOffset - rightOffset
-    return left.createdAt - right.createdAt
-  })
+  // Group tool calls by anchor offset
+  const toolMap = new Map<number, ToolCallItem[]>()
+  for (const tool of toolCalls) {
+    const offset = Math.max(0, Math.min(tool.anchorOffset ?? content.length, content.length))
+    const list = toolMap.get(offset)
+    if (list) {
+      list.push(tool)
+    } else {
+      toolMap.set(offset, [tool])
+    }
+  }
 
-  // Extract file tags from content
-  const fileTags: string[] = []
-  const contentWithoutFiles = content.replace(FILE_TAG_REGEX, (match, fileName) => {
-    fileTags.push(fileName)
-    return ''
-  })
+  // Merge into sorted split points
+  const points: SplitPoint[] = []
+  for (const ft of fileTags) {
+    points.push({ kind: 'file-start', pos: ft.pos, fileName: ft.fileName, endPos: ft.endPos })
+  }
+  for (const [pos, tools] of toolMap) {
+    points.push({ kind: 'tool', pos, tools })
+  }
+  points.sort((a, b) => a.pos - b.pos)
 
   const entries: AssistantInlineEntry[] = []
   let cursor = 0
-  let groupIndex = 0
 
-  while (groupIndex < sortedTools.length) {
-    const currentTool = sortedTools[groupIndex]
-    const anchorOffset = Math.max(
-      0,
-      Math.min(currentTool?.anchorOffset ?? contentWithoutFiles.length, contentWithoutFiles.length),
-    )
-    const toolsAtOffset: ToolCallItem[] = []
-
-    while (groupIndex < sortedTools.length) {
-      const nextTool = sortedTools[groupIndex]
-      const nextOffset = Math.max(
-        0,
-        Math.min(nextTool?.anchorOffset ?? contentWithoutFiles.length, contentWithoutFiles.length),
-      )
-
-      if (nextOffset !== anchorOffset) {
-        break
-      }
-
-      if (nextTool) {
-        toolsAtOffset.push(nextTool)
-      }
-      groupIndex += 1
+  for (const pt of points) {
+    // Content before this split point
+    const text = content.slice(cursor, pt.pos)
+    if (text.trim().length > 0) {
+      entries.push({ content: text, key: `txt-${cursor}`, tools: [] })
     }
 
-    entries.push({
-      content: contentWithoutFiles.slice(cursor, anchorOffset),
-      key: `entry-${cursor}-${anchorOffset}-${groupIndex}`,
-      tools: toolsAtOffset,
-      fileTags: [],
-    })
-    cursor = anchorOffset
+    if (pt.kind === 'file-start') {
+      entries.push({ content: '', key: `file-${pt.pos}`, tools: [], fileName: pt.fileName })
+      cursor = pt.endPos
+    } else {
+      entries.push({ content: '', key: `tool-${pt.pos}`, tools: pt.tools })
+      cursor = pt.pos
+    }
   }
 
-  entries.push({
-    content: contentWithoutFiles.slice(cursor),
-    key: `tail-${cursor}-${contentWithoutFiles.length}`,
-    tools: [],
-    fileTags: [],
-  })
-
-  // Attach file tags to the first entry that has content
-  if (fileTags.length > 0 && entries.length > 0) {
-    entries[0] = { ...entries[0], fileTags }
+  // Tail content
+  const tail = content.slice(cursor)
+  if (tail.trim().length > 0) {
+    entries.push({ content: tail, key: `tail-${cursor}`, tools: [] })
   }
 
   return entries.filter(
-    (entry) => entry.content.trim().length > 0 || entry.tools.length > 0 || entry.fileTags.length > 0,
+    (entry) =>
+      entry.content.trim().length > 0 || entry.tools.length > 0 || entry.fileName,
   )
 }
 
-function renderAssistantContent(message: ChatMessage, onDownloadFile?: (fileName: string) => void) {
+function renderAssistantContent(
+  message: ChatMessage,
+  onDownloadFile?: (fileName: string) => void,
+) {
   const inlineEntries = buildAssistantInlineEntries(
     message.content,
     message.toolCalls,
@@ -140,6 +137,18 @@ function renderAssistantContent(message: ChatMessage, onDownloadFile?: (fileName
     <div className="assistant-flow">
       {inlineEntries.map((entry) => (
         <div className="assistant-flow-block" key={`${message.id}-${entry.key}`}>
+          {entry.fileName ? (
+            <button
+              className="file-tag-button"
+              onClick={() => onDownloadFile?.(entry.fileName!)}
+              type="button"
+              title={`下载文件: ${entry.fileName}`}
+            >
+              <FileText size={14} />
+              <span>{entry.fileName}</span>
+            </button>
+          ) : null}
+
           {entry.content.trim().length > 0 ? (
             <div className="streamdown-shell">
               <Streamdown
@@ -153,27 +162,10 @@ function renderAssistantContent(message: ChatMessage, onDownloadFile?: (fileName
             </div>
           ) : null}
 
-          {entry.fileTags.length > 0 ? (
-            <div className="file-tag-list">
-              {entry.fileTags.map((fileName) => (
-                <button
-                  className="file-tag-button"
-                  key={`file-${fileName}`}
-                  onClick={() => onDownloadFile?.(fileName)}
-                  type="button"
-                  title={`下载文件: ${fileName}`}
-                >
-                  <FileText size={14} />
-                  <span>{fileName}</span>
-                </button>
-              ))}
-            </div>
-          ) : null}
-
           {entry.tools.length > 0 ? (
             <div className="tool-call-list inline-tool-call-list">
               {entry.tools.map((tool) => (
-                <ToolCallCard key={tool.id} tool={tool} />
+                <ToolCallCard key={`${tool.source}-${tool.id}-${tool.streamIndex ?? ''}`} tool={tool} />
               ))}
             </div>
           ) : null}

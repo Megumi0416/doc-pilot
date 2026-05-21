@@ -1283,6 +1283,7 @@ pre {
   border-radius: 8px;
   background: #f9fafb;
   color: var(--text-main);
+  width: fit-content;
   padding: 0.3rem 0.65rem;
   font-size: 0.82rem;
   cursor: pointer;
@@ -1291,6 +1292,25 @@ pre {
 .file-tag-button:hover {
   background: #f3f4f6;
   border-color: #c0c0c0;
+}
+
+.file-tag-button:hover::after {
+  content: '点击下载';
+  position: absolute;
+  top: -1.8rem;
+  left: 50%;
+  transform: translateX(-50%);
+  background: #374151;
+  color: #fff;
+  padding: 0.25rem 0.55rem;
+  border-radius: 6px;
+  font-size: 0.72rem;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.file-tag-button {
+  position: relative;
 }
 
 .file-tag-button svg {
