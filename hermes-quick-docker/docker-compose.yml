@@ -1,0 +1,48 @@
+name: hermes-agent-reborn
+
+services:
+  init-permissions:
+    image: kevinroo/hermes-agent-reborn:0.1.1
+    container_name: hermes-init-permissions
+    profiles: ["init"]
+    entrypoint: ["/bin/sh", "-lc"]
+    command:
+      - >
+        mkdir -p /opt/data/plugins /opt/data/tmp /opt/workspace &&
+        chown -R hermes:hermes /opt/data/plugins /opt/data/tmp /opt/workspace &&
+        chmod -R u+rwX,g+rwX /opt/data/plugins /opt/data/tmp /opt/workspace
+    volumes:
+      - ./hermes-data:/opt/data
+      - ./workspace:/opt/workspace
+
+  gateway:
+    image: kevinroo/hermes-agent-reborn:0.1.1
+    container_name: hermes-gateway
+    restart: unless-stopped
+    volumes:
+      # Persistent Hermes config, sessions, logs, skills, and gateway state.
+      - ./hermes-data:/opt/data
+      # Optional: expose a host workspace to terminal tools.
+      # Set terminal.cwd in ./hermes-data/config.yaml to /workspace if needed.
+      - ./workspace:/opt/workspace
+      # Workspace exposed to the business-api-platform plugin for uploads/downloads.
+      # - ./workspace:/opt/workspace
+    environment:
+      HERMES_HOME: /opt/data
+      TMPDIR: /opt/data/tmp
+      HERMES_UID: ${HERMES_UID:-10000}
+      HERMES_GID: ${HERMES_GID:-10000}
+
+      # business-api-platform plugin.
+      # Put BUSINESS_API_KEY=... in quick_docker/.env, or export it before
+      # running `docker compose up -d`.
+      BUSINESS_API_KEY: ${BUSINESS_API_KEY:-}
+      BUSINESS_API_ENABLED: ${BUSINESS_API_ENABLED:-}
+      BUSINESS_API_HOST: ${BUSINESS_API_HOST:-127.0.0.1}
+      BUSINESS_API_PORT: ${BUSINESS_API_PORT:-8765}
+      BUSINESS_API_WORKSPACE_ROOT: ${BUSINESS_API_WORKSPACE_ROOT:-/opt/workspace}
+      BUSINESS_API_MAX_UPLOAD_BYTES: ${BUSINESS_API_MAX_UPLOAD_BYTES:-104857600}
+    ports:
+      # business-api-platform plugin.
+      - "${BUSINESS_API_HOST_PORT:-8765}:${BUSINESS_API_PORT:-8765}"
+    command: ["gateway", "run"]
