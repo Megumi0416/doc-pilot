@@ -538,7 +538,6 @@ public class WebChatServiceImpl implements WebChatService {
                     message.setContextUsagePercent(contextUsagePct);
                 }
                 agentMessageMapper.updateById(message);
-                }
             }
         } catch (Exception e) {
             // Context enrichment is non-blocking, silently ignore failures
