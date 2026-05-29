@@ -147,3 +147,10 @@ export type ToolProgressEvent = {
   name: string
   phase?: string
 }
+
+export type UploadedFile = {
+  id: string
+  name: string
+  serverPath: string
+  size: number
+}

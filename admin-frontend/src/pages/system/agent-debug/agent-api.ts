@@ -689,3 +689,68 @@ export async function streamAgentChat(
     }
   }
 }
+
+// ========== File Transfer ==========
+
+export async function uploadAgentFile(
+  agentInstanceId: number,
+  file: File,
+  targetPath?: string,
+  overwrite?: boolean,
+): Promise<{ filename: string; path: string; size: number }> {
+  const formData = new FormData()
+  formData.append("agentInstanceId", String(agentInstanceId))
+  formData.append("file", file)
+  if (targetPath) formData.append("target_path", targetPath)
+  if (overwrite !== undefined) formData.append("overwrite", String(overwrite))
+
+  const accessToken = useAuthStore.getState().accessToken
+  const headers: Record<string, string> = {}
+  if (accessToken) headers.Authorization = `Bearer ${accessToken}`
+
+  const response = await fetch("/api/admin/agent/files/upload", {
+    method: "POST",
+    headers,
+    body: formData,
+  })
+
+  if (!response.ok) {
+    throw new Error(await extractFetchError(response))
+  }
+
+  const json = await response.json()
+  if (json.code !== 200 || !json.data) {
+    throw new Error(json.message || "文件上传失败")
+  }
+  return json.data as { filename: string; path: string; size: number }
+}
+
+export async function downloadAgentFile(
+  agentInstanceId: number,
+  path: string,
+  fileName: string,
+) {
+  const accessToken = useAuthStore.getState().accessToken
+  const headers: Record<string, string> = {}
+  if (accessToken) headers.Authorization = `Bearer ${accessToken}`
+
+  const url = new URL("/api/admin/agent/files/download", window.location.origin)
+  url.searchParams.set("agentInstanceId", String(agentInstanceId))
+  url.searchParams.set("path", path)
+  url.searchParams.set("file_name", fileName)
+
+  const response = await fetch(url.toString(), { headers })
+  if (!response.ok) {
+    throw new Error("文件下载失败")
+  }
+
+  const blob = await response.blob()
+  const blobUrl = URL.createObjectURL(blob)
+  const a = document.createElement("a")
+  a.href = blobUrl
+  a.download = fileName
+  document.body.appendChild(a)
+  a.click()
+  document.body.removeChild(a)
+  URL.revokeObjectURL(blobUrl)
+}

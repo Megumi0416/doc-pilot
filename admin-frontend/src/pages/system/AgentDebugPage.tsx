@@ -6,9 +6,12 @@ import {
   Bot,
   CheckCircle2,
   ChevronDown,
+  FileText,
+  Loader2,
   Menu,
   MessageSquarePlus,
   PanelLeftOpen,
+  Paperclip,
   Plus,
   RefreshCw,
   Search,
@@ -28,6 +31,8 @@ import {
   getAgentConversationDetail,
   listAgentConversations,
   streamAgentChat,
+  uploadAgentFile,
+  downloadAgentFile,
 } from "./agent-debug/agent-api"
 import type { StreamContextUsagePayload } from "./agent-debug/agent-api"
 import { ContextUsageDialog } from "./agent-debug/components/ContextUsageDialog"
@@ -51,6 +56,7 @@ import type {
   ToolCallDelta,
   ToolCallItem,
   ToolProgressEvent,
+  UploadedFile,
   UsageStats,
 } from "./agent-debug/agent-types"
 import "./agent-debug/agent-debug.css"
@@ -528,6 +534,8 @@ export default function AgentDebugPage() {
   const [loadingContextUsage, setLoadingContextUsage] = useState(false)
   const [contextDialogMessage, setContextDialogMessage] = useState<ChatMessage | null>(null)
   const [isStreaming, setIsStreaming] = useState(false)
+  const [pendingFiles, setPendingFiles] = useState<UploadedFile[]>([])
+  const [uploadingFiles, setUploadingFiles] = useState<Set<string>>(new Set())
   const [showScrollToBottom, setShowScrollToBottom] = useState(false)
   const [health, setHealth] = useState<HealthStatus>({
     detail: "请选择一个已登记的 Agent 实例。",
@@ -568,7 +576,7 @@ export default function AgentDebugPage() {
     [isStreaming, loadingContextUsage, messages],
   )
   const canSubmit =
-    Boolean(input.trim()) &&
+    (Boolean(input.trim()) || pendingFiles.length > 0) &&
     Boolean(selectedAgentInstanceId) &&
     Boolean(selectedModel) &&
     !isStreaming
@@ -919,6 +927,38 @@ export default function AgentDebugPage() {
     setIsStreaming(false)
   }
 
+  const fileInputRef = useRef<HTMLInputElement | null>(null)
+
+  async function handleFileUpload(file: File) {
+    if (!selectedAgentInstanceId) return
+    const fileId = createId("upload")
+    setUploadingFiles((prev) => new Set(prev).add(fileId))
+    try {
+      const result = await uploadAgentFile(selectedAgentInstanceId, file)
+      setPendingFiles((prev) => [
+        ...prev,
+        { id: fileId, name: result.filename, serverPath: result.path, size: result.size },
+      ])
+    } catch (error) {
+      setBannerMessage(error instanceof Error ? error.message : "文件上传失败")
+    } finally {
+      setUploadingFiles((prev) => {
+        const next = new Set(prev)
+        next.delete(fileId)
+        return next
+      })
+    }
+  }
+
+  function removePendingFile(fileId: string) {
+    setPendingFiles((prev) => prev.filter((f) => f.id !== fileId))
+  }
+
+  function handleDownloadFile(fileName: string) {
+    if (!selectedAgentInstanceId) return
+    downloadAgentFile(selectedAgentInstanceId, "", fileName)
+  }
+
   async function ensureConversation(): Promise<number> {
     if (activeConversationId) {
       return activeConversationId
@@ -987,9 +1027,9 @@ export default function AgentDebugPage() {
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    const content = input.trim()
+    let content = input.trim()
 
-    if (!content || isStreaming) {
+    if (!content && pendingFiles.length === 0 || isStreaming) {
       return
     }
 
@@ -1001,6 +1041,14 @@ export default function AgentDebugPage() {
     if (!selectedModel) {
       setBannerMessage("请先选择或填写一个模型。")
       return
+    }
+
+    // Prepend file info to content if there are pending files
+    if (pendingFiles.length > 0) {
+      const fileInfo = pendingFiles
+        .map((f) => `用户已上传文件${f.name}至${f.serverPath}目录`)
+        .join("\n")
+      content = content ? `${fileInfo}\n${content}` : fileInfo
     }
 
     let conversationId: number
@@ -1038,6 +1086,7 @@ export default function AgentDebugPage() {
       assistantMessage,
     ])
     setInput("")
+    setPendingFiles([])
     setLoadingContextUsage(false)
     setBannerMessage("")
     setIsStreaming(true)
@@ -1178,6 +1227,31 @@ export default function AgentDebugPage() {
         ref={formRef}
       >
         <div className="composer-shell">
+          {/* Pending files row */}
+          {pendingFiles.length > 0 || uploadingFiles.size > 0 ? (
+            <div className="pending-files">
+              {pendingFiles.map((f) => (
+                <span key={f.id} className="file-chip">
+                  <FileText size={14} />
+                  <span>{f.name}</span>
+                  <button
+                    type="button"
+                    className="file-chip-remove"
+                    onClick={() => removePendingFile(f.id)}
+                  >
+                    <X size={12} />
+                  </button>
+                </span>
+              ))}
+              {[...uploadingFiles].map((id) => (
+                <span key={id} className="file-chip uploading">
+                  <Loader2 size={14} className="animate-spin" />
+                  <span>上传中...</span>
+                </span>
+              ))}
+            </div>
+          ) : null}
+
           <textarea
             aria-label="Message Hermes"
             className="composer-input"
@@ -1196,13 +1270,28 @@ export default function AgentDebugPage() {
 
           <div className="composer-footer">
             <div className="composer-tools">
-              <button
-                aria-label="预留上下文入口"
+              {/* File upload button */}
+              <label
+                aria-label="上传文件"
                 className="icon-button composer-tool-button"
-                type="button"
+                title="上传文件到工作区"
               >
-                <Plus size={18} />
-              </button>
+                <input
+                  type="file"
+                  ref={fileInputRef}
+                  className="hidden"
+                  multiple
+                  accept=".pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.txt,.md,.html"
+                  onChange={(e: ChangeEvent<HTMLInputElement>) => {
+                    const files = e.target.files
+                    if (files) {
+                      Array.from(files).forEach((f) => void handleFileUpload(f))
+                    }
+                    e.target.value = ""
+                  }}
+                />
+                <Paperclip size={18} />
+              </label>
               <label className="composer-model">
                 <Sparkles size={16} />
                 <select
@@ -1524,7 +1613,7 @@ export default function AgentDebugPage() {
               >
                 <div className="message-list">
                   {messages.map((message) => (
-                    <MessageCard key={message.id} message={message} />
+                    <MessageCard key={message.id} message={message} onDownloadFile={handleDownloadFile} />
                   ))}
                 </div>
               </section>

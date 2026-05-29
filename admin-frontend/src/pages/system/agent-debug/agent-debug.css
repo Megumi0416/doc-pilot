@@ -1408,4 +1408,81 @@
   .agent-debug-page .tool-call-label {
     white-space: normal;
   }
+
+  /* File upload UI */
+  .agent-debug-page .pending-files {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+    padding: 0.25rem 0.5rem;
+  }
+
+  .agent-debug-page .file-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    padding: 0.2rem 0.4rem;
+    border-radius: 0.5rem;
+    background: var(--agent-surface-soft);
+    border: 1px solid var(--agent-line-soft);
+    font-size: 0.75rem;
+    color: var(--agent-text-main);
+  }
+
+  .agent-debug-page .file-chip.uploading {
+    color: var(--agent-text-faint);
+  }
+
+  .agent-debug-page .file-chip svg {
+    flex-shrink: 0;
+  }
+
+  .agent-debug-page .file-chip .animate-spin {
+    animation: spin 1s linear infinite;
+  }
+
+  @keyframes spin {
+    from { transform: rotate(0deg); }
+    to { transform: rotate(360deg); }
+  }
+
+  .agent-debug-page .file-chip-remove {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: none;
+    background: transparent;
+    cursor: pointer;
+    color: var(--agent-text-faint);
+    padding: 0;
+    margin-left: 0.1rem;
+    border-radius: 0.25rem;
+  }
+
+  .agent-debug-page .file-chip-remove:hover {
+    color: var(--agent-danger);
+  }
+
+  /* File tag button in messages */
+  .agent-debug-page .file-tag-button {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    padding: 0.35rem 0.65rem;
+    border: 1px solid var(--agent-line);
+    border-radius: 0.5rem;
+    background: var(--agent-surface);
+    cursor: pointer;
+    font-size: 0.8rem;
+    color: var(--agent-text-main);
+    transition: background 0.15s;
+  }
+
+  .agent-debug-page .file-tag-button:hover {
+    background: var(--agent-surface-soft);
+  }
+
+  .agent-debug-page .file-tag-button svg {
+    flex-shrink: 0;
+  }
 }

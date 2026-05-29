@@ -1,3 +1,4 @@
+import { FileText } from "lucide-react"
 import { math } from "@streamdown/math"
 import { Streamdown } from "streamdown"
 import "katex/dist/katex.min.css"
@@ -8,13 +9,17 @@ import { ToolCallCard } from "./ToolCallCard"
 
 type MessageCardProps = {
   message: ChatMessage
+  onDownloadFile?: (fileName: string) => void
 }
 
 type AssistantInlineEntry = {
   content: string
   key: string
+  fileName?: string
   tools: ToolCallItem[]
 }
+
+const FILE_TAG_REGEX = /\[file\]([^\]]+)\[\/file\]/g
 
 const STREAMDOWN_PLUGINS = { math }
 const STREAMDOWN_TRANSLATIONS = {
@@ -91,6 +96,15 @@ function buildAssistantInlineEntries(
     return []
   }
 
+  // Collect file tag positions
+  const fileTags: Array<{ pos: number; fileName: string; endPos: number }> = []
+  FILE_TAG_REGEX.lastIndex = 0
+  let m: RegExpExecArray | null
+  while ((m = FILE_TAG_REGEX.exec(content)) !== null) {
+    fileTags.push({ pos: m.index, fileName: m[1]!, endPos: m.index + m[0].length })
+  }
+
+  // Build sorted tool offsets
   const sortedTools = [...toolCalls].sort((left, right) => {
     const leftOffset = left.anchorOffset ?? content.length
     const rightOffset = right.anchorOffset ?? content.length
@@ -98,55 +112,65 @@ function buildAssistantInlineEntries(
     return left.createdAt - right.createdAt
   })
 
+  // Merge file tags and tools into a single sorted list of split points
+  type SplitPoint = {
+    pos: number
+    endPos?: number
+    fileName?: string
+    tools?: ToolCallItem[]
+  }
+  const splitPoints: SplitPoint[] = []
+
+  for (const ft of fileTags) {
+    splitPoints.push({ pos: ft.pos, endPos: ft.endPos, fileName: ft.fileName })
+  }
+  for (const tool of sortedTools) {
+    const offset = Math.max(0, Math.min(tool.anchorOffset ?? content.length, content.length))
+    let group = splitPoints.find(p => p.pos === offset && p.tools)
+    if (!group) {
+      group = { pos: offset, tools: [] }
+      splitPoints.push(group)
+    }
+    group.tools!.push(tool)
+  }
+  splitPoints.sort((a, b) => a.pos - b.pos)
+
   const entries: AssistantInlineEntry[] = []
   let cursor = 0
-  let groupIndex = 0
 
-  while (groupIndex < sortedTools.length) {
-    const currentTool = sortedTools[groupIndex]
-    const anchorOffset = Math.max(
-      0,
-      Math.min(currentTool?.anchorOffset ?? content.length, content.length),
-    )
-    const toolsAtOffset: ToolCallItem[] = []
-
-    while (groupIndex < sortedTools.length) {
-      const nextTool = sortedTools[groupIndex]
-      const nextOffset = Math.max(
-        0,
-        Math.min(nextTool?.anchorOffset ?? content.length, content.length),
-      )
-
-      if (nextOffset !== anchorOffset) {
-        break
+  for (const sp of splitPoints) {
+    // Content before this split point
+    if (sp.pos > cursor) {
+      const text = content.slice(cursor, sp.pos)
+      if (text.trim().length > 0) {
+        entries.push({ content: text, key: `txt-${cursor}`, tools: [] })
       }
-
-      if (nextTool) {
-        toolsAtOffset.push(nextTool)
-      }
-      groupIndex += 1
     }
 
-    entries.push({
-      content: content.slice(cursor, anchorOffset),
-      key: `entry-${cursor}-${anchorOffset}-${groupIndex}`,
-      tools: toolsAtOffset,
-    })
-    cursor = anchorOffset
+    if (sp.fileName) {
+      entries.push({ content: "", key: `file-${sp.pos}`, tools: [], fileName: sp.fileName })
+      cursor = sp.endPos ?? sp.pos
+    } else if (sp.tools && sp.tools.length > 0) {
+      entries.push({ content: "", key: `tool-${sp.pos}`, tools: sp.tools })
+      cursor = sp.pos
+    }
   }
 
-  entries.push({
-    content: content.slice(cursor),
-    key: `tail-${cursor}-${content.length}`,
-    tools: [],
-  })
+  // Tail content
+  const tail = content.slice(cursor)
+  if (tail.trim().length > 0) {
+    entries.push({ content: tail, key: `tail-${cursor}`, tools: [] })
+  }
 
   return entries.filter(
-    (entry) => entry.content.trim().length > 0 || entry.tools.length > 0,
+    (entry) => entry.content.trim().length > 0 || entry.tools.length > 0 || entry.fileName,
   )
 }
 
-function renderAssistantContent(message: ChatMessage) {
+function renderAssistantContent(
+  message: ChatMessage,
+  onDownloadFile?: (fileName: string) => void,
+) {
   const inlineEntries = buildAssistantInlineEntries(
     message.content,
     message.toolCalls,
@@ -174,6 +198,18 @@ function renderAssistantContent(message: ChatMessage) {
     <div className="assistant-flow">
       {inlineEntries.map((entry) => (
         <div className="assistant-flow-block" key={`${message.id}-${entry.key}`}>
+          {entry.fileName ? (
+            <button
+              className="file-tag-button"
+              onClick={() => onDownloadFile?.(entry.fileName!)}
+              type="button"
+              title={`下载文件: ${entry.fileName}`}
+            >
+              <FileText size={14} />
+              <span>{entry.fileName}</span>
+            </button>
+          ) : null}
+
           {entry.content.trim().length > 0 ? (
             <div className="streamdown-shell">
               <Streamdown
@@ -203,7 +239,7 @@ function renderAssistantContent(message: ChatMessage) {
   )
 }
 
-export function MessageCard({ message }: MessageCardProps) {
+export function MessageCard({ message, onDownloadFile }: MessageCardProps) {
   const isAssistant = message.role === "assistant"
 
   return (
@@ -230,7 +266,7 @@ export function MessageCard({ message }: MessageCardProps) {
         ) : null}
 
         {isAssistant ? (
-          renderAssistantContent(message)
+          renderAssistantContent(message, onDownloadFile)
         ) : (
           <div className="user-message-bubble">
             <div className="user-plain-text">{message.content}</div>
