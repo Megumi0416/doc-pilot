@@ -321,7 +321,7 @@ public class AgentDebugServiceImpl implements AgentDebugService {
         String streamErrorMessage
     ) {
         boolean streamFailed = streamErrorMessage != null && !isHermesTerminalSuccess(capture);
-        UsageResolution usageResolution = resolveUsage(conversation, capture.getResponseUsage(), streamFailed);
+        UsageResolution usageResolution = resolveUsage(conversation, capture.getResponseUsage(), capture, streamFailed);
         AgentResponseUsage usageRecord = buildUsageRecord(
             conversation,
             userMessageId,
@@ -356,20 +356,24 @@ public class AgentDebugServiceImpl implements AgentDebugService {
     private UsageResolution resolveUsage(
         AgentConversation conversation,
         HermesTokenUsage streamUsage,
+        HermesStreamCapture capture,
         boolean streamFailed
     ) {
+        String responseStatus = normalize(capture != null ? capture.getResponseStatus() : null);
+        boolean isComplete = "completed".equals(responseStatus);
+
         if (streamUsage != null && streamUsage.hasAnyToken()) {
             return new UsageResolution(
                 fillMissingTotals(streamUsage),
                 USAGE_SOURCE_STREAM_DIAGNOSTIC,
-                streamFailed ? USAGE_STATUS_FAILED : USAGE_STATUS_PARTIAL
+                isComplete && !streamFailed ? USAGE_STATUS_COMPLETE : USAGE_STATUS_PARTIAL
             );
         }
 
         return new UsageResolution(
             new HermesTokenUsage(0L, 0L, 0L, 0L, 0L, 0L),
             USAGE_SOURCE_STREAM_DIAGNOSTIC,
-            USAGE_STATUS_FAILED
+            streamFailed ? USAGE_STATUS_FAILED : USAGE_STATUS_PARTIAL
         );
     }
 
