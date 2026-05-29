@@ -110,7 +110,7 @@ agent:
   api-key-secret: ${AGENT_API_KEY_SECRET:change-me-for-local-development-only}
 
 workspace:
-  max-file-size: ${workspace.max-file-size:104857600}
+  max-file-size: ${WORKSPACE_MAX_FILE_SIZE:104857600}
 
 llm:
   api-key-secret: ${LLM_API_KEY_SECRET:change-me-for-local-development-only}
