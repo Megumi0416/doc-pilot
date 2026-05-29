@@ -1,8 +1,8 @@
 package com.docpilot.web.service;
 
-import com.docpilot.web.model.vo.WebConversationDetailVO;
-import com.docpilot.web.model.vo.WebConversationSummaryVO;
-import com.docpilot.web.model.vo.WebMessageVO;
+import com.docpilot.web.model.vo.chat.WebConversationDetailVO;
+import com.docpilot.web.model.vo.chat.WebConversationSummaryVO;
+import com.docpilot.web.model.vo.chat.WebMessageVO;
 import org.springframework.web.servlet.mvc.method.annotation.StreamingResponseBody;
 
 import java.util.List;
