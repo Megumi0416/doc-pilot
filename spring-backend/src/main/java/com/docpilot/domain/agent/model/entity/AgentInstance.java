@@ -92,6 +92,9 @@ public class AgentInstance extends BaseEntity {
     @Schema(description = "最近一次拉取的模型列表JSON")
     private String lastModelsJson;
 
+    @Schema(description = "工作目录路径（服务器文件系统路径），如 /opt/workspace")
+    private String workspacePath;
+
     @Schema(description = "排序值")
     private Integer sortOrder;
 }
