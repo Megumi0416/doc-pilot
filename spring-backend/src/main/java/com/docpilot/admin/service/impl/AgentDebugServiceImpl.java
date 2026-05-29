@@ -38,8 +38,10 @@ import com.docpilot.infra.agent.HermesTokenUsage;
 import com.docpilot.infra.agent.HermesToolCallSnapshot;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.servlet.mvc.method.annotation.StreamingResponseBody;
@@ -52,6 +54,7 @@ import java.nio.charset.StandardCharsets;
 import java.time.LocalDateTime;
 import java.util.*;
 
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class AgentDebugServiceImpl implements AgentDebugService {
@@ -290,6 +293,12 @@ public class AgentDebugServiceImpl implements AgentDebugService {
             );
             refreshConversationAfterMessage(conversation, model, agentInstance.getId(), null);
             writeContextUsageEvent(outputStream, assistantMessage, usageRecord, capture);
+            // Fetch context window info from Hermes /api/responses/{id}/context
+            String responseId = capture.getResponseId();
+            if (responseId != null && !responseId.isBlank()) {
+                enrichWithContextInfo(agentInstance, assistantMessage, responseId);
+                writeContextUsageEvent(outputStream, assistantMessage, usageRecord, capture);
+            }
         }
         writeDoneEvent(outputStream);
     }
@@ -365,7 +374,7 @@ public class AgentDebugServiceImpl implements AgentDebugService {
     }
 
     private HermesTokenUsage fillMissingTotals(HermesTokenUsage usage) {
-    private HermesTokenUsage fillMissingTotals(HermesTokenUsage usage) {
+
         if (usage == null) {
             return new HermesTokenUsage(0L, 0L, 0L, 0L, 0L, 0L);
         }
@@ -854,6 +863,68 @@ public class AgentDebugServiceImpl implements AgentDebugService {
         return payload;
     }
 
+    /**
+     * 调用 Hermes /api/responses/{id}/context 端点，获取上下文窗口详情并更新消息。
+     */
+    private void enrichWithContextInfo(AgentInstance agentInstance, AgentMessage message, String responseId) {
+        try {
+            String baseUrl = normalize(agentInstance.getBaseUrl());
+            if (baseUrl == null) return;
+
+            String uri = baseUrl + "/api/responses/" + java.net.URLEncoder.encode(responseId, StandardCharsets.UTF_8) + "/context";
+            String apiKey = agentApiKeyCipher.decrypt(agentInstance.getApiKeyCipher());
+            String authValue = "Bearer " + (apiKey.startsWith("Bearer ") ? apiKey.substring(7).trim() : apiKey.trim());
+
+            log.info("[Context] Request URI: {}", uri);
+            java.net.URI requestUri = new java.net.URI(uri);
+
+            java.net.http.HttpRequest request = java.net.http.HttpRequest.newBuilder(requestUri)
+                .header("Accept", "application/json")
+                .header("Authorization", authValue)
+                .timeout(java.time.Duration.ofSeconds(10))
+                .GET()
+                .build();
+
+            java.net.http.HttpResponse<String> response = java.net.http.HttpClient.newBuilder()
+                .connectTimeout(java.time.Duration.ofSeconds(5))
+                .build()
+                .send(request, java.net.http.HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+
+            log.info("[Context] Response status: {}, body: {}", response.statusCode(), response.body());
+            if (response.statusCode() < 200 || response.statusCode() >= 300) return;
+
+            JsonNode root = objectMapper.readTree(response.body());
+            JsonNode usageNode = root.path("usage");
+            JsonNode turnUsage = usageNode.path("turn");
+            JsonNode ctxWindow = root.path("context_window");
+
+            log.info("[Context] turnUsage={}, ctxWindow={}", turnUsage.isEmpty() ? "empty" : turnUsage,
+                ctxWindow.isEmpty() ? "empty" : ctxWindow);
+
+            Long contextWindow = longOrNull(turnUsage.path("context_window"));
+            if (contextWindow == null) contextWindow = longOrNull(ctxWindow.path("total"));
+            Long contextUsed = longOrNull(turnUsage.path("context_used"));
+            if (contextUsed == null) contextUsed = longOrNull(ctxWindow.path("used"));
+            BigDecimal contextUsagePct = decimalOrNull(turnUsage.path("context_usage_pct"));
+            if (contextUsagePct == null) contextUsagePct = decimalOrNull(ctxWindow.path("usage_pct"));
+
+            log.info("[Context] contextWindow={}, contextUsed={}, contextUsagePct={}",
+                contextWindow, contextUsed, contextUsagePct);
+
+            if (contextWindow != null || contextUsed != null) {
+                message.setContextLength(contextWindow);
+                if (contextUsagePct != null) {
+                    message.setContextUsagePercent(contextUsagePct);
+                }
+                agentMessageMapper.updateById(message);
+                log.info("[Context] Updated message: contextLength={}, contextUsagePercent={}",
+                    contextWindow, contextUsagePct);
+            }
+        } catch (Exception e) {
+            log.error("[Context] Failed to enrich context info: {}", e.getMessage(), e);
+        }
+    }
+
     private void writeDoneEvent(OutputStream outputStream) {
         try {
             outputStream.write("data: [DONE]\n\n".getBytes(StandardCharsets.UTF_8));
@@ -914,6 +985,17 @@ public class AgentDebugServiceImpl implements AgentDebugService {
         vo.setCacheWriteCredits(defaultDecimal(message.getCacheWriteCredits()));
         vo.setTotalCredits(defaultDecimal(message.getTotalCredits()));
         return vo;
+    }
+
+    private Long longOrNull(JsonNode node) {
+        if (node == null || node.isNull()) return null;
+        if (node.canConvertToLong()) return node.asLong();
+        try { return Long.parseLong(node.asText()); } catch (NumberFormatException e) { return null; }
+    }
+
+    private BigDecimal decimalOrNull(JsonNode node) {
+        if (node == null || node.isNull()) return null;
+        try { return new BigDecimal(node.asText()); } catch (NumberFormatException e) { return null; }
     }
 
     private AgentCreditUsageVO creditUsageFromUsage(AgentResponseUsage usage) {
