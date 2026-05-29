@@ -229,9 +229,10 @@ public class WebChatServiceImpl implements WebChatService {
 
         // Update conversation with latest response info and cumulative totals
         AgentConversation conversation = agentConversationMapper.selectById(conversationSnapshot.getId());
+        String responseId = capture.getResponseId();
         if (conversation != null && "completed".equalsIgnoreCase(capture.getResponseStatus())) {
-            if (capture.getResponseId() != null && !capture.getResponseId().isBlank()) {
-                conversation.setLatestResponseId(capture.getResponseId());
+            if (responseId != null && !responseId.isBlank()) {
+                conversation.setLatestResponseId(responseId);
             }
             conversation.setModel(model);
             if (usage != null) {
@@ -243,6 +244,11 @@ public class WebChatServiceImpl implements WebChatService {
                 conversation.setTotalReasoningTokens(safeAdd(conversation.getTotalReasoningTokens(), defaultLong(usage.reasoningTokens())));
             }
             agentConversationMapper.updateById(conversation);
+        }
+
+        // Fetch context window info from Hermes /api/responses/{id}/context endpoint
+        if (responseId != null && !responseId.isBlank()) {
+            enrichWithContextInfo(agentInstance, assistantMessage, conversation, responseId);
         }
 
         // Write SSE events for context usage and DONE
@@ -483,6 +489,59 @@ public class WebChatServiceImpl implements WebChatService {
             outputStream.write(event.getBytes(StandardCharsets.UTF_8));
             outputStream.flush();
         } catch (IOException ignored) {
+        }
+    }
+
+    /**
+     * 调用 Hermes /api/responses/{id}/context 端点，异步获取上下文窗口详情并更新消息和会话。
+     */
+    private void enrichWithContextInfo(AgentInstance agentInstance, AgentMessage message,
+                                       AgentConversation conversation, String responseId) {
+        try {
+            String baseUrl = agentInstance.getBaseUrl();
+            String apiKey = agentApiKeyCipher.decrypt(agentInstance.getApiKeyCipher());
+            String normalizedUrl = normalize(baseUrl);
+            if (normalizedUrl == null) return;
+
+            String uri = normalizedUrl + "/api/responses/" + java.net.URLEncoder.encode(responseId, StandardCharsets.UTF_8) + "/context";
+            java.net.URI requestUri = new java.net.URI(uri);
+
+            java.net.http.HttpRequest request = java.net.http.HttpRequest.newBuilder(requestUri)
+                .header("Accept", "application/json")
+                .header("Authorization", "Bearer " + (apiKey.startsWith("Bearer ") ? apiKey.substring(7).trim() : apiKey.trim()))
+                .timeout(java.time.Duration.ofSeconds(10))
+                .GET()
+                .build();
+
+            java.net.http.HttpResponse<String> response = java.net.http.HttpClient.newBuilder()
+                .connectTimeout(java.time.Duration.ofSeconds(5))
+                .build()
+                .send(request, java.net.http.HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+
+            if (response.statusCode() < 200 || response.statusCode() >= 300) return;
+
+            JsonNode root = objectMapper.readTree(response.body());
+            JsonNode turnUsage = root.path("usage").path("turn");
+            JsonNode ctxWindow = root.path("context_window");
+
+            Long contextWindow = longOrNull(turnUsage.path("context_window"));
+            if (contextWindow == null) contextWindow = longOrNull(ctxWindow.path("total"));
+            Long contextUsed = longOrNull(turnUsage.path("context_used"));
+            if (contextUsed == null) contextUsed = longOrNull(ctxWindow.path("used"));
+            BigDecimal contextUsagePct = decimalOrNull(turnUsage.path("context_usage_pct"));
+            if (contextUsagePct == null) contextUsagePct = decimalOrNull(ctxWindow.path("usage_pct"));
+            Long compressionCount = longOrNull(ctxWindow.path("compression_count"));
+
+            if (contextWindow != null || contextUsed != null) {
+                message.setContextLength(contextWindow);
+                if (contextUsagePct != null) {
+                    message.setContextUsagePercent(contextUsagePct);
+                }
+                agentMessageMapper.updateById(message);
+                }
+            }
+        } catch (Exception e) {
+            // Context enrichment is non-blocking, silently ignore failures
         }
     }
 
