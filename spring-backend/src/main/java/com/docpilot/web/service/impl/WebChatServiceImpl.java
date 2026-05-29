@@ -27,6 +27,7 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.servlet.mvc.method.annotation.StreamingResponseBody;
@@ -40,6 +41,7 @@ import java.time.LocalDateTime;
 import java.util.*;
 import java.util.stream.Collectors;
 
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class WebChatServiceImpl implements WebChatService {
@@ -493,7 +495,7 @@ public class WebChatServiceImpl implements WebChatService {
     }
 
     /**
-     * 调用 Hermes /api/responses/{id}/context 端点，异步获取上下文窗口详情并更新消息和会话。
+     * 调用 Hermes /api/responses/{id}/context 端点，获取上下文窗口详情并更新消息。
      */
     private void enrichWithContextInfo(AgentInstance agentInstance, AgentMessage message,
                                        AgentConversation conversation, String responseId) {
@@ -501,14 +503,17 @@ public class WebChatServiceImpl implements WebChatService {
             String baseUrl = agentInstance.getBaseUrl();
             String apiKey = agentApiKeyCipher.decrypt(agentInstance.getApiKeyCipher());
             String normalizedUrl = normalize(baseUrl);
+            log.info("[Context] baseUrl={}, normalizedUrl={}, responseId={}", baseUrl, normalizedUrl, responseId);
             if (normalizedUrl == null) return;
 
             String uri = normalizedUrl + "/api/responses/" + java.net.URLEncoder.encode(responseId, StandardCharsets.UTF_8) + "/context";
+            log.info("[Context] Request URI: {}", uri);
             java.net.URI requestUri = new java.net.URI(uri);
 
+            String authValue = "Bearer " + (apiKey.startsWith("Bearer ") ? apiKey.substring(7).trim() : apiKey.trim());
             java.net.http.HttpRequest request = java.net.http.HttpRequest.newBuilder(requestUri)
                 .header("Accept", "application/json")
-                .header("Authorization", "Bearer " + (apiKey.startsWith("Bearer ") ? apiKey.substring(7).trim() : apiKey.trim()))
+                .header("Authorization", authValue)
                 .timeout(java.time.Duration.ofSeconds(10))
                 .GET()
                 .build();
@@ -518,11 +523,19 @@ public class WebChatServiceImpl implements WebChatService {
                 .build()
                 .send(request, java.net.http.HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
 
-            if (response.statusCode() < 200 || response.statusCode() >= 300) return;
+            log.info("[Context] Response status: {}, body: {}", response.statusCode(), response.body());
+            if (response.statusCode() < 200 || response.statusCode() >= 300) {
+                log.warn("[Context] Non-2xx status: {}", response.statusCode());
+                return;
+            }
 
             JsonNode root = objectMapper.readTree(response.body());
-            JsonNode turnUsage = root.path("usage").path("turn");
+            JsonNode usageNode = root.path("usage");
+            JsonNode turnUsage = usageNode.path("turn");
             JsonNode ctxWindow = root.path("context_window");
+
+            log.info("[Context] usageNode={}, ctxWindow={}", usageNode.isEmpty() ? "empty" : usageNode,
+                ctxWindow.isEmpty() ? "empty" : ctxWindow);
 
             Long contextWindow = longOrNull(turnUsage.path("context_window"));
             if (contextWindow == null) contextWindow = longOrNull(ctxWindow.path("total"));
@@ -530,7 +543,9 @@ public class WebChatServiceImpl implements WebChatService {
             if (contextUsed == null) contextUsed = longOrNull(ctxWindow.path("used"));
             BigDecimal contextUsagePct = decimalOrNull(turnUsage.path("context_usage_pct"));
             if (contextUsagePct == null) contextUsagePct = decimalOrNull(ctxWindow.path("usage_pct"));
-            Long compressionCount = longOrNull(ctxWindow.path("compression_count"));
+
+            log.info("[Context] contextWindow={}, contextUsed={}, contextUsagePct={}",
+                contextWindow, contextUsed, contextUsagePct);
 
             if (contextWindow != null || contextUsed != null) {
                 message.setContextLength(contextWindow);
@@ -538,9 +553,11 @@ public class WebChatServiceImpl implements WebChatService {
                     message.setContextUsagePercent(contextUsagePct);
                 }
                 agentMessageMapper.updateById(message);
+                log.info("[Context] Updated message: contextLength={}, contextUsagePercent={}",
+                    contextWindow, contextUsagePct);
             }
         } catch (Exception e) {
-            // Context enrichment is non-blocking, silently ignore failures
+            log.error("[Context] Failed to enrich context info: {}", e.getMessage(), e);
         }
     }
 
