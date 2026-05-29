@@ -33,13 +33,10 @@ import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { Separator } from '@/components/ui/separator'
 import type { WebUserVO } from '@/api/generated/model'
+import { useChatStore } from '@/store/chat-store'
 import logoSrc from '@/assets/logo.png'
 
-const MOCK_RECENT_FILES = [
-  { id: '1', name: '省医院食堂施工招标文件2...', size: '240.7KB', initial: 'W' },
-  { id: '2', name: '项目需求分析报告.pdf', size: '1.2MB', initial: 'P' },
-  { id: '3', name: '技术方案设计文档.docx', size: '856KB', initial: 'T' },
-]
+const CONVERSATIONS_SHOWN = 10
 
 interface WorkspaceSidebarProps {
   user?: WebUserVO
@@ -103,7 +100,7 @@ export function WorkspaceSidebar({
           className="w-full justify-start gap-2 border border-ring/30 bg-ring/5 text-ring hover:bg-ring/10"
           variant="ghost"
           size="default"
-          onClick={() => navigate('/workspace')}
+          onClick={() => navigate('/workspace/chat')}
         >
           <PlusIcon className="size-4" />
           <span>新建解析</span>
@@ -140,25 +137,35 @@ export function WorkspaceSidebar({
 
         <SidebarGroup className="flex-1">
           <SidebarGroupLabel className="text-xs text-muted-foreground">
-            最近文件
+            最近解析
           </SidebarGroupLabel>
           <SidebarGroupContent>
             <ScrollArea className="flex-1">
               <div className="flex flex-col gap-0.5">
-                {MOCK_RECENT_FILES.map((file) => (
-                  <button
-                    key={file.id}
-                    className="flex items-start gap-2.5 rounded-md px-2 py-2 text-left transition-colors hover:bg-accent"
-                  >
-                    <span className="mt-0.5 flex size-6 shrink-0 items-center justify-center rounded bg-muted text-xs font-medium text-muted-foreground">
-                      {file.initial}
-                    </span>
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate text-sm text-foreground">{file.name}</p>
-                      <p className="text-xs text-muted-foreground">{file.size}</p>
-                    </div>
-                  </button>
-                ))}
+                {useChatStore.getState().conversations
+                  .sort((a, b) => b.updatedAt - a.updatedAt)
+                  .slice(0, CONVERSATIONS_SHOWN)
+                  .map((conv) => (
+                    <button
+                      key={conv.id}
+                      className={`flex items-start gap-2.5 rounded-md px-2 py-2 text-left transition-colors ${
+                        location.pathname === `/workspace/chat/${conv.id}`
+                          ? 'bg-accent text-accent-foreground'
+                          : 'hover:bg-accent'
+                      }`}
+                      onClick={() => navigate(`/workspace/chat/${conv.id}`)}
+                    >
+                      <span className="mt-0.5 flex size-6 shrink-0 items-center justify-center rounded bg-muted text-xs font-medium text-muted-foreground">
+                        {conv.title?.charAt(0) ?? '新'}
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-sm text-foreground">{conv.title || '新会话'}</p>
+                        {conv.model ? (
+                          <p className="text-xs text-muted-foreground">{conv.model}</p>
+                        ) : null}
+                      </div>
+                    </button>
+                  ))}
               </div>
             </ScrollArea>
           </SidebarGroupContent>
@@ -167,7 +174,7 @@ export function WorkspaceSidebar({
         <div className="px-4 pb-2">
           <button className="flex items-center gap-1.5 text-xs text-muted-foreground transition-colors hover:text-foreground">
             <ClockIcon className="size-3" />
-            <span>已过期 (1)</span>
+            <span>已过期 (0)</span>
             <ArrowRightIcon className="size-3" />
           </button>
         </div>

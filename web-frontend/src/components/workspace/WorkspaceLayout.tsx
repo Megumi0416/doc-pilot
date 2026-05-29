@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Outlet, useNavigate } from 'react-router-dom'
+import { Outlet, useNavigate, useOutletContext } from 'react-router-dom'
 import { MenuIcon, PanelLeftIcon } from 'lucide-react'
 import { getWebAuth } from '@/api/generated/web-auth/web-auth'
 import { getWebCredit } from '@/api/generated/web-credit/web-credit'
@@ -9,6 +9,18 @@ import { SidebarProvider, SidebarInset, useSidebar } from '@/components/ui/sideb
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { WorkspaceSidebar } from './WorkspaceSidebar'
 import logoSrc from '@/assets/logo.png'
+
+interface WorkspaceLayoutContext {
+  user?: WebUserVO
+  onUserChange: (user: WebUserVO) => void
+  credit?: CreditBalanceVO
+  onCreditChange: (credit: CreditBalanceVO) => void
+  refreshCreditBalance: () => void
+}
+
+export function useWorkspaceLayout() {
+  return useOutletContext<WorkspaceLayoutContext>()
+}
 
 const webAuthApi = getWebAuth()
 const webCreditApi = getWebCredit()

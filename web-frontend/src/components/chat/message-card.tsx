@@ -1,0 +1,214 @@
+import { FileText } from 'lucide-react'
+import { Streamdown } from 'streamdown'
+import type { ChatMessage, ToolCallItem, UsageStats } from '@/types/chat'
+import { ToolCallCard } from './tool-call-card'
+
+type MessageCardProps = {
+  message: ChatMessage
+  onDownloadFile?: (fileName: string) => void
+}
+
+const FILE_TAG_REGEX = /\[file\]([^\]]+)\[\/file\]/g
+
+type AssistantInlineEntry = {
+  content: string
+  key: string
+  fileName?: string
+  tools: ToolCallItem[]
+}
+
+function formatTime(value: number): string {
+  return new Intl.DateTimeFormat('zh-CN', {
+    hour: '2-digit',
+    minute: '2-digit',
+  }).format(value)
+}
+
+function formatUsageValue(value: number): string {
+  return new Intl.NumberFormat('en-US').format(value)
+}
+
+function renderUsageStats(usage: UsageStats) {
+  return (
+    <div className="flex flex-wrap gap-x-3 gap-y-1 mt-2 text-xs text-muted-foreground" aria-label="Token usage">
+      <span>{`Prompt ${formatUsageValue(usage.promptTokens)}`}</span>
+      <span>{`Completion ${formatUsageValue(usage.completionTokens)}`}</span>
+      <span>{`Total ${formatUsageValue(usage.totalTokens)}`}</span>
+    </div>
+  )
+}
+
+type SplitPoint =
+  | { kind: 'file-start'; pos: number; fileName: string; endPos: number }
+  | { kind: 'tool'; pos: number; tools: ToolCallItem[] }
+
+function buildAssistantInlineEntries(
+  content: string,
+  toolCalls: ToolCallItem[],
+): AssistantInlineEntry[] {
+  if (!content && toolCalls.length === 0) return []
+
+  // Collect file tag positions
+  const fileTags: Array<{ pos: number; fileName: string; endPos: number }> = []
+  FILE_TAG_REGEX.lastIndex = 0
+  let m: RegExpExecArray | null
+  while ((m = FILE_TAG_REGEX.exec(content)) !== null) {
+    fileTags.push({ pos: m.index, fileName: m[1]!, endPos: m.index + m[0].length })
+  }
+
+  // Group tool calls by anchor offset
+  const toolMap = new Map<number, ToolCallItem[]>()
+  for (const tool of toolCalls) {
+    const offset = Math.max(0, Math.min(tool.anchorOffset ?? content.length, content.length))
+    const list = toolMap.get(offset)
+    if (list) {
+      list.push(tool)
+    } else {
+      toolMap.set(offset, [tool])
+    }
+  }
+
+  // Merge into sorted split points
+  const points: SplitPoint[] = []
+  for (const ft of fileTags) {
+    points.push({ kind: 'file-start', pos: ft.pos, fileName: ft.fileName, endPos: ft.endPos })
+  }
+  for (const [pos, tools] of toolMap) {
+    points.push({ kind: 'tool', pos, tools })
+  }
+  points.sort((a, b) => a.pos - b.pos)
+
+  const entries: AssistantInlineEntry[] = []
+  let cursor = 0
+
+  for (const pt of points) {
+    const text = content.slice(cursor, pt.pos)
+    if (text.trim().length > 0) {
+      entries.push({ content: text, key: `txt-${cursor}`, tools: [] })
+    }
+
+    if (pt.kind === 'file-start') {
+      entries.push({ content: '', key: `file-${pt.pos}`, tools: [], fileName: pt.fileName })
+      cursor = pt.endPos
+    } else {
+      entries.push({ content: '', key: `tool-${pt.pos}`, tools: pt.tools })
+      cursor = pt.pos
+    }
+  }
+
+  // Tail content
+  const tail = content.slice(cursor)
+  if (tail.trim().length > 0) {
+    entries.push({ content: tail, key: `tail-${cursor}`, tools: [] })
+  }
+
+  return entries.filter(
+    (entry) =>
+      entry.content.trim().length > 0 || entry.tools.length > 0 || entry.fileName,
+  )
+}
+
+function renderAssistantContent(
+  message: ChatMessage,
+  onDownloadFile?: (fileName: string) => void,
+) {
+  const inlineEntries = buildAssistantInlineEntries(message.content, message.toolCalls)
+
+  if (inlineEntries.length === 0) {
+    return (
+      <div>
+        <Streamdown
+          animated
+          className="prose prose-sm max-w-none dark:prose-invert"
+          isAnimating={message.streaming}
+          mode={message.streaming ? 'streaming' : 'static'}
+        >
+          {message.content || (message.streaming ? '...' : '')}
+        </Streamdown>
+      </div>
+    )
+  }
+
+  return (
+    <div className="space-y-2">
+      {inlineEntries.map((entry) => (
+        <div key={`${message.id}-${entry.key}`} className="space-y-1">
+          {entry.fileName ? (
+            <button
+              className="inline-flex items-center gap-1.5 rounded-md border border-border bg-secondary/50 px-2.5 py-1 text-sm hover:bg-secondary transition-colors"
+              onClick={() => onDownloadFile?.(entry.fileName!)}
+              type="button"
+              title={`下载文件: ${entry.fileName}`}
+            >
+              <FileText size={14} className="text-muted-foreground" />
+              <span>{entry.fileName}</span>
+            </button>
+          ) : null}
+
+          {entry.content.trim().length > 0 ? (
+            <div>
+              <Streamdown
+                animated
+                className="prose prose-sm max-w-none dark:prose-invert"
+                isAnimating={message.streaming}
+                mode={message.streaming ? 'streaming' : 'static'}
+              >
+                {entry.content}
+              </Streamdown>
+            </div>
+          ) : null}
+
+          {entry.tools.length > 0 ? (
+            <div className="space-y-1">
+              {entry.tools.map((tool) => (
+                <ToolCallCard key={`${tool.source}-${tool.id}-${tool.streamIndex ?? ''}`} tool={tool} />
+              ))}
+            </div>
+          ) : null}
+        </div>
+      ))}
+    </div>
+  )
+}
+
+export function MessageCard({ message, onDownloadFile }: MessageCardProps) {
+  const isAssistant = message.role === 'assistant'
+
+  return (
+    <section
+      className={`py-4 ${isAssistant ? '' : 'ml-auto max-w-[85%]'}`}
+    >
+      <header className="flex items-center gap-2 mb-1.5 text-xs text-muted-foreground">
+        <span>{formatTime(message.createdAt)}</span>
+        {message.model ? (
+          <span className="rounded bg-secondary px-1.5 py-0.5 text-[10px]">{message.model}</span>
+        ) : null}
+      </header>
+
+      <div className={isAssistant ? '' : ''}>
+        {message.reasoning ? (
+          <details className="rounded-lg border border-border/50 mb-2 [&[open]>summary]:mb-2">
+            <summary className="cursor-pointer px-3 py-2 text-sm font-medium text-muted-foreground select-none">思考过程</summary>
+            <div className="px-3 pb-3 text-sm text-muted-foreground whitespace-pre-wrap border-t border-border/50 pt-2">
+              {message.reasoning}
+            </div>
+          </details>
+        ) : null}
+
+        {isAssistant ? (
+          renderAssistantContent(message, onDownloadFile)
+        ) : (
+          <div className="rounded-2xl bg-primary px-4 py-3 text-sm text-primary-foreground">
+            <div className="whitespace-pre-wrap">{message.content}</div>
+          </div>
+        )}
+
+        {message.error ? (
+          <p className="mt-2 text-sm text-destructive">{message.error}</p>
+        ) : null}
+
+        {isAssistant && message.usage ? renderUsageStats(message.usage) : null}
+      </div>
+    </section>
+  )
+}

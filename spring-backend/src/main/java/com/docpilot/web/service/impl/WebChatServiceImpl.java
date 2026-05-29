@@ -1,0 +1,492 @@
+package com.docpilot.web.service.impl;
+
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.docpilot.common.BusinessException;
+import com.docpilot.common.ResultCode;
+import com.docpilot.domain.agent.mapper.AgentConversationMapper;
+import com.docpilot.domain.agent.mapper.AgentInstanceMapper;
+import com.docpilot.domain.agent.mapper.AgentMessageMapper;
+import com.docpilot.domain.agent.model.entity.AgentConversation;
+import com.docpilot.domain.agent.model.entity.AgentInstance;
+import com.docpilot.domain.agent.model.entity.AgentMessage;
+import com.docpilot.infra.agent.AgentApiKeyCipher;
+import com.docpilot.infra.agent.HermesAgentClient;
+import com.docpilot.infra.agent.HermesAgentException;
+import com.docpilot.infra.agent.HermesChatMessage;
+import com.docpilot.infra.agent.HermesResponseStreamRequest;
+import com.docpilot.infra.agent.HermesStreamCapture;
+import com.docpilot.infra.agent.HermesToolCallSnapshot;
+import com.docpilot.web.model.vo.chat.WebConversationDetailVO;
+import com.docpilot.web.model.vo.chat.WebConversationSummaryVO;
+import com.docpilot.web.model.vo.chat.WebMessageVO;
+import com.docpilot.web.model.vo.chat.WebToolCallVO;
+import com.docpilot.web.security.WebSecurityUtils;
+import com.docpilot.web.service.WebChatService;
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.servlet.mvc.method.annotation.StreamingResponseBody;
+
+import java.io.IOException;
+import java.io.OutputStream;
+import java.math.BigDecimal;
+import java.nio.charset.StandardCharsets;
+import java.time.LocalDateTime;
+import java.util.*;
+import java.util.stream.Collectors;
+
+@Service
+@RequiredArgsConstructor
+public class WebChatServiceImpl implements WebChatService {
+
+    private static final String OWNER_TYPE_WEB = "WEB_USER";
+    private static final String SCENE_WEB_CHAT = "WEB_CHAT";
+    private static final String ROLE_USER = "user";
+    private static final String ROLE_ASSISTANT = "assistant";
+    private static final String API_MODE_RESPONSES = "RESPONSES";
+    private static final String DEFAULT_TITLE = "新会话";
+    private static final int MAX_DB_TITLE_LENGTH = 128;
+
+    private final AgentConversationMapper agentConversationMapper;
+    private final AgentInstanceMapper agentInstanceMapper;
+    private final AgentMessageMapper agentMessageMapper;
+    private final HermesAgentClient hermesAgentClient;
+    private final AgentApiKeyCipher agentApiKeyCipher;
+    private final ObjectMapper objectMapper;
+
+    @Override
+    public List<WebConversationSummaryVO> listConversations() {
+        Long userId = requireCurrentUserId();
+        List<AgentConversation> conversations = agentConversationMapper.selectList(
+            new LambdaQueryWrapper<AgentConversation>()
+                .eq(AgentConversation::getOwnerType, OWNER_TYPE_WEB)
+                .eq(AgentConversation::getOwnerId, userId)
+                .orderByDesc(AgentConversation::getLastMessageAt)
+        );
+        return conversations.stream()
+            .map(this::toConversationSummaryVO)
+            .toList();
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public WebConversationSummaryVO createConversation(String title, String agentInstanceId, String model) {
+        Long userId = requireCurrentUserId();
+        AgentInstance agentInstance = getEnabledAgentInstance(agentInstanceId);
+
+        AgentConversation conversation = new AgentConversation();
+        conversation.setOwnerType(OWNER_TYPE_WEB);
+        conversation.setOwnerId(userId);
+        conversation.setScene(SCENE_WEB_CHAT);
+        conversation.setTitle(truncate(defaultIfBlank(title, DEFAULT_TITLE), MAX_DB_TITLE_LENGTH));
+        conversation.setModel(resolveConversationModel(model, agentInstance));
+        conversation.setAgentInstanceId(agentInstance.getId());
+        conversation.setApiMode(API_MODE_RESPONSES);
+        conversation.setTotalInputTokens(0L);
+        conversation.setTotalOutputTokens(0L);
+        conversation.setTotalTokens(0L);
+        conversation.setTotalCacheReadTokens(0L);
+        conversation.setTotalCacheWriteTokens(0L);
+        conversation.setTotalReasoningTokens(0L);
+        conversation.setMessageCount(0);
+        agentConversationMapper.insert(conversation);
+        return toConversationSummaryVO(conversation);
+    }
+
+    @Override
+    public WebConversationDetailVO getConversationDetail(String conversationId) {
+        Long userId = requireCurrentUserId();
+        AgentConversation conversation = getOwnedConversation(Long.parseLong(conversationId), userId);
+        List<AgentMessage> messageList = agentMessageMapper.selectList(
+            new LambdaQueryWrapper<AgentMessage>()
+                .eq(AgentMessage::getConversationId, conversation.getId())
+                .orderByAsc(AgentMessage::getMessageOrder)
+        );
+        return toConversationDetailVO(conversation, messageList);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void deleteConversation(String conversationId) {
+        Long userId = requireCurrentUserId();
+        AgentConversation conversation = getOwnedConversation(Long.parseLong(conversationId), userId);
+        agentConversationMapper.deleteById(conversation.getId());
+        agentMessageMapper.delete(new LambdaQueryWrapper<AgentMessage>()
+            .eq(AgentMessage::getConversationId, conversation.getId()));
+    }
+
+    @Override
+    public StreamingResponseBody streamChat(String conversationId, String message, String model) {
+        Long userId = requireCurrentUserId();
+        AgentConversation conversation = getOwnedConversation(Long.parseLong(conversationId), userId);
+        AgentInstance agentInstance = getEnabledAgentInstance(conversation.getAgentInstanceId().toString());
+        String messageContent = requireText(message, "消息不能为空");
+        String resolvedModel = resolveRequiredModel(model, agentInstance);
+        String decryptedApiKey = agentApiKeyCipher.decrypt(agentInstance.getApiKeyCipher());
+        String previousResponseId = normalize(conversation.getLatestResponseId());
+        List<HermesChatMessage> conversationHistory = previousResponseId == null
+            ? buildResponsesConversationHistory(conversation.getId())
+            : Collections.emptyList();
+
+        int userMessageOrder = nextMessageOrder(conversation.getId());
+        AgentMessage userMessage = new AgentMessage();
+        userMessage.setConversationId(conversation.getId());
+        userMessage.setRole(ROLE_USER);
+        userMessage.setContent(messageContent);
+        userMessage.setAgentInstanceId(agentInstance.getId());
+        userMessage.setAgentInstanceNameSnapshot(agentInstance.getName());
+        userMessage.setApiMode(API_MODE_RESPONSES);
+        userMessage.setMessageOrder(userMessageOrder);
+        agentMessageMapper.insert(userMessage);
+        refreshConversationAfterMessage(conversation, resolvedModel, agentInstance.getId(), messageContent);
+
+        HermesResponseStreamRequest request = new HermesResponseStreamRequest(
+            agentInstance.getBaseUrl(),
+            decryptedApiKey,
+            resolvedModel,
+            messageContent,
+            agentInstance.getSystemPrompt(),
+            previousResponseId,
+            conversationHistory
+        );
+        return outputStream -> executeStream(
+            conversation,
+            userMessage.getId(),
+            userMessageOrder + 1,
+            agentInstance,
+            resolvedModel,
+            previousResponseId,
+            request,
+            outputStream
+        );
+    }
+
+    private void executeStream(
+        AgentConversation conversationSnapshot,
+        Long userMessageId,
+        int assistantMessageOrder,
+        AgentInstance agentInstance,
+        String model,
+        String previousResponseId,
+        HermesResponseStreamRequest request,
+        OutputStream outputStream
+    ) {
+        HermesStreamCapture capture = new HermesStreamCapture(objectMapper);
+        String errorMessage = null;
+
+        try {
+            hermesAgentClient.streamResponse(request, outputStream, capture);
+            capture.completeRunningToolCalls();
+        } catch (HermesAgentException e) {
+            errorMessage = e.getMessage();
+            capture.failRunningToolCalls();
+            writeErrorEvent(outputStream, errorMessage);
+        } catch (Exception e) {
+            errorMessage = "Agent 流式请求失败";
+            capture.failRunningToolCalls();
+            writeErrorEvent(outputStream, errorMessage);
+        }
+
+        AgentMessage assistantMessage = new AgentMessage();
+        assistantMessage.setConversationId(conversationSnapshot.getId());
+        assistantMessage.setRole(ROLE_ASSISTANT);
+        assistantMessage.setContent(resolveAssistantContent(capture));
+        assistantMessage.setReasoningContent(blankToNull(capture.getReasoning()));
+        assistantMessage.setToolCallsJson(serializeToolCalls(capture.getToolCalls()));
+        assistantMessage.setAgentInstanceId(agentInstance.getId());
+        assistantMessage.setAgentInstanceNameSnapshot(agentInstance.getName());
+        assistantMessage.setModel(model);
+        assistantMessage.setModelNameSnapshot(normalize(agentInstance.getModelName()));
+        assistantMessage.setApiMode(API_MODE_RESPONSES);
+        assistantMessage.setResponseId(blankToNull(capture.getResponseId()));
+        assistantMessage.setPreviousResponseId(previousResponseId);
+        assistantMessage.setResponseStatus(blankToNull(capture.getResponseStatus()));
+        assistantMessage.setRawStreamResponseUsageJson(blankToNull(capture.getRawResponseUsageJson()));
+        assistantMessage.setErrorMessage(errorMessage);
+        assistantMessage.setMessageOrder(assistantMessageOrder);
+        agentMessageMapper.insert(assistantMessage);
+
+        // Update conversation with latest response info
+        AgentConversation conversation = agentConversationMapper.selectById(conversationSnapshot.getId());
+        if (conversation != null && "completed".equalsIgnoreCase(capture.getResponseStatus())) {
+            if (capture.getResponseId() != null && !capture.getResponseId().isBlank()) {
+                conversation.setLatestResponseId(capture.getResponseId());
+            }
+            conversation.setModel(model);
+            agentConversationMapper.updateById(conversation);
+        }
+
+        // Write SSE events for context usage and DONE
+        writeContextUsageEvent(outputStream, assistantMessage, capture);
+        writeDoneEvent(outputStream);
+    }
+
+    // ========== Helper Methods ==========
+
+    private Long requireCurrentUserId() {
+        Long userId = WebSecurityUtils.getCurrentUserId();
+        if (userId == null) {
+            throw new BusinessException(ResultCode.UNAUTHORIZED, "请先登录");
+        }
+        return userId;
+    }
+
+    private AgentInstance getEnabledAgentInstance(String id) {
+        Long agentInstanceId;
+        try {
+            agentInstanceId = Long.parseLong(id);
+        } catch (NumberFormatException e) {
+            throw new BusinessException(ResultCode.PARAM_ERROR, "Agent 实例ID格式错误");
+        }
+        AgentInstance instance = agentInstanceMapper.selectById(agentInstanceId);
+        if (instance == null) {
+            throw new BusinessException(ResultCode.NOT_FOUND, "Agent 实例不存在");
+        }
+        if (!Boolean.TRUE.equals(instance.getEnabled())) {
+            throw new BusinessException(ResultCode.PARAM_ERROR, "Agent 实例未启用");
+        }
+        return instance;
+    }
+
+    private AgentConversation getOwnedConversation(Long id, Long userId) {
+        AgentConversation conversation = agentConversationMapper.selectById(id);
+        if (conversation == null) {
+            throw new BusinessException(ResultCode.NOT_FOUND, "会话不存在");
+        }
+        if (!OWNER_TYPE_WEB.equals(conversation.getOwnerType()) || !userId.equals(conversation.getOwnerId())) {
+            throw new BusinessException(ResultCode.UNAUTHORIZED, "无权访问该会话");
+        }
+        return conversation;
+    }
+
+    private String requireText(String value, String message) {
+        String normalized = normalize(value);
+        if (normalized == null) {
+            throw new BusinessException(ResultCode.PARAM_ERROR, message);
+        }
+        return normalized;
+    }
+
+    private String normalize(String value) {
+        if (value == null) return null;
+        String trimmed = value.trim();
+        return trimmed.isEmpty() ? null : trimmed;
+    }
+
+    private String blankToNull(String value) {
+        String normalized = normalize(value);
+        return normalized == null ? null : normalized;
+    }
+
+    private String defaultIfBlank(String value, String fallback) {
+        String normalized = normalize(value);
+        return normalized == null ? fallback : normalized;
+    }
+
+    private String resolveConversationModel(String model, AgentInstance instance) {
+        String resolved = normalize(model);
+        if (resolved != null) return resolved;
+        resolved = normalize(instance.getDefaultModel());
+        if (resolved != null) return resolved;
+        return normalize(instance.getModelName());
+    }
+
+    private String resolveRequiredModel(String model, AgentInstance instance) {
+        String resolved = resolveConversationModel(model, instance);
+        if (resolved == null) {
+            throw new BusinessException(ResultCode.PARAM_ERROR, "未指定模型，且实例无默认模型");
+        }
+        return resolved;
+    }
+
+    private void refreshConversationAfterMessage(AgentConversation conversation, String model, Long agentInstanceId, String content) {
+        conversation.setModel(model);
+        conversation.setAgentInstanceId(agentInstanceId);
+        if (DEFAULT_TITLE.equals(conversation.getTitle()) || conversation.getTitle() == null || conversation.getTitle().isBlank()) {
+            conversation.setTitle(truncate(content, MAX_DB_TITLE_LENGTH));
+        }
+        conversation.setLastMessageAt(LocalDateTime.now());
+        Integer currentCount = conversation.getMessageCount();
+        conversation.setMessageCount(currentCount == null ? 1 : currentCount + 1);
+        agentConversationMapper.updateById(conversation);
+    }
+
+    private List<HermesChatMessage> buildResponsesConversationHistory(Long conversationId) {
+        List<AgentMessage> messages = agentMessageMapper.selectList(
+            new LambdaQueryWrapper<AgentMessage>()
+                .eq(AgentMessage::getConversationId, conversationId)
+                .orderByAsc(AgentMessage::getMessageOrder)
+        );
+        List<HermesChatMessage> history = new ArrayList<>();
+        for (AgentMessage msg : messages) {
+            if (msg.getContent() != null && !msg.getContent().isBlank()) {
+                history.add(new HermesChatMessage(msg.getRole(), msg.getContent()));
+            }
+        }
+        return history;
+    }
+
+    private int nextMessageOrder(Long conversationId) {
+        Integer maxOrder = agentMessageMapper.selectList(
+            new LambdaQueryWrapper<AgentMessage>()
+                .select(AgentMessage::getMessageOrder)
+                .eq(AgentMessage::getConversationId, conversationId)
+                .last("limit 1")
+        ).stream()
+            .map(AgentMessage::getMessageOrder)
+            .filter(Objects::nonNull)
+            .max(Integer::compareTo)
+            .orElse(0);
+        return maxOrder + 1;
+    }
+
+    private String resolveAssistantContent(HermesStreamCapture capture) {
+        String content = capture.getContent();
+        if (content != null && !content.isBlank()) {
+            return content;
+        }
+        return "Agent 返回了空响应";
+    }
+
+    private String serializeToolCalls(List<HermesToolCallSnapshot> toolCalls) {
+        if (toolCalls == null || toolCalls.isEmpty()) return null;
+        try {
+            return objectMapper.writeValueAsString(toolCalls);
+        } catch (JsonProcessingException e) {
+            return null;
+        }
+    }
+
+    private void writeErrorEvent(OutputStream outputStream, String message) {
+        try {
+            Map<String, Object> payload = new LinkedHashMap<>();
+            payload.put("error", message);
+            String event = "event: agent.error\n"
+                + "data: " + objectMapper.writeValueAsString(payload) + "\n\n";
+            outputStream.write(event.getBytes(StandardCharsets.UTF_8));
+            outputStream.flush();
+        } catch (IOException ignored) {
+        }
+    }
+
+    private void writeDoneEvent(OutputStream outputStream) {
+        try {
+            outputStream.write("data: [DONE]\n\n".getBytes(StandardCharsets.UTF_8));
+            outputStream.flush();
+        } catch (IOException ignored) {
+        }
+    }
+
+    private void writeContextUsageEvent(OutputStream outputStream, AgentMessage message, HermesStreamCapture capture) {
+        try {
+            Map<String, Object> payload = new LinkedHashMap<>();
+            payload.put("messageId", message.getId());
+            payload.put("responseId", message.getResponseId());
+            payload.put("inputTokens", message.getInputTokens());
+            payload.put("outputTokens", message.getOutputTokens());
+            payload.put("totalTokens", message.getTotalTokens());
+            payload.put("cacheReadTokens", message.getCacheReadTokens());
+            payload.put("cacheWriteTokens", message.getCacheWriteTokens());
+            payload.put("reasoningTokens", message.getReasoningTokens());
+            payload.put("contextLength", message.getContextLength());
+            payload.put("contextUsagePercent", message.getContextUsagePercent());
+            payload.put("usageStatus", message.getUsageStatus());
+            String event = "event: agent.context_usage\n"
+                + "data: " + objectMapper.writeValueAsString(payload) + "\n\n";
+            outputStream.write(event.getBytes(StandardCharsets.UTF_8));
+            outputStream.flush();
+        } catch (IOException ignored) {
+        }
+    }
+
+    private String truncate(String value, int maxLength) {
+        if (value == null) return null;
+        return value.length() > maxLength ? value.substring(0, maxLength) : value;
+    }
+
+    // ========== VO Mapping ==========
+
+    private WebConversationSummaryVO toConversationSummaryVO(AgentConversation c) {
+        WebConversationSummaryVO vo = new WebConversationSummaryVO();
+        vo.setId(c.getId());
+        vo.setTitle(c.getTitle());
+        vo.setModel(c.getModel());
+        vo.setApiMode(c.getApiMode());
+        vo.setLatestResponseId(c.getLatestResponseId());
+        vo.setTotalInputTokens(c.getTotalInputTokens());
+        vo.setTotalOutputTokens(c.getTotalOutputTokens());
+        vo.setTotalTokens(c.getTotalTokens());
+        vo.setMessageCount(c.getMessageCount());
+        vo.setLastMessageAt(c.getLastMessageAt());
+        vo.setCreateTime(c.getCreateTime());
+        return vo;
+    }
+
+    private WebConversationDetailVO toConversationDetailVO(AgentConversation c, List<AgentMessage> messages) {
+        WebConversationDetailVO vo = new WebConversationDetailVO();
+        vo.setId(c.getId());
+        vo.setTitle(c.getTitle());
+        vo.setModel(c.getModel());
+        vo.setApiMode(c.getApiMode());
+        vo.setLatestResponseId(c.getLatestResponseId());
+        vo.setTotalInputTokens(c.getTotalInputTokens());
+        vo.setTotalOutputTokens(c.getTotalOutputTokens());
+        vo.setTotalTokens(c.getTotalTokens());
+        vo.setMessages(messages.stream().map(this::toMessageVO).toList());
+        vo.setCreateTime(c.getCreateTime());
+        return vo;
+    }
+
+    private WebMessageVO toMessageVO(AgentMessage m) {
+        WebMessageVO vo = new WebMessageVO();
+        vo.setId(m.getId());
+        vo.setRole(m.getRole());
+        vo.setContent(m.getContent());
+        vo.setReasoningContent(m.getReasoningContent());
+        vo.setModel(m.getModel());
+        vo.setApiMode(m.getApiMode());
+        vo.setResponseId(m.getResponseId());
+        vo.setPreviousResponseId(m.getPreviousResponseId());
+        vo.setResponseStatus(m.getResponseStatus());
+        vo.setInputTokens(m.getInputTokens());
+        vo.setOutputTokens(m.getOutputTokens());
+        vo.setTotalTokens(m.getTotalTokens());
+        vo.setCacheReadTokens(m.getCacheReadTokens());
+        vo.setCacheWriteTokens(m.getCacheWriteTokens());
+        vo.setReasoningTokens(m.getReasoningTokens());
+        vo.setContextLength(m.getContextLength());
+        vo.setContextUsagePercent(m.getContextUsagePercent());
+        vo.setErrorMessage(m.getErrorMessage());
+        vo.setCreateTime(m.getCreateTime());
+        vo.setToolCalls(parseToolCalls(m.getToolCallsJson()));
+        return vo;
+    }
+
+    private List<WebToolCallVO> parseToolCalls(String json) {
+        if (json == null || json.isBlank()) return Collections.emptyList();
+        try {
+            List<HermesToolCallSnapshot> snapshots = objectMapper.readValue(json,
+                new com.fasterxml.jackson.core.type.TypeReference<List<HermesToolCallSnapshot>>() {});
+            return snapshots.stream().map(this::toToolCallVO).toList();
+        } catch (JsonProcessingException e) {
+            return Collections.emptyList();
+        }
+    }
+
+    private WebToolCallVO toToolCallVO(HermesToolCallSnapshot s) {
+        WebToolCallVO vo = new WebToolCallVO();
+        vo.setAnchorOffset(s.getAnchorOffset());
+        vo.setId(s.getId());
+        vo.setName(s.getName());
+        vo.setPreview(s.getPreview());
+        vo.setArgumentsText(s.getArgumentsText());
+        vo.setCreatedAt(s.getCreatedAt());
+        vo.setUpdatedAt(s.getUpdatedAt());
+        vo.setSource(s.getSource());
+        vo.setStatus(s.getStatus());
+        vo.setStreamIndex(s.getStreamIndex());
+        return vo;
+    }
+}
