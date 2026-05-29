@@ -165,6 +165,20 @@ public class HermesStreamCapture {
                     content.append(finalText);
                 }
             }
+
+            // Fallback: also check top-level usage if not found in response node
+            if (responseUsage == null) {
+                JsonNode topLevelUsage = objectOrNull(payload.get("usage"));
+                if (topLevelUsage != null) {
+                    responseUsage = normalizeUsage(topLevelUsage);
+                    if (rawResponseUsageJson == null) {
+                        try {
+                            rawResponseUsageJson = objectMapper.writeValueAsString(topLevelUsage);
+                        } catch (JsonProcessingException ignored) {
+                        }
+                    }
+                }
+            }
         }
     }
 

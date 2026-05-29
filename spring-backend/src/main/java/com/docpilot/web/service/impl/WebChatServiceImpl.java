@@ -24,6 +24,7 @@ import com.docpilot.web.model.vo.chat.WebToolCallVO;
 import com.docpilot.web.security.WebSecurityUtils;
 import com.docpilot.web.service.WebChatService;
 import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -33,6 +34,7 @@ import org.springframework.web.servlet.mvc.method.annotation.StreamingResponseBo
 import java.io.IOException;
 import java.io.OutputStream;
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDateTime;
 import java.util.*;
@@ -217,6 +219,10 @@ public class WebChatServiceImpl implements WebChatService {
             assistantMessage.setCacheReadTokens(defaultLong(usage.cacheReadTokens()));
             assistantMessage.setCacheWriteTokens(defaultLong(usage.cacheWriteTokens()));
             assistantMessage.setReasoningTokens(defaultLong(usage.reasoningTokens()));
+            // Context window info from raw usage JSON
+            assistantMessage.setContextLength(extractContextLength(capture));
+            assistantMessage.setContextUsagePercent(extractContextUsagePercent(capture));
+            assistantMessage.setUsageStatus("COMPLETE");
         }
 
         agentMessageMapper.insert(assistantMessage);
@@ -386,6 +392,56 @@ public class WebChatServiceImpl implements WebChatService {
 
     private Long safeAdd(Long existing, Long delta) {
         return defaultLong(existing) + delta;
+    }
+
+    private Long extractContextLength(HermesStreamCapture capture) {
+        String raw = capture.getRawResponseUsageJson();
+        if (raw == null) return null;
+        try {
+            JsonNode node = objectMapper.readTree(raw);
+            Long contextWindow = longOrNull(node.get("context_window"));
+            if (contextWindow != null) return contextWindow;
+            Long contextLength = longOrNull(node.get("context_length"));
+            if (contextLength != null) return contextLength;
+            Long total = longOrNull(node.get("total_tokens"));
+            return total;
+        } catch (JsonProcessingException e) {
+            return null;
+        }
+    }
+
+    private BigDecimal extractContextUsagePercent(HermesStreamCapture capture) {
+        String raw = capture.getRawResponseUsageJson();
+        if (raw == null) return null;
+        try {
+            JsonNode node = objectMapper.readTree(raw);
+            Long contextUsed = longOrNull(node.get("context_used"));
+            Long contextWindow = longOrNull(node.get("context_window"));
+            if (contextUsed != null && contextWindow != null && contextWindow > 0) {
+                return BigDecimal.valueOf(contextUsed)
+                    .multiply(BigDecimal.valueOf(100))
+                    .divide(BigDecimal.valueOf(contextWindow), 4, RoundingMode.HALF_UP);
+            }
+            // Also try context_usage_percent / context_usage_pct if directly provided
+            BigDecimal pct = decimalOrNull(node.get("context_usage_percent"));
+            if (pct != null) return pct;
+            pct = decimalOrNull(node.get("context_usage_pct"));
+            if (pct != null) return pct;
+            return null;
+        } catch (JsonProcessingException e) {
+            return null;
+        }
+    }
+
+    private Long longOrNull(JsonNode node) {
+        if (node == null || node.isNull()) return null;
+        if (node.canConvertToLong()) return node.asLong();
+        try { return Long.parseLong(node.asText()); } catch (NumberFormatException e) { return null; }
+    }
+
+    private BigDecimal decimalOrNull(JsonNode node) {
+        if (node == null || node.isNull()) return null;
+        try { return new BigDecimal(node.asText()); } catch (NumberFormatException e) { return null; }
     }
 
     private void writeErrorEvent(OutputStream outputStream, String message) {
