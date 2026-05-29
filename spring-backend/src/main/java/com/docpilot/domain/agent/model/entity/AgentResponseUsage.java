@@ -94,9 +94,6 @@ public class AgentResponseUsage extends BaseEntity {
     @Schema(description = "会话累计推理Token")
     private Long conversationReasoningTokens;
 
-    @Schema(description = "Dashboard live session ID")
-    private String liveSessionId;
-
     @Schema(description = "逻辑会话根Session ID")
     private String logicalRootSessionId;
 
@@ -123,9 +120,6 @@ public class AgentResponseUsage extends BaseEntity {
 
     @Schema(description = "计费用量JSON")
     private String billingUsageJson;
-
-    @Schema(description = "Dashboard报告JSON")
-    private String dashboardReportJson;
 
     @Schema(description = "计费状态")
     private String billingStatus;

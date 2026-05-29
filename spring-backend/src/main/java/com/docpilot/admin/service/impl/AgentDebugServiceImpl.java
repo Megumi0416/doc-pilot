@@ -31,8 +31,6 @@ import com.docpilot.infra.agent.AgentApiKeyCipher;
 import com.docpilot.infra.agent.HermesAgentClient;
 import com.docpilot.infra.agent.HermesAgentException;
 import com.docpilot.infra.agent.HermesChatMessage;
-import com.docpilot.infra.agent.HermesContextUsageReport;
-import com.docpilot.infra.agent.HermesDashboardClient;
 import com.docpilot.infra.agent.HermesModelOption;
 import com.docpilot.infra.agent.HermesResponseStreamRequest;
 import com.docpilot.infra.agent.HermesStreamCapture;
@@ -63,8 +61,6 @@ public class AgentDebugServiceImpl implements AgentDebugService {
     private static final String ROLE_USER = "user";
     private static final String ROLE_ASSISTANT = "assistant";
     private static final String API_MODE_RESPONSES = "RESPONSES";
-    private static final String USAGE_SOURCE_DASHBOARD = "DASHBOARD";
-    private static final String USAGE_SOURCE_DASHBOARD_DERIVED = "DASHBOARD_DERIVED";
     private static final String USAGE_SOURCE_STREAM_DIAGNOSTIC = "STREAM_DIAGNOSTIC";
     private static final String USAGE_STATUS_COMPLETE = "COMPLETE";
     private static final String USAGE_STATUS_PARTIAL = "PARTIAL";
@@ -81,7 +77,6 @@ public class AgentDebugServiceImpl implements AgentDebugService {
     private final AgentMessageMapper agentMessageMapper;
     private final AgentResponseUsageMapper agentResponseUsageMapper;
     private final HermesAgentClient hermesAgentClient;
-    private final HermesDashboardClient hermesDashboardClient;
     private final AgentApiKeyCipher agentApiKeyCipher;
     private final ObjectMapper objectMapper;
 
@@ -316,25 +311,8 @@ public class AgentDebugServiceImpl implements AgentDebugService {
         HermesStreamCapture capture,
         String streamErrorMessage
     ) {
-        String responseId = normalize(capture.getResponseId());
-        HermesContextUsageReport dashboardReport = null;
-        String dashboardError = null;
-        if (responseId != null && normalize(agentInstance.getDashboardBaseUrl()) != null) {
-            try {
-                dashboardReport = hermesDashboardClient.fetchContextUsageByResponse(
-                    agentInstance.getDashboardBaseUrl(),
-                    decryptOptional(agentInstance.getDashboardApiKeyCipher()),
-                    responseId
-                );
-            } catch (HermesAgentException e) {
-                dashboardError = e.getMessage();
-            } catch (Exception e) {
-                dashboardError = "Dashboard上下文用量查询失败";
-            }
-        }
-
         boolean streamFailed = streamErrorMessage != null && !isHermesTerminalSuccess(capture);
-        UsageResolution usageResolution = resolveUsage(conversation, capture.getResponseUsage(), dashboardReport, dashboardError, streamFailed);
+        UsageResolution usageResolution = resolveUsage(conversation, capture.getResponseUsage(), streamFailed);
         AgentResponseUsage usageRecord = buildUsageRecord(
             conversation,
             userMessageId,
@@ -342,7 +320,6 @@ public class AgentDebugServiceImpl implements AgentDebugService {
             agentInstance,
             previousResponseId,
             capture,
-            dashboardReport,
             usageResolution,
             streamErrorMessage
         );
@@ -370,28 +347,8 @@ public class AgentDebugServiceImpl implements AgentDebugService {
     private UsageResolution resolveUsage(
         AgentConversation conversation,
         HermesTokenUsage streamUsage,
-        HermesContextUsageReport dashboardReport,
-        String dashboardError,
         boolean streamFailed
     ) {
-        if (dashboardReport != null && dashboardReport.usage() != null && dashboardReport.usage().hasAnyToken()) {
-            HermesTokenUsage billingUsage = fillUsageFromDashboardDelta(conversation, dashboardReport.usage(), dashboardReport);
-            return new UsageResolution(
-                billingUsage,
-                USAGE_SOURCE_DASHBOARD,
-                streamFailed ? USAGE_STATUS_FAILED : USAGE_STATUS_COMPLETE
-            );
-        }
-
-        HermesTokenUsage derivedUsage = deriveUsageFromDashboardSession(conversation, dashboardReport);
-        if (derivedUsage != null && derivedUsage.hasAnyToken()) {
-            return new UsageResolution(
-                derivedUsage,
-                USAGE_SOURCE_DASHBOARD_DERIVED,
-                streamFailed ? USAGE_STATUS_FAILED : USAGE_STATUS_PARTIAL
-            );
-        }
-
         if (streamUsage != null && streamUsage.hasAnyToken()) {
             return new UsageResolution(
                 fillMissingTotals(streamUsage),
@@ -402,59 +359,12 @@ public class AgentDebugServiceImpl implements AgentDebugService {
 
         return new UsageResolution(
             new HermesTokenUsage(0L, 0L, 0L, 0L, 0L, 0L),
-            dashboardError == null ? USAGE_SOURCE_STREAM_DIAGNOSTIC : USAGE_SOURCE_DASHBOARD_DERIVED,
-            (streamFailed || dashboardError != null) ? USAGE_STATUS_FAILED : USAGE_STATUS_PARTIAL
+            USAGE_SOURCE_STREAM_DIAGNOSTIC,
+            USAGE_STATUS_FAILED
         );
     }
 
-    private HermesTokenUsage fillUsageFromDashboardDelta(
-        AgentConversation conversation,
-        HermesTokenUsage usage,
-        HermesContextUsageReport dashboardReport
-    ) {
-        Long cacheReadTokens = usage.cacheReadTokens();
-        Long cacheWriteTokens = usage.cacheWriteTokens();
-        Long reasoningTokens = usage.reasoningTokens();
-        HermesTokenUsage liveUsage = dashboardReport == null ? null : dashboardReport.liveSessionUsage();
-        if (liveUsage != null) {
-            if (cacheReadTokens == null) {
-                cacheReadTokens = positiveDelta(liveUsage.cacheReadTokens(), conversation.getTotalCacheReadTokens());
-            }
-            if (cacheWriteTokens == null) {
-                cacheWriteTokens = positiveDelta(liveUsage.cacheWriteTokens(), conversation.getTotalCacheWriteTokens());
-            }
-            if (reasoningTokens == null) {
-                reasoningTokens = positiveDelta(liveUsage.reasoningTokens(), conversation.getTotalReasoningTokens());
-            }
-        }
-        return fillMissingTotals(new HermesTokenUsage(
-            usage.inputTokens(),
-            usage.outputTokens(),
-            usage.totalTokens(),
-            cacheReadTokens,
-            cacheWriteTokens,
-            reasoningTokens
-        ));
-    }
-
-    private HermesTokenUsage deriveUsageFromDashboardSession(
-        AgentConversation conversation,
-        HermesContextUsageReport dashboardReport
-    ) {
-        if (dashboardReport == null || dashboardReport.liveSessionUsage() == null) {
-            return null;
-        }
-        HermesTokenUsage liveUsage = dashboardReport.liveSessionUsage();
-        return fillMissingTotals(new HermesTokenUsage(
-            positiveDelta(liveUsage.inputTokens(), conversation.getTotalInputTokens()),
-            positiveDelta(liveUsage.outputTokens(), conversation.getTotalOutputTokens()),
-            positiveDelta(liveUsage.totalTokens(), conversation.getTotalTokens()),
-            positiveDelta(liveUsage.cacheReadTokens(), conversation.getTotalCacheReadTokens()),
-            positiveDelta(liveUsage.cacheWriteTokens(), conversation.getTotalCacheWriteTokens()),
-            positiveDelta(liveUsage.reasoningTokens(), conversation.getTotalReasoningTokens())
-        ));
-    }
-
+    private HermesTokenUsage fillMissingTotals(HermesTokenUsage usage) {
     private HermesTokenUsage fillMissingTotals(HermesTokenUsage usage) {
         if (usage == null) {
             return new HermesTokenUsage(0L, 0L, 0L, 0L, 0L, 0L);
@@ -479,7 +389,6 @@ public class AgentDebugServiceImpl implements AgentDebugService {
         AgentInstance agentInstance,
         String previousResponseId,
         HermesStreamCapture capture,
-        HermesContextUsageReport dashboardReport,
         UsageResolution usageResolution,
         String streamErrorMessage
     ) {
@@ -500,7 +409,7 @@ public class AgentDebugServiceImpl implements AgentDebugService {
         record.setApiMode(API_MODE_RESPONSES);
         record.setResponseId(blankToNull(capture.getResponseId()));
         record.setPreviousResponseId(previousResponseId);
-        record.setResponseStatus(resolveResponseStatus(capture, dashboardReport, streamErrorMessage));
+        record.setResponseStatus(resolveResponseStatus(capture, streamErrorMessage));
         record.setInputTokens(defaultLong(usage.inputTokens()));
         record.setOutputTokens(defaultLong(usage.outputTokens()));
         record.setTotalTokens(defaultLong(usage.totalTokens()));
@@ -513,17 +422,10 @@ public class AgentDebugServiceImpl implements AgentDebugService {
         record.setConversationCacheReadTokens(complete ? safeAdd(conversation.getTotalCacheReadTokens(), record.getCacheReadTokens()) : defaultLong(conversation.getTotalCacheReadTokens()));
         record.setConversationCacheWriteTokens(complete ? safeAdd(conversation.getTotalCacheWriteTokens(), record.getCacheWriteTokens()) : defaultLong(conversation.getTotalCacheWriteTokens()));
         record.setConversationReasoningTokens(complete ? safeAdd(conversation.getTotalReasoningTokens(), record.getReasoningTokens()) : defaultLong(conversation.getTotalReasoningTokens()));
-        record.setLiveSessionId(dashboardReport == null ? null : dashboardReport.liveSessionId());
-        record.setLogicalRootSessionId(dashboardReport == null ? null : dashboardReport.logicalRootSessionId());
-        record.setLogicalTipSessionId(dashboardReport == null ? null : dashboardReport.logicalTipSessionId());
-        record.setCompressionCount(dashboardReport == null ? null : dashboardReport.compressionCount());
-        record.setContextLength(dashboardReport == null ? null : dashboardReport.contextLength());
-        record.setContextUsagePercent(dashboardReport == null ? null : dashboardReport.contextUsagePercent());
         record.setUsageSource(usageResolution.source());
         record.setUsageStatus(usageResolution.status());
         record.setRawStreamResponseUsageJson(blankToNull(capture.getRawResponseUsageJson()));
         record.setBillingUsageJson(serializeUsage(usage));
-        record.setDashboardReportJson(dashboardReport == null ? null : dashboardReport.rawJson());
         record.setBillingStatus(complete ? BILLING_STATUS_PENDING : BILLING_STATUS_IGNORED);
         applyCreditSnapshot(record, agentInstance);
         return record;
@@ -586,7 +488,6 @@ public class AgentDebugServiceImpl implements AgentDebugService {
         message.setContextLength(usage.getContextLength());
         message.setContextUsagePercent(usage.getContextUsagePercent());
         message.setUsageStatus(usage.getUsageStatus());
-        message.setDashboardReportJson(usage.getDashboardReportJson());
         message.setResponseStatus(usage.getResponseStatus());
         message.setInputCredits(defaultDecimal(usage.getInputCredits()));
         message.setOutputCredits(defaultDecimal(usage.getOutputCredits()));
@@ -597,7 +498,6 @@ public class AgentDebugServiceImpl implements AgentDebugService {
 
     private void applyUsageToConversation(AgentConversation conversation, AgentResponseUsage usage) {
         conversation.setApiMode(API_MODE_RESPONSES);
-        conversation.setLatestDashboardSessionId(usage.getLiveSessionId());
         conversation.setLogicalRootSessionId(usage.getLogicalRootSessionId());
         conversation.setLogicalTipSessionId(usage.getLogicalTipSessionId());
         if (USAGE_STATUS_COMPLETE.equals(usage.getUsageStatus())) {
@@ -616,14 +516,9 @@ public class AgentDebugServiceImpl implements AgentDebugService {
 
     private String resolveResponseStatus(
         HermesStreamCapture capture,
-        HermesContextUsageReport dashboardReport,
         String streamErrorMessage
     ) {
         String status = normalize(capture.getResponseStatus());
-        if (status != null) {
-            return status;
-        }
-        status = dashboardReport == null ? null : normalize(dashboardReport.responseStatus());
         if (status != null) {
             return status;
         }
@@ -666,10 +561,6 @@ public class AgentDebugServiceImpl implements AgentDebugService {
 
     private BigDecimal defaultDecimal(BigDecimal value) {
         return value == null ? BigDecimal.ZERO : value;
-    }
-
-    private String decryptOptional(String cipher) {
-        return cipher == null || cipher.isBlank() ? null : agentApiKeyCipher.decrypt(cipher);
     }
 
     private String resolveAssistantContent(HermesStreamCapture capture) {
@@ -841,7 +732,6 @@ public class AgentDebugServiceImpl implements AgentDebugService {
         vo.setConversationCreditUsage(creditUsageTotalOnly(conversationTotalCredits));
         vo.setCreditUsageStatus(resolveCreditUsageStatus(message.getUsageStatus()));
         vo.setRawStreamResponseUsageJson(message.getRawStreamResponseUsageJson());
-        vo.setDashboardReportJson(message.getDashboardReportJson());
         vo.setErrorMessage(message.getErrorMessage());
         vo.setMessageOrder(message.getMessageOrder());
         vo.setCreateTime(message.getCreateTime());
@@ -940,7 +830,6 @@ public class AgentDebugServiceImpl implements AgentDebugService {
         payload.put("turnCreditUsage", creditUsageFromUsage(usage));
         payload.put("conversationCreditUsage", creditUsageTotalOnly(loadConversationTotalCredits(usage.getConversationId())));
         payload.put("creditUsageStatus", resolveCreditUsageStatus(usage.getUsageStatus()));
-        payload.put("dashboardReportJson", usage.getDashboardReportJson());
         try {
             String event = "event: agent.context_usage\n"
                 + "data: " + objectMapper.writeValueAsString(payload) + "\n\n";

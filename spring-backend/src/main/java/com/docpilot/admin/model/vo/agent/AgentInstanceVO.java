@@ -64,20 +64,8 @@ public class AgentInstanceVO {
     @Schema(description = "系统提示词")
     private String systemPrompt;
 
-    @Schema(description = "Hermes Dashboard API基础地址")
-    private String dashboardBaseUrl;
-
-    @Schema(description = "Dashboard API Key脱敏展示值")
-    private String dashboardApiKeyMask;
-
-    @Schema(description = "最近Dashboard检测时间")
-    private LocalDateTime lastDashboardCheckedAt;
-
-    @Schema(description = "最近Dashboard检测延迟（毫秒）")
-    private Long lastDashboardLatencyMs;
-
-    @Schema(description = "最近Dashboard检测信息")
-    private String lastDashboardMessage;
+    @Schema(description = "工作目录路径（服务器文件系统路径）")
+    private String workspacePath;
 
     @Schema(description = "是否启用")
     private Boolean enabled;

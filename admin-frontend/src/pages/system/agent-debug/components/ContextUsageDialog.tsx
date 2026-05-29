@@ -9,8 +9,6 @@ import type { ChatMessage, UsageStats, CreditUsage } from "../agent-types"
 import {
   getContextUsageSnapshot,
   getMessageResponseUsage,
-  parseContextUsageReport,
-  type ContextUsageReport,
 } from "../context-usage"
 
 type ContextUsageDialogProps = {
@@ -114,7 +112,7 @@ function renderCreditUsage(title: string, usage?: CreditUsage | null, status?: s
 }
 
 function resolveReport(message: ChatMessage | null): ContextUsageReport | null {
-  return parseContextUsageReport(message?.dashboardReportJson)
+  return null
 }
 
 export function ContextUsageDialog({

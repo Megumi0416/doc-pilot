@@ -56,7 +56,6 @@ export type StreamContextUsagePayload = {
   conversationOutputTokens?: number
   conversationReasoningTokens?: number
   conversationTotalTokens?: number
-  dashboardReportJson?: string
   inputTokens?: number
   messageId?: number
   outputTokens?: number
@@ -170,7 +169,6 @@ function normalizeMessage(message: GeneratedMessage): AgentMessageRecord {
     conversationReasoningTokens: message.conversationReasoningTokens,
     conversationTotalTokens: message.conversationTotalTokens,
     createTime: message.createTime,
-    dashboardReportJson: message.dashboardReportJson,
     errorMessage: message.errorMessage,
     id: message.id ?? 0,
     inputTokens: message.inputTokens,
@@ -396,7 +394,6 @@ function normalizeContextUsagePayload(
     conversationOutputTokens: readNumber(payload.conversationOutputTokens),
     conversationReasoningTokens: readNumber(payload.conversationReasoningTokens),
     conversationTotalTokens: readNumber(payload.conversationTotalTokens),
-    dashboardReportJson: readString(payload.dashboardReportJson) || undefined,
     inputTokens: readNumber(payload.inputTokens),
     messageId: readNumber(payload.messageId),
     outputTokens: readNumber(payload.outputTokens),

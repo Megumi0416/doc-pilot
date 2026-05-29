@@ -33,11 +33,8 @@ public class AgentInstanceUpdateDTO {
     @Schema(description = "Hermes API Key，留空表示不修改")
     private String apiKey;
 
-    @Schema(description = "Hermes Dashboard API基础地址")
-    private String dashboardBaseUrl;
-
-    @Schema(description = "Hermes Dashboard API Key，留空表示不修改")
-    private String dashboardApiKey;
+    @Schema(description = "工作目录路径（服务器文件系统路径），留空表示不修改")
+    private String workspacePath;
 
     @Schema(description = "默认模型")
     private String defaultModel;

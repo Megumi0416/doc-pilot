@@ -20,11 +20,7 @@ export type AgentInstanceRecord = {
   description?: string
   baseUrl: string
   apiKeyMask?: string
-  dashboardBaseUrl?: string
-  dashboardApiKeyMask?: string
-  lastDashboardCheckedAt?: string
-  lastDashboardLatencyMs?: number
-  lastDashboardMessage?: string
+  workspacePath?: string
   defaultModel?: string
   modelName?: string
   modelProvider?: string
@@ -57,7 +53,6 @@ export type AgentInstanceCheckResult = {
   enabled: boolean
   healthStatus: AgentHealthStatus
   message: string
-  dashboardMessage?: string
   checkedAt?: string
   latencyMs?: number
 }
@@ -73,8 +68,7 @@ export type AgentInstanceFormValues = {
   description: string
   baseUrl: string
   apiKey: string
-  dashboardBaseUrl: string
-  dashboardApiKey: string
+  workspacePath: string
   defaultModel: string
   modelName: string
   modelProvider: string
@@ -106,8 +100,7 @@ export const EMPTY_AGENT_FORM: AgentInstanceFormValues = {
   description: "",
   baseUrl: "",
   apiKey: "",
-  dashboardBaseUrl: "",
-  dashboardApiKey: "",
+  workspacePath: "",
   defaultModel: "",
   modelName: "",
   modelProvider: "",

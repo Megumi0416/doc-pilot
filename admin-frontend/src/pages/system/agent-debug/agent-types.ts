@@ -43,7 +43,6 @@ export type ChatMessage = {
   conversationCreditUsage?: CreditUsage
   creditUsageStatus?: string
   rawStreamResponseUsageJson?: string
-  dashboardReportJson?: string
 }
 
 export type CreditUsage = {
@@ -110,7 +109,6 @@ export type AgentMessageRecord = {
   conversationCreditUsage?: CreditUsage
   creditUsageStatus?: string
   rawStreamResponseUsageJson?: string
-  dashboardReportJson?: string
   errorMessage?: string
   messageOrder?: number
   createTime?: string

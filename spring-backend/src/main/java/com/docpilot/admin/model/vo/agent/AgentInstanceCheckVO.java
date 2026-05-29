@@ -30,9 +30,6 @@ public class AgentInstanceCheckVO {
     @Schema(description = "检测信息")
     private String message;
 
-    @Schema(description = "Dashboard检测信息")
-    private String dashboardMessage;
-
     @Schema(description = "检测时间")
     private LocalDateTime checkedAt;
 

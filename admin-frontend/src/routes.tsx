@@ -19,7 +19,6 @@ import FrontUserManagement from "@/pages/business/FrontUserManagement"
 import CreditCdkManagement from "@/pages/business/CreditCdkManagement"
 import CreditTransactions from "@/pages/business/CreditTransactions"
 import AgentManagementPage from "@/pages/system/AgentManagementPage"
-import AgentInstanceDetailPage from "@/pages/system/AgentInstanceDetailPage"
 import AgentDebugPage from "@/pages/system/AgentDebugPage"
 import AgentUsageStatsPage from "@/pages/system/AgentUsageStatsPage"
 import LlmModelManagementPage from "@/pages/system/LlmModelManagementPage"
@@ -57,7 +56,6 @@ export const appRoutes: RouteConfig[] = [
   { path: "/llm/models", title: "模型管理", icon: "Sparkles", element: <LlmModelManagementPage /> },
   { path: "/llm/playground", title: "模型Playground", icon: "MessageSquareCode", element: <LlmPlaygroundPage /> },
   { path: "/agent/agents", title: "Agent管理", icon: "Network", element: <AgentManagementPage /> },
-  { path: "/agent/instances/detail", title: "Agent详细配置", icon: "SlidersHorizontal", element: <AgentInstanceDetailPage />, hidden: true },
   { path: "/agent/agent-debug", title: "Agent调试", icon: "Bot", element: <AgentDebugPage /> },
   { path: "/agent/usage", title: "Agent用量统计", icon: "BarChart3", element: <AgentUsageStatsPage /> },
   { path: "/business/front-users", title: "前台用户", icon: "Users", element: <FrontUserManagement /> },

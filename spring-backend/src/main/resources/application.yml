@@ -14,6 +14,10 @@ spring:
     name: spring-backend
   profiles:
     active: dev
+  servlet:
+    multipart:
+      max-file-size: 100MB
+      max-request-size: 100MB
   mvc:
     async:
       request-timeout: 1800000
@@ -104,6 +108,9 @@ app:
 
 agent:
   api-key-secret: ${AGENT_API_KEY_SECRET:change-me-for-local-development-only}
+
+workspace:
+  max-file-size: ${workspace.max-file-size:104857600}
 
 llm:
   api-key-secret: ${LLM_API_KEY_SECRET:change-me-for-local-development-only}

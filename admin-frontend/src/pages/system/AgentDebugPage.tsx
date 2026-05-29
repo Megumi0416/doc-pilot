@@ -211,7 +211,7 @@ function buildContextIndicator(
       show: true,
       status: "loading",
       style,
-      summary: "正在查询 Dashboard API...",
+      summary: "正在查询上下文...",
     }
   }
 
@@ -236,7 +236,7 @@ function buildContextIndicator(
     return {
       detail: latestAssistant.responseId
         ? `response.id ${latestAssistant.responseId} 未拿到完整上下文用量`
-        : "请检查 Dashboard API 配置",
+        : "请检查 Agent 配置",
       label: "!",
       message: latestAssistant,
       show: true,
@@ -358,7 +358,6 @@ function mapMessageRecord(record: AgentMessageRecord): ChatMessage {
     conversationCreditUsage: record.conversationCreditUsage,
     creditUsageStatus: record.creditUsageStatus,
     rawStreamResponseUsageJson: record.rawStreamResponseUsageJson,
-    dashboardReportJson: record.dashboardReportJson,
   }
 }
 
@@ -562,9 +561,6 @@ export default function AgentDebugPage() {
     return [
       selectedAgentInstance.baseUrl,
       selectedAgentInstance.apiKeyMask,
-      selectedAgentInstance.dashboardBaseUrl
-        ? `Dashboard ${selectedAgentInstance.dashboardBaseUrl}`
-        : "未配置 Dashboard",
     ].filter(Boolean).join(" · ")
   }, [selectedAgentInstance])
   const contextIndicator = useMemo(
@@ -867,23 +863,12 @@ export default function AgentDebugPage() {
               lastHealthCheckedAt: status.checkedAt,
               lastHealthLatencyMs: status.latencyMs,
               lastHealthMessage: status.message,
-              lastDashboardCheckedAt: instance.dashboardBaseUrl
-                ? status.checkedAt
-                : instance.lastDashboardCheckedAt,
-              lastDashboardLatencyMs: instance.dashboardBaseUrl
-                ? status.latencyMs
-                : instance.lastDashboardLatencyMs,
-              lastDashboardMessage: instance.dashboardBaseUrl
-                ? status.dashboardMessage
-                : instance.lastDashboardMessage,
             }
           : instance
       )))
       setHealth({
         checkedAt: status.checkedAt ? parseDateValue(status.checkedAt) : Date.now(),
-        detail: status.dashboardMessage
-          ? `${status.message}；${status.dashboardMessage}`
-          : status.message,
+        detail: status.message,
         state: status.healthStatus === "ONLINE" ? "online" : "offline",
       })
       if (status.healthStatus === "ONLINE") {
@@ -986,7 +971,6 @@ export default function AgentDebugPage() {
               totalTokens: usage.conversationTotalTokens,
             }
           : message.conversationUsage,
-      dashboardReportJson: usage.dashboardReportJson ?? message.dashboardReportJson,
       rawStreamResponseUsageJson:
         usage.rawStreamResponseUsageJson ?? message.rawStreamResponseUsageJson,
       reasoningTokens: usage.reasoningTokens ?? message.reasoningTokens,

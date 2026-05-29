@@ -273,19 +273,16 @@ export function getMessageResponseUsage(
 }
 
 export function getContextUsageSnapshot(message?: ChatMessage | null): ContextUsageSnapshot {
-  const report = parseContextUsageReport(message?.dashboardReportJson)
-  const context = report?.context
-  const contextLength = context?.contextLength ?? message?.contextLength
-  const usagePercent = context?.usagePercent ?? message?.contextUsagePercent
+  const contextLength = message?.contextLength
+  const usagePercent = message?.contextUsagePercent
   const usedTokens =
-    context?.lastPromptTokens ??
-    (contextLength != null && usagePercent != null
+    contextLength != null && usagePercent != null
       ? Math.round((contextLength * usagePercent) / 100)
-      : undefined)
+      : undefined
 
   return {
     contextLength,
-    report,
+    report: null,
     usagePercent,
     usedTokens,
   }

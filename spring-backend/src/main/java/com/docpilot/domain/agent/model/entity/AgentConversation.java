@@ -39,9 +39,6 @@ public class AgentConversation extends BaseEntity {
     @Schema(description = "最近Hermes响应ID")
     private String latestResponseId;
 
-    @Schema(description = "最近Dashboard live session ID")
-    private String latestDashboardSessionId;
-
     @Schema(description = "逻辑会话根Session ID")
     private String logicalRootSessionId;
 

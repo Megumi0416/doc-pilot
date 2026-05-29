@@ -131,7 +131,6 @@ export default function AgentManagementPage() {
   const [deleteTarget, setDeleteTarget] = useState<AgentInstanceRecord | null>(null)
   const [editingId, setEditingId] = useState<number | null>(null)
   const [editingMask, setEditingMask] = useState("")
-  const [editingDashboardMask, setEditingDashboardMask] = useState("")
   const [formValues, setFormValues] = useState<AgentInstanceFormValues>(EMPTY_AGENT_FORM)
   const [saving, setSaving] = useState(false)
   const [checkingAll, setCheckingAll] = useState(false)
@@ -180,7 +179,6 @@ export default function AgentManagementPage() {
   function openCreateDialog() {
     setEditingId(null)
     setEditingMask("")
-    setEditingDashboardMask("")
     setFormValues(EMPTY_AGENT_FORM)
     setDialogOpen(true)
   }
@@ -191,13 +189,11 @@ export default function AgentManagementPage() {
       const detail = await getManagedAgentInstanceDetail(id)
       setEditingId(id)
       setEditingMask(detail.apiKeyMask || "")
-      setEditingDashboardMask(detail.dashboardApiKeyMask || "")
       setFormValues({
         apiKey: "",
         baseUrl: detail.baseUrl,
         code: detail.code,
-        dashboardApiKey: "",
-        dashboardBaseUrl: detail.dashboardBaseUrl || "",
+        workspacePath: (detail as any).workspacePath || "",
         defaultModel: detail.defaultModel || "",
         modelName: detail.modelName || detail.defaultModel || "",
         modelProvider: detail.modelProvider || "",
@@ -242,10 +238,6 @@ export default function AgentManagementPage() {
     }
     if (!editingId && !formValues.apiKey.trim()) {
       toast({ title: "新增实例时必须填写 API Key", variant: "destructive" })
-      return
-    }
-    if (formValues.dashboardApiKey.trim() && !formValues.dashboardBaseUrl.trim()) {
-      toast({ title: "填写 Dashboard Key 时需要同时配置 Dashboard 地址", variant: "destructive" })
       return
     }
 
@@ -318,15 +310,6 @@ export default function AgentManagementPage() {
               lastHealthCheckedAt: result.checkedAt,
               lastHealthLatencyMs: result.latencyMs,
               lastHealthMessage: result.message,
-              lastDashboardCheckedAt: instance.dashboardBaseUrl
-                ? result.checkedAt
-                : instance.lastDashboardCheckedAt,
-              lastDashboardLatencyMs: instance.dashboardBaseUrl
-                ? result.latencyMs
-                : instance.lastDashboardLatencyMs,
-              lastDashboardMessage: instance.dashboardBaseUrl
-                ? result.dashboardMessage
-                : instance.lastDashboardMessage,
             }
           : instance
       )))
@@ -361,15 +344,6 @@ export default function AgentManagementPage() {
           lastHealthCheckedAt: result.checkedAt,
           lastHealthLatencyMs: result.latencyMs,
           lastHealthMessage: result.message,
-          lastDashboardCheckedAt: instance.dashboardBaseUrl
-            ? result.checkedAt
-            : instance.lastDashboardCheckedAt,
-          lastDashboardLatencyMs: instance.dashboardBaseUrl
-            ? result.latencyMs
-            : instance.lastDashboardLatencyMs,
-          lastDashboardMessage: instance.dashboardBaseUrl
-            ? result.dashboardMessage
-            : instance.lastDashboardMessage,
         }
       }))
       setOverview(await getManagedAgentOverview())
@@ -387,10 +361,6 @@ export default function AgentManagementPage() {
 
   function goToDebug(instanceId: number) {
     navigate(`/agent/agent-debug?instanceId=${instanceId}`)
-  }
-
-  function goToDetail(instanceId: number) {
-    navigate(`/agent/instances/detail?id=${instanceId}`)
   }
 
   return (
@@ -545,12 +515,6 @@ export default function AgentManagementPage() {
                             <span className="truncate font-medium" title={instance.name}>{instance.name}</span>
                             <span className="truncate font-mono text-xs text-muted-foreground" title={instance.code}>{instance.code}</span>
                             <span className="truncate font-mono text-xs" title={instance.baseUrl}>{instance.baseUrl}</span>
-                            <span
-                              className="truncate text-muted-foreground"
-                              title={instance.dashboardBaseUrl || undefined}
-                            >
-                              Dashboard：{instance.dashboardBaseUrl || "未配置"}
-                            </span>
                           </div>
                         </TableCell>
                         <TableCell className="min-w-0">
@@ -589,15 +553,6 @@ export default function AgentManagementPage() {
                               variant="outline"
                             >
                               <MessageSquareCode className="h-4 w-4" />
-                            </Button>
-                            <Button
-                              aria-label={`详细配置 ${instance.name}`}
-                              onClick={() => goToDetail(instance.id)}
-                              size="icon"
-                              title="详细配置"
-                              variant="outline"
-                            >
-                              <SlidersHorizontal className="h-4 w-4" />
                             </Button>
                             <Button
                               aria-label={`检测 ${instance.name}`}
@@ -653,12 +608,6 @@ export default function AgentManagementPage() {
                           >
                             {instance.baseUrl}
                           </div>
-                          <div
-                            className="truncate text-muted-foreground"
-                            title={instance.dashboardBaseUrl || undefined}
-                          >
-                            Dashboard：{instance.dashboardBaseUrl || "未配置"}
-                          </div>
                           <div className="truncate" title={enabledModelName(instance) || undefined}>
                             启用模型：{enabledModelName(instance) || "未设置"}
                           </div>
@@ -684,10 +633,6 @@ export default function AgentManagementPage() {
                           <Button onClick={() => goToDebug(instance.id)} size="sm">
                             <MessageSquareCode className="mr-2 h-4 w-4" />
                             去调试
-                          </Button>
-                          <Button onClick={() => goToDetail(instance.id)} size="sm" variant="outline">
-                            <SlidersHorizontal className="mr-2 h-4 w-4" />
-                            详细配置
                           </Button>
                           <Button
                             disabled={checkingIds.includes(instance.id)}
@@ -723,7 +668,7 @@ export default function AgentManagementPage() {
             <DialogTitle>{editingId ? "编辑 Agent 实例" : "新增 Agent 实例"}</DialogTitle>
             <DialogDescription>
               {editingId
-                ? "编辑时 API Key 与 Dashboard Key 可留空，表示继续使用当前密钥。"
+                ? "编辑时 API Key 可留空，表示继续使用当前密钥。"
                 : "登记 Hermes Agent 实例后，调试台即可直接选择使用。"}
             </DialogDescription>
           </DialogHeader>
@@ -747,15 +692,15 @@ export default function AgentManagementPage() {
               />
             </div>
             <div className="grid gap-2 md:col-span-2">
-              <Label htmlFor="agent-dashboard-base-url">Dashboard API 地址</Label>
+              <Label htmlFor="agent-workspace-path">工作目录路径</Label>
               <Input
-                id="agent-dashboard-base-url"
-                onChange={(event) => updateForm("dashboardBaseUrl", event.target.value)}
-                placeholder="https://hermes-dashboard.example.com"
-                value={formValues.dashboardBaseUrl}
+                id="agent-workspace-path"
+                onChange={(event) => updateForm("workspacePath", event.target.value)}
+                placeholder="/opt/workspace"
+                value={formValues.workspacePath}
               />
               <p className="text-xs text-muted-foreground">
-                用于检测 Hermes 状态、按 response_id 拉取上下文与计费用量，并预留给后续远程配置。
+                服务器文件系统路径，用于文件传输 API 的工作区根目录。
               </p>
             </div>
             <div className="grid gap-2 md:col-span-2">
@@ -769,19 +714,6 @@ export default function AgentManagementPage() {
               />
               {editingMask ? (
                 <p className="text-xs text-muted-foreground">当前脱敏值：{editingMask}</p>
-              ) : null}
-            </div>
-            <div className="grid gap-2 md:col-span-2">
-              <Label htmlFor="agent-dashboard-api-key">Dashboard Key</Label>
-              <Input
-                id="agent-dashboard-api-key"
-                onChange={(event) => updateForm("dashboardApiKey", event.target.value)}
-                placeholder={editingId ? "留空则不修改当前 Dashboard Key" : "没有鉴权时可留空"}
-                type="password"
-                value={formValues.dashboardApiKey}
-              />
-              {editingDashboardMask ? (
-                <p className="text-xs text-muted-foreground">当前脱敏值：{editingDashboardMask}</p>
               ) : null}
             </div>
             <div className="grid gap-2">

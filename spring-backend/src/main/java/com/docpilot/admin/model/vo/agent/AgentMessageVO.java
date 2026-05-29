@@ -104,9 +104,6 @@ public class AgentMessageVO {
     @Schema(description = "Responses原始usage JSON")
     private String rawStreamResponseUsageJson;
 
-    @Schema(description = "Dashboard报告JSON")
-    private String dashboardReportJson;
-
     @Schema(description = "错误信息")
     private String errorMessage;
 
