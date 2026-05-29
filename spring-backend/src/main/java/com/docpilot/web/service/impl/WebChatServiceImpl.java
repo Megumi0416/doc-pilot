@@ -15,6 +15,7 @@ import com.docpilot.infra.agent.HermesAgentException;
 import com.docpilot.infra.agent.HermesChatMessage;
 import com.docpilot.infra.agent.HermesResponseStreamRequest;
 import com.docpilot.infra.agent.HermesStreamCapture;
+import com.docpilot.infra.agent.HermesTokenUsage;
 import com.docpilot.infra.agent.HermesToolCallSnapshot;
 import com.docpilot.web.model.vo.chat.WebConversationDetailVO;
 import com.docpilot.web.model.vo.chat.WebConversationSummaryVO;
