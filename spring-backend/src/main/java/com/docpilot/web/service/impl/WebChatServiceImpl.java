@@ -206,15 +206,35 @@ public class WebChatServiceImpl implements WebChatService {
         assistantMessage.setRawStreamResponseUsageJson(blankToNull(capture.getRawResponseUsageJson()));
         assistantMessage.setErrorMessage(errorMessage);
         assistantMessage.setMessageOrder(assistantMessageOrder);
+
+        // Map token usage from capture
+        HermesTokenUsage usage = capture.getResponseUsage();
+        if (usage != null) {
+            assistantMessage.setInputTokens(defaultLong(usage.inputTokens()));
+            assistantMessage.setOutputTokens(defaultLong(usage.outputTokens()));
+            assistantMessage.setTotalTokens(defaultLong(usage.totalTokens()));
+            assistantMessage.setCacheReadTokens(defaultLong(usage.cacheReadTokens()));
+            assistantMessage.setCacheWriteTokens(defaultLong(usage.cacheWriteTokens()));
+            assistantMessage.setReasoningTokens(defaultLong(usage.reasoningTokens()));
+        }
+
         agentMessageMapper.insert(assistantMessage);
 
-        // Update conversation with latest response info
+        // Update conversation with latest response info and cumulative totals
         AgentConversation conversation = agentConversationMapper.selectById(conversationSnapshot.getId());
         if (conversation != null && "completed".equalsIgnoreCase(capture.getResponseStatus())) {
             if (capture.getResponseId() != null && !capture.getResponseId().isBlank()) {
                 conversation.setLatestResponseId(capture.getResponseId());
             }
             conversation.setModel(model);
+            if (usage != null) {
+                conversation.setTotalInputTokens(safeAdd(conversation.getTotalInputTokens(), defaultLong(usage.inputTokens())));
+                conversation.setTotalOutputTokens(safeAdd(conversation.getTotalOutputTokens(), defaultLong(usage.outputTokens())));
+                conversation.setTotalTokens(safeAdd(conversation.getTotalTokens(), defaultLong(usage.totalTokens())));
+                conversation.setTotalCacheReadTokens(safeAdd(conversation.getTotalCacheReadTokens(), defaultLong(usage.cacheReadTokens())));
+                conversation.setTotalCacheWriteTokens(safeAdd(conversation.getTotalCacheWriteTokens(), defaultLong(usage.cacheWriteTokens())));
+                conversation.setTotalReasoningTokens(safeAdd(conversation.getTotalReasoningTokens(), defaultLong(usage.reasoningTokens())));
+            }
             agentConversationMapper.updateById(conversation);
         }
 
@@ -357,6 +377,14 @@ public class WebChatServiceImpl implements WebChatService {
         } catch (JsonProcessingException e) {
             return null;
         }
+    }
+
+    private Long defaultLong(Long value) {
+        return value == null ? 0L : value;
+    }
+
+    private Long safeAdd(Long existing, Long delta) {
+        return defaultLong(existing) + delta;
     }
 
     private void writeErrorEvent(OutputStream outputStream, String message) {
