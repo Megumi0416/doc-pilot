@@ -39,16 +39,8 @@ export interface AgentInstanceVO {
   cacheWriteCreditPer1kTokens?: number;
   /** 系统提示词 */
   systemPrompt?: string;
-  /** Hermes Dashboard API基础地址 */
-  dashboardBaseUrl?: string;
-  /** Dashboard API Key脱敏展示值 */
-  dashboardApiKeyMask?: string;
-  /** 最近Dashboard检测时间 */
-  lastDashboardCheckedAt?: string;
-  /** 最近Dashboard检测延迟（毫秒） */
-  lastDashboardLatencyMs?: number;
-  /** 最近Dashboard检测信息 */
-  lastDashboardMessage?: string;
+  /** 工作目录路径（服务器文件系统路径） */
+  workspacePath?: string;
   /** 是否启用 */
   enabled?: boolean;
   /** 健康状态 */

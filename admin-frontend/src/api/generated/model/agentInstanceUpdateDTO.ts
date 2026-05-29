@@ -15,10 +15,8 @@ export interface AgentInstanceUpdateDTO {
   baseUrl: string;
   /** Hermes API Key，留空表示不修改 */
   apiKey?: string;
-  /** Hermes Dashboard API基础地址 */
-  dashboardBaseUrl?: string;
-  /** Hermes Dashboard API Key，留空表示不修改 */
-  dashboardApiKey?: string;
+  /** 工作目录路径（服务器文件系统路径），留空表示不修改 */
+  workspacePath?: string;
   /** 默认模型 */
   defaultModel?: string;
   /** 模型名称 */

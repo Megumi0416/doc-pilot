@@ -65,8 +65,6 @@ export interface AgentMessageVO {
   creditUsageStatus?: string;
   /** Responses原始usage JSON */
   rawStreamResponseUsageJson?: string;
-  /** Dashboard报告JSON */
-  dashboardReportJson?: string;
   /** 错误信息 */
   errorMessage?: string;
   /** 会话内顺序 */

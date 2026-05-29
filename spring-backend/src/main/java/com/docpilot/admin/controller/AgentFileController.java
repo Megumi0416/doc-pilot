@@ -172,7 +172,7 @@ public class AgentFileController {
         baos.write((twoHyphens + boundary + lineEnd).getBytes());
         baos.write(("Content-Disposition: form-data; name=\"overwrite\"" + lineEnd).getBytes());
         baos.write(lineEnd.getBytes());
-        baos.write((overwrite ? "true" : "false") + lineEnd);
+        baos.write(((overwrite ? "true" : "false") + lineEnd).getBytes());
 
         // Closing boundary
         baos.write((twoHyphens + boundary + twoHyphens + lineEnd).getBytes());
