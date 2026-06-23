@@ -1,9 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
-import { FileText, Loader2, Paperclip, SendHorizontal, Square, Plus } from 'lucide-react'
+import { FileText, Paperclip, SendHorizontal, Square, Plus } from 'lucide-react'
 import { MessageCard } from '@/components/chat/message-card'
 import { ContextUsageDialog } from '@/components/chat/context-usage-dialog'
-import { useWorkspaceLayout } from '@/components/workspace/WorkspaceLayout'
 import {
   streamChat,
   listConversations,
@@ -14,7 +13,7 @@ import {
   downloadWorkspaceFile,
 } from '@/api/chat-api'
 import { useChatStore } from '@/store/chat-store'
-import type { ChatMessage, ChatConversation, UploadedFile } from '@/types/chat'
+import type { ChatMessage, ChatConversation } from '@/types/chat'
 import { Button } from '@/components/ui/button'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { Badge } from '@/components/ui/badge'
@@ -37,14 +36,11 @@ function withUpdatedMessage(
 export default function WorkspaceChatPage() {
   const { id: conversationIdParam } = useParams<{ id: string }>()
   const navigate = useNavigate()
-  const { user } = useWorkspaceLayout()
-
   const {
     conversations,
     activeConversationId,
     isStreaming,
     pendingFiles,
-    uploadingFiles,
     createConversation: storeCreateConversation,
     setActiveConversation,
     updateConversation,
@@ -55,7 +51,6 @@ export default function WorkspaceChatPage() {
     addUploadingFile,
     removeUploadingFile,
     clearPendingFiles,
-    setAbortController,
     updateMessages,
   } = useChatStore()
 
@@ -393,7 +388,9 @@ export default function WorkspaceChatPage() {
                     ? { ...tc, status: 'complete' as const, updatedAt: Date.now() }
                     : tc,
                 ),
-                responseId: (dataObj?.response?.id as string) ?? msg.responseId,
+                responseId:
+                  ((dataObj.response as Record<string, unknown> | undefined)?.id as string | undefined) ??
+                  msg.responseId,
               })),
             )
           }
