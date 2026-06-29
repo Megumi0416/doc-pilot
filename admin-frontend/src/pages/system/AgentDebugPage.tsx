@@ -37,6 +37,7 @@ import type { StreamContextUsagePayload } from "./agent-debug/agent-api"
 import { ContextUsageDialog } from "./agent-debug/components/ContextUsageDialog"
 import { MessageCard } from "./agent-debug/components/MessageCard"
 import { getContextUsageSnapshot } from "./agent-debug/context-usage"
+import { resolveAgentFileDownloadTarget } from "./agent-debug/file-links"
 import {
   checkManagedAgentInstance,
   listManagedAgentInstanceModels,
@@ -960,8 +961,13 @@ export default function AgentDebugPage() {
   function handleDownloadFile(fileName: string) {
     if (!selectedAgentInstanceId) return
     const conversationId = activeConversationId ?? undefined
-    const { directoryPath, resolvedFileName } = splitUploadedFilePath(fileName)
-    void downloadAgentFile(selectedAgentInstanceId, conversationId, directoryPath, resolvedFileName)
+    const target = resolveAgentFileDownloadTarget(fileName, conversationId)
+    void downloadAgentFile(
+      selectedAgentInstanceId,
+      target.conversationId,
+      target.directoryPath,
+      target.resolvedFileName,
+    )
       .catch((error) => {
         setBannerMessage(error instanceof Error ? error.message : "文件下载失败")
       })
@@ -1002,21 +1008,6 @@ export default function AgentDebugPage() {
         item.id === conversation.id ? { ...item, ...conversation } : item
       ))
     })
-  }
-
-  function splitUploadedFilePath(filePathOrName: string) {
-    const normalized = filePathOrName.replace(/\\/g, "/")
-    const lastSlashIndex = normalized.lastIndexOf("/")
-    if (lastSlashIndex < 0) {
-      return {
-        directoryPath: "",
-        resolvedFileName: normalized,
-      }
-    }
-    return {
-      directoryPath: normalized.slice(0, lastSlashIndex),
-      resolvedFileName: normalized.slice(lastSlashIndex + 1),
-    }
   }
 
   function updateOptimisticAssistant(

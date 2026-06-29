@@ -36,8 +36,12 @@ try {
 
   const emittedSource = readFileSync(emittedPath, "utf8")
   assert.match(emittedSource, /extractAssistantFileLinks/)
+  assert.match(emittedSource, /resolveAgentFileDownloadTarget/)
 
-  const { extractAssistantFileLinks } = await import(pathToFileURL(emittedPath))
+  const {
+    extractAssistantFileLinks,
+    resolveAgentFileDownloadTarget,
+  } = await import(pathToFileURL(emittedPath))
 
   assert.deepEqual(
     extractAssistantFileLinks("\u6587\u4ef6\u4f4d\u7f6e\uff1a /opt/workspace/hello.txt"),
@@ -52,6 +56,24 @@ try {
   assert.deepEqual(
     extractAssistantFileLinks("\u7ed3\u679c\uff1a[file]/opt/workspace/hello.txt[/file]\n/opt/workspace/hello.txt"),
     [],
+  )
+
+  assert.deepEqual(
+    resolveAgentFileDownloadTarget("/opt/workspace/hello.txt", 42),
+    {
+      conversationId: undefined,
+      directoryPath: "/opt/workspace",
+      resolvedFileName: "hello.txt",
+    },
+  )
+
+  assert.deepEqual(
+    resolveAgentFileDownloadTarget("hello.txt", 42),
+    {
+      conversationId: 42,
+      directoryPath: "",
+      resolvedFileName: "hello.txt",
+    },
   )
 } finally {
   rmSync(tempDir, { force: true, recursive: true })

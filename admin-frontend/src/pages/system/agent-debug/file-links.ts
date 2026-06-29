@@ -4,6 +4,12 @@ export type AssistantFileLink = {
   start: number
 }
 
+export type AgentFileDownloadTarget = {
+  conversationId?: number
+  directoryPath: string
+  resolvedFileName: string
+}
+
 const FILE_TAG_REGEX = /\[file\]([\s\S]*?)\[\/file\]/g
 const WORKSPACE_PATH_REGEX = /`?(\/opt\/workspace\/[^\s`\uFF0C\u3002\uFF1B\u3001\uFF01\uFF1F)\]}>"']+)`?/g
 
@@ -54,4 +60,27 @@ export function extractAssistantFileLinks(content: string): AssistantFileLink[] 
   }
 
   return links
+}
+
+export function resolveAgentFileDownloadTarget(
+  filePathOrName: string,
+  activeConversationId?: number,
+): AgentFileDownloadTarget {
+  const normalized = filePathOrName.replace(/\\/g, "/")
+  const lastSlashIndex = normalized.lastIndexOf("/")
+  if (lastSlashIndex < 0) {
+    return {
+      conversationId: activeConversationId,
+      directoryPath: "",
+      resolvedFileName: normalized,
+    }
+  }
+
+  return {
+    conversationId: normalized.startsWith("/opt/workspace/")
+      ? undefined
+      : activeConversationId,
+    directoryPath: normalized.slice(0, lastSlashIndex),
+    resolvedFileName: normalized.slice(lastSlashIndex + 1),
+  }
 }
