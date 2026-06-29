@@ -2,6 +2,7 @@ package com.docpilot.web.controller;
 
 import com.docpilot.common.R;
 import com.docpilot.web.model.vo.workspace.WorkspaceFileUploadVO;
+import com.docpilot.web.model.vo.workspace.WorkspaceFileVO;
 import com.docpilot.web.service.WorkspaceFileService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -12,6 +13,8 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
+import java.util.List;
+
 @RestController
 @RequestMapping("/api/v1/agent/files")
 @RequiredArgsConstructor
@@ -19,6 +22,14 @@ import org.springframework.web.multipart.MultipartFile;
 public class WebWorkspaceController {
 
     private final WorkspaceFileService workspaceFileService;
+
+    @GetMapping
+    @Operation(operationId = "listWorkspaceFiles", summary = "查询 Agent 工作区文件")
+    public R<List<WorkspaceFileVO>> list(
+        @RequestParam("conversationId") String conversationId
+    ) {
+        return R.ok(workspaceFileService.listFiles(conversationId));
+    }
 
     @PostMapping(value = "/upload", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     @Operation(operationId = "uploadWorkspaceFile", summary = "上传文件到 Agent 工作区")

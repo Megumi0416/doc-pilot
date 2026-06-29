@@ -12,6 +12,7 @@ import com.docpilot.domain.agent.model.entity.AgentInstance;
 import com.docpilot.infra.agent.AgentApiKeyCipher;
 import com.docpilot.infra.agent.AgentWorkspacePathResolver;
 import com.docpilot.web.model.vo.workspace.WorkspaceFileUploadVO;
+import com.docpilot.web.model.vo.workspace.WorkspaceFileVO;
 import com.docpilot.web.security.WebSecurityUtils;
 import com.docpilot.web.service.WorkspaceFileService;
 import lombok.RequiredArgsConstructor;
@@ -33,6 +34,7 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.util.List;
 import java.util.UUID;
 
 @Service
@@ -55,6 +57,22 @@ public class WorkspaceFileServiceImpl implements WorkspaceFileService {
     private final HttpClient httpClient = HttpClient.newBuilder()
         .connectTimeout(Duration.ofSeconds(10))
         .build();
+
+    @Override
+    public List<WorkspaceFileVO> listFiles(String conversationId) {
+        Long userId = requireCurrentUserId();
+        Long parsedConversationId = parseId(conversationId, "会话ID");
+        getOwnedConversation(parsedConversationId, userId);
+
+        return agentFileMapper.selectList(new LambdaQueryWrapper<AgentFile>()
+                .eq(AgentFile::getConversationId, parsedConversationId)
+                .eq(AgentFile::getOwnerType, OWNER_TYPE_WEB)
+                .eq(AgentFile::getOwnerId, userId)
+                .orderByDesc(AgentFile::getCreateTime))
+            .stream()
+            .map(this::toFileVO)
+            .toList();
+    }
 
     @Override
     public WorkspaceFileUploadVO uploadFile(String conversationId, MultipartFile file) {
@@ -122,6 +140,26 @@ public class WorkspaceFileServiceImpl implements WorkspaceFileService {
             .contentType(MediaType.APPLICATION_OCTET_STREAM)
             .header(HttpHeaders.CONTENT_LENGTH, response.headers().firstValue("content-length").orElse("-1"))
             .body(new InputStreamResource(response.body()));
+    }
+
+    private WorkspaceFileVO toFileVO(AgentFile file) {
+        WorkspaceFileVO vo = new WorkspaceFileVO();
+        vo.setId(file.getId());
+        vo.setFileRole(file.getFileRole());
+        vo.setDisplayName(resolveDisplayName(file));
+        vo.setRelativePath(file.getRelativePath());
+        vo.setMimeType(file.getMimeType());
+        vo.setSize(file.getSizeBytes());
+        vo.setSourceMessageId(file.getSourceMessageId());
+        vo.setCreateTime(file.getCreateTime());
+        return vo;
+    }
+
+    private String resolveDisplayName(AgentFile file) {
+        if (file.getOriginalName() != null && !file.getOriginalName().isBlank()) {
+            return file.getOriginalName();
+        }
+        return fileName(file.getRelativePath());
     }
 
     private AgentConversation getOwnedConversation(Long id, Long userId) {
