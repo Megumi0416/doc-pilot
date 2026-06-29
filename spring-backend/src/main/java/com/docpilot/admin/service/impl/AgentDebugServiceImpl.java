@@ -27,6 +27,7 @@ import com.docpilot.domain.agent.model.entity.AgentConversation;
 import com.docpilot.domain.agent.model.entity.AgentInstance;
 import com.docpilot.domain.agent.model.entity.AgentMessage;
 import com.docpilot.domain.agent.model.entity.AgentResponseUsage;
+import com.docpilot.domain.agent.service.AgentCreditCalculator;
 import com.docpilot.infra.agent.AgentApiKeyCipher;
 import com.docpilot.infra.agent.AgentPromptTemplateRenderer;
 import com.docpilot.infra.agent.HermesAgentClient;
@@ -50,7 +51,6 @@ import org.springframework.web.servlet.mvc.method.annotation.StreamingResponseBo
 import java.io.IOException;
 import java.io.OutputStream;
 import java.math.BigDecimal;
-import java.math.RoundingMode;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -1264,9 +1264,7 @@ public class AgentDebugServiceImpl implements AgentDebugService {
     }
 
     private BigDecimal calculateCredit(Long tokens, BigDecimal ratePer1k) {
-        return BigDecimal.valueOf(defaultLong(tokens))
-            .multiply(ratePer1k == null ? BigDecimal.ZERO : ratePer1k)
-            .divide(BigDecimal.valueOf(1000), 6, RoundingMode.HALF_UP);
+        return AgentCreditCalculator.calculate(tokens, ratePer1k);
     }
 
     private String resolveCreditUsageStatus(String usageStatus) {
