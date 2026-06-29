@@ -1467,22 +1467,85 @@
   .agent-debug-page .file-tag-button {
     display: inline-flex;
     align-items: center;
-    gap: 0.35rem;
-    padding: 0.35rem 0.65rem;
-    border: 1px solid var(--agent-line);
-    border-radius: 0.5rem;
-    background: var(--agent-surface);
+    gap: 0.55rem;
+    width: min(100%, 28rem);
+    padding: 0.5rem 0.6rem;
+    border: 1px solid var(--agent-line-soft);
+    border-radius: 8px;
+    background: #fafafa;
     cursor: pointer;
-    font-size: 0.8rem;
     color: var(--agent-text-main);
-    transition: background 0.15s;
+    text-align: left;
+    transition:
+      background 0.15s ease,
+      border-color 0.15s ease,
+      box-shadow 0.15s ease;
   }
 
   .agent-debug-page .file-tag-button:hover {
-    background: var(--agent-surface-soft);
+    border-color: var(--agent-line);
+    background: var(--agent-surface);
+    box-shadow: 0 8px 22px rgba(0, 0, 0, 0.06);
   }
 
-  .agent-debug-page .file-tag-button svg {
+  .agent-debug-page .file-tag-icon,
+  .agent-debug-page .file-tag-download-icon {
     flex-shrink: 0;
+  }
+
+  .agent-debug-page .file-tag-icon {
+    display: inline-grid;
+    width: 2rem;
+    height: 2rem;
+    place-items: center;
+    border: 1px solid var(--agent-line-soft);
+    border-radius: 8px;
+    background: var(--agent-surface);
+    color: var(--agent-text-muted);
+  }
+
+  .agent-debug-page .file-tag-copy {
+    display: flex;
+    min-width: 0;
+    flex: 1;
+    flex-direction: column;
+    gap: 0.08rem;
+  }
+
+  .agent-debug-page .file-tag-name {
+    overflow: hidden;
+    color: var(--agent-text-strong);
+    font-size: 0.88rem;
+    font-weight: 500;
+    line-height: 1.35;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .agent-debug-page .file-tag-path {
+    overflow: hidden;
+    color: var(--agent-text-faint);
+    font-family:
+      "JetBrains Mono",
+      "Cascadia Code",
+      "SFMono-Regular",
+      Consolas,
+      monospace;
+    font-size: 0.72rem;
+    line-height: 1.35;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .agent-debug-page .file-tag-download-icon {
+    color: var(--agent-text-faint);
+    transition:
+      color 0.15s ease,
+      transform 0.15s ease;
+  }
+
+  .agent-debug-page .file-tag-button:hover .file-tag-download-icon {
+    color: var(--agent-accent);
+    transform: translateY(1px);
   }
 }

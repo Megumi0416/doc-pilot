@@ -1,11 +1,11 @@
-import { FileText } from "lucide-react"
+import { Download, FileText } from "lucide-react"
 import { math } from "@streamdown/math"
 import { Streamdown } from "streamdown"
 import "katex/dist/katex.min.css"
 import "streamdown/styles.css"
 import type { ChatMessage, ToolCallItem, CreditUsage } from "../agent-types"
 import { getMessageResponseUsage } from "../context-usage"
-import { extractAssistantFileLinks } from "../file-links"
+import { extractAssistantFileLinks, getAgentFileDisplayInfo } from "../file-links"
 import { ToolCallCard } from "./ToolCallCard"
 
 type MessageCardProps = {
@@ -204,45 +204,59 @@ function renderAssistantContent(
 
   return (
     <div className="assistant-flow">
-      {inlineEntries.map((entry) => (
-        <div className="assistant-flow-block" key={`${message.id}-${entry.key}`}>
-          {entry.fileName ? (
-            <button
-              className="file-tag-button"
-              onClick={() => onDownloadFile?.(entry.fileName!)}
-              type="button"
-              title={`下载文件: ${entry.fileName}`}
-            >
-              <FileText size={14} />
-              <span>{entry.fileName}</span>
-            </button>
-          ) : null}
+      {inlineEntries.map((entry) => {
+        const fileInfo = entry.fileName
+          ? getAgentFileDisplayInfo(entry.fileName)
+          : null
 
-          {entry.content.trim().length > 0 ? (
-            <div className="streamdown-shell">
-              <Streamdown
-                animated
-                className="streamdown-body"
-                isAnimating={message.streaming}
-                lineNumbers={false}
-                mode={message.streaming ? "streaming" : "static"}
-                plugins={STREAMDOWN_PLUGINS}
-                translations={STREAMDOWN_TRANSLATIONS}
+        return (
+          <div className="assistant-flow-block" key={`${message.id}-${entry.key}`}>
+            {entry.fileName && fileInfo ? (
+              <button
+                className="file-tag-button"
+                onClick={() => onDownloadFile?.(entry.fileName!)}
+                type="button"
+                title={`下载文件: ${entry.fileName}`}
               >
-                {entry.content}
-              </Streamdown>
-            </div>
-          ) : null}
+                <span className="file-tag-icon" aria-hidden="true">
+                  <FileText size={16} />
+                </span>
+                <span className="file-tag-copy">
+                  <span className="file-tag-name">{fileInfo.displayName}</span>
+                  {fileInfo.directoryPath ? (
+                    <span className="file-tag-path">{fileInfo.directoryPath}</span>
+                  ) : null}
+                </span>
+                <Download className="file-tag-download-icon" size={15} aria-hidden="true" />
+              </button>
+            ) : null}
 
-          {entry.tools.length > 0 ? (
-            <div className="tool-call-list inline-tool-call-list">
-              {entry.tools.map((tool, index) => (
-                <ToolCallCard key={toolCallKey(tool, index)} tool={tool} />
-              ))}
-            </div>
-          ) : null}
-        </div>
-      ))}
+            {entry.content.trim().length > 0 ? (
+              <div className="streamdown-shell">
+                <Streamdown
+                  animated
+                  className="streamdown-body"
+                  isAnimating={message.streaming}
+                  lineNumbers={false}
+                  mode={message.streaming ? "streaming" : "static"}
+                  plugins={STREAMDOWN_PLUGINS}
+                  translations={STREAMDOWN_TRANSLATIONS}
+                >
+                  {entry.content}
+                </Streamdown>
+              </div>
+            ) : null}
+
+            {entry.tools.length > 0 ? (
+              <div className="tool-call-list inline-tool-call-list">
+                {entry.tools.map((tool, index) => (
+                  <ToolCallCard key={toolCallKey(tool, index)} tool={tool} />
+                ))}
+              </div>
+            ) : null}
+          </div>
+        )
+      })}
     </div>
   )
 }

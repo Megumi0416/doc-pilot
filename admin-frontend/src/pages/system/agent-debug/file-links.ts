@@ -10,6 +10,11 @@ export type AgentFileDownloadTarget = {
   resolvedFileName: string
 }
 
+export type AgentFileDisplayInfo = {
+  directoryPath: string
+  displayName: string
+}
+
 const FILE_TAG_REGEX = /\[file\]([\s\S]*?)\[\/file\]/g
 const WORKSPACE_PATH_REGEX = /`?(\/opt\/workspace\/[^\s`\uFF0C\u3002\uFF1B\u3001\uFF01\uFF1F)\]}>"']+)`?/g
 
@@ -60,6 +65,22 @@ export function extractAssistantFileLinks(content: string): AssistantFileLink[] 
   }
 
   return links
+}
+
+export function getAgentFileDisplayInfo(filePathOrName: string): AgentFileDisplayInfo {
+  const normalized = filePathOrName.replace(/\\/g, "/")
+  const lastSlashIndex = normalized.lastIndexOf("/")
+  if (lastSlashIndex < 0) {
+    return {
+      directoryPath: "",
+      displayName: normalized,
+    }
+  }
+
+  return {
+    directoryPath: normalized.slice(0, lastSlashIndex),
+    displayName: normalized.slice(lastSlashIndex + 1),
+  }
 }
 
 export function resolveAgentFileDownloadTarget(

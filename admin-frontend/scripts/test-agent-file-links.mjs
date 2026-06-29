@@ -36,10 +36,12 @@ try {
 
   const emittedSource = readFileSync(emittedPath, "utf8")
   assert.match(emittedSource, /extractAssistantFileLinks/)
+  assert.match(emittedSource, /getAgentFileDisplayInfo/)
   assert.match(emittedSource, /resolveAgentFileDownloadTarget/)
 
   const {
     extractAssistantFileLinks,
+    getAgentFileDisplayInfo,
     resolveAgentFileDownloadTarget,
   } = await import(pathToFileURL(emittedPath))
 
@@ -73,6 +75,22 @@ try {
       conversationId: 42,
       directoryPath: "",
       resolvedFileName: "hello.txt",
+    },
+  )
+
+  assert.deepEqual(
+    getAgentFileDisplayInfo("conversations/35/\u5e2e\u4f60\u521b\u5efa\u4e00\u4e2a.txt"),
+    {
+      directoryPath: "conversations/35",
+      displayName: "\u5e2e\u4f60\u521b\u5efa\u4e00\u4e2a.txt",
+    },
+  )
+
+  assert.deepEqual(
+    getAgentFileDisplayInfo("/opt/workspace/hello.txt"),
+    {
+      directoryPath: "/opt/workspace",
+      displayName: "hello.txt",
     },
   )
 } finally {
