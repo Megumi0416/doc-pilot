@@ -1,4 +1,4 @@
-import { Download, FileText } from "lucide-react"
+import { FileText } from "lucide-react"
 import { math } from "@streamdown/math"
 import { Streamdown } from "streamdown"
 import "katex/dist/katex.min.css"
@@ -219,15 +219,9 @@ function renderAssistantContent(
                 title={`下载文件: ${entry.fileName}`}
               >
                 <span className="file-tag-icon" aria-hidden="true">
-                  <FileText size={16} />
+                  <FileText size={17} />
                 </span>
-                <span className="file-tag-copy">
-                  <span className="file-tag-name">{fileInfo.displayName}</span>
-                  {fileInfo.directoryPath ? (
-                    <span className="file-tag-path">{fileInfo.directoryPath}</span>
-                  ) : null}
-                </span>
-                <Download className="file-tag-download-icon" size={15} aria-hidden="true" />
+                <span className="file-tag-name">{fileInfo.displayName}</span>
               </button>
             ) : null}
 
