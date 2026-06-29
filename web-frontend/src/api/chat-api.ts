@@ -10,6 +10,24 @@ interface ApiResponse<T> {
   data?: T
 }
 
+async function readResponseError(response: Response, fallback: string): Promise<string> {
+  const contentType = response.headers.get('content-type') ?? ''
+  if (contentType.includes('application/json')) {
+    try {
+      const payload = (await response.json()) as ApiResponse<unknown>
+      return payload.message || fallback
+    } catch {
+      return fallback
+    }
+  }
+  try {
+    const text = await response.text()
+    return text || fallback
+  } catch {
+    return fallback
+  }
+}
+
 // ========== Conversation CRUD ==========
 
 export async function listConversations(): Promise<ConversationSummary[]> {
@@ -116,7 +134,16 @@ export async function streamChat(
   })
 
   if (!response.ok) {
-    throw new Error(`流式请求失败: ${response.status}`)
+    throw new Error(await readResponseError(response, `流式请求失败: ${response.status}`))
+  }
+
+  const contentType = response.headers.get('content-type') ?? ''
+  if (contentType.includes('application/json')) {
+    const payload = (await response.json()) as ApiResponse<unknown>
+    if (payload.code !== 200) {
+      throw new Error(payload.message || '流式请求失败')
+    }
+    throw new Error('流式请求返回格式错误')
   }
 
   if (!response.body) {

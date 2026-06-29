@@ -53,6 +53,7 @@ export default function WorkspaceChatPage() {
   } = useChatStore()
 
   const [input, setInput] = useState('')
+  const [workspaceError, setWorkspaceError] = useState<string | null>(null)
   const [contextUsageMessage, setContextUsageMessage] = useState<ChatMessage | null>(null)
   const [contextDialogOpen, setContextDialogOpen] = useState(false)
   const textareaRef = useRef<HTMLTextAreaElement>(null)
@@ -166,6 +167,7 @@ export default function WorkspaceChatPage() {
 
   const createAndOpenConversation = useCallback(async () => {
     try {
+      setWorkspaceError(null)
       const summary = await createConversation()
       const conv: ChatConversation = {
         id: String(summary.id),
@@ -177,8 +179,11 @@ export default function WorkspaceChatPage() {
       }
       storeCreateConversation(conv)
       navigate(`/workspace/chat/${conv.id}`)
-    } catch {
-      // Silent fail
+      return conv.id
+    } catch (error) {
+      const message = error instanceof Error ? error.message : '创建会话失败，请稍后重试'
+      setWorkspaceError(message)
+      return null
     }
   }, [navigate, storeCreateConversation])
 
@@ -203,12 +208,14 @@ export default function WorkspaceChatPage() {
   ])
 
   async function handleFileUpload(file: File) {
-    if (!activeConversationId) return
+    const conversationId = activeConversationId ?? await createAndOpenConversation()
+    if (!conversationId) return
     const fileId = generateId()
     addUploadingFile(fileId)
     try {
+      setWorkspaceError(null)
       const result = await uploadWorkspaceFile(
-        activeConversationId,
+        conversationId,
         file,
       )
       addPendingFile({
@@ -218,13 +225,13 @@ export default function WorkspaceChatPage() {
         size: result.size ?? file.size,
         mimeType: result.mimeType,
       })
-      upsertConversationFile(activeConversationId, {
+      upsertConversationFile(conversationId, {
         ...result,
         fileRole: result.fileRole ?? 'UPLOAD',
       })
-      void refreshConversationFiles(activeConversationId)
-    } catch {
-      // Silent fail
+      void refreshConversationFiles(conversationId)
+    } catch (error) {
+      setWorkspaceError(error instanceof Error ? error.message : '文件上传失败，请稍后重试')
     } finally {
       removeUploadingFile(fileId)
     }
@@ -236,11 +243,12 @@ export default function WorkspaceChatPage() {
   }
 
   async function handleSubmit() {
-    if (!activeConversationId || isStreaming) return
+    if (isStreaming) return
     const trimmedInput = input.trim()
     if (!trimmedInput && pendingFiles.length === 0) return
 
-    const conversationId = activeConversationId
+    const conversationId = activeConversationId ?? await createAndOpenConversation()
+    if (!conversationId) return
     const fileId = crypto.randomUUID()
 
     // Build message content
@@ -294,6 +302,7 @@ export default function WorkspaceChatPage() {
     abortRef.current = controller
 
     try {
+      setWorkspaceError(null)
       await streamChat(
         conversationId,
         content,
@@ -415,6 +424,7 @@ export default function WorkspaceChatPage() {
       )
     } catch (err) {
       if (err instanceof Error && err.name !== 'AbortError') {
+        setWorkspaceError(err.message)
         updateMessages(conversationId, (msgs) =>
           withUpdatedMessage(msgs, assistantMessageId, (msg) => ({
             ...msg,
@@ -492,6 +502,12 @@ export default function WorkspaceChatPage() {
         {/* Composer */}
         <div className="border-t border-border p-4">
           <div className="max-w-3xl mx-auto">
+            {workspaceError ? (
+              <p className="mb-2 rounded-lg border border-destructive/20 bg-destructive/10 px-3 py-2 text-sm text-destructive">
+                {workspaceError}
+              </p>
+            ) : null}
+
             {/* Pending Files */}
             {pendingFiles.length > 0 && (
               <div className="flex flex-wrap gap-2 mb-2">
@@ -532,7 +548,7 @@ export default function WorkspaceChatPage() {
                 variant="outline"
                 size="icon"
                 onClick={() => fileInputRef.current?.click()}
-                disabled={isStreaming || !activeConversationId}
+                disabled={isStreaming}
               >
                 <Paperclip size={16} />
               </Button>
@@ -553,7 +569,7 @@ export default function WorkspaceChatPage() {
               ) : (
                 <Button
                   size="icon"
-                  disabled={!activeConversationId || (!input.trim() && pendingFiles.length === 0)}
+                  disabled={!input.trim() && pendingFiles.length === 0}
                   onClick={() => void handleSubmit()}
                 >
                   <SendHorizontal size={16} />
