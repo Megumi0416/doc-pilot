@@ -1466,12 +1466,14 @@
   /* File tag button in messages */
   .agent-debug-page .file-tag-button {
     display: inline-flex;
+    align-self: flex-start;
     align-items: center;
-    gap: 0.45rem;
+    justify-content: flex-start;
+    gap: 0.4rem;
     width: fit-content;
-    max-width: min(100%, 22rem);
-    min-height: 2.75rem;
-    padding: 0.45rem 0.95rem;
+    max-width: min(100%, 18rem);
+    min-height: 2.35rem;
+    padding: 0.35rem 0.75rem;
     border: 1px solid var(--agent-line);
     border-radius: 10px;
     background: var(--agent-surface);
