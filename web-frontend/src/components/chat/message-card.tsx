@@ -43,7 +43,10 @@ function renderUsageStats(
   if (!usage && !totalCredits) return null
 
   return (
-    <div className="flex flex-wrap gap-x-3 gap-y-1 mt-2 text-xs text-muted-foreground" aria-label="Usage">
+    <div
+      className="mt-3 flex flex-wrap gap-x-3 gap-y-1 text-[11px] leading-5 text-muted-foreground/80"
+      aria-label="Usage"
+    >
       {totalCredits ? <span>{`积分 ${totalCredits}`}</span> : null}
       {usage ? (
         <>
@@ -138,7 +141,7 @@ function renderAssistantContent(
       <div>
         <Streamdown
           animated
-          className="prose prose-sm max-w-none dark:prose-invert"
+          className="prose prose-sm max-w-none text-[15px] leading-7 text-foreground dark:prose-invert"
           isAnimating={message.streaming}
           mode={message.streaming ? 'streaming' : 'static'}
         >
@@ -166,7 +169,7 @@ function renderAssistantContent(
             <div>
               <Streamdown
                 animated
-                className="prose prose-sm max-w-none dark:prose-invert"
+                className="prose prose-sm max-w-none text-[15px] leading-7 text-foreground dark:prose-invert"
                 isAnimating={message.streaming}
                 mode={message.streaming ? 'streaming' : 'static'}
               >
@@ -208,21 +211,34 @@ function renderFileButton(
 
 export function MessageCard({ message, onDownloadFile }: MessageCardProps) {
   const isAssistant = message.role === 'assistant'
+  const meta = (
+    <header
+      className={`flex items-center gap-2 text-xs text-muted-foreground/80 ${
+        isAssistant ? 'mb-2' : 'mt-2 justify-end pr-1'
+      }`}
+    >
+      {isAssistant && message.model ? (
+        <span className="rounded-md bg-muted px-1.5 py-0.5 text-[10px] leading-4 text-muted-foreground">
+          {message.model}
+        </span>
+      ) : null}
+      <span>{formatTime(message.createdAt)}</span>
+    </header>
+  )
 
   return (
     <section
-      className={`py-4 ${isAssistant ? '' : 'ml-auto max-w-[85%]'}`}
+      className={
+        isAssistant
+          ? 'border-b border-border/40 py-5 last:border-b-0'
+          : 'flex flex-col items-end py-5'
+      }
     >
-      <header className="flex items-center gap-2 mb-1.5 text-xs text-muted-foreground">
-        <span>{formatTime(message.createdAt)}</span>
-        {message.model ? (
-          <span className="rounded bg-secondary px-1.5 py-0.5 text-[10px]">{message.model}</span>
-        ) : null}
-      </header>
+      {isAssistant ? meta : null}
 
-      <div className={isAssistant ? '' : ''}>
+      <div className={isAssistant ? 'max-w-none' : 'flex max-w-[78%] flex-col items-end sm:max-w-[720px]'}>
         {message.reasoning ? (
-          <details className="rounded-lg border border-border/50 mb-2 [&[open]>summary]:mb-2">
+          <details className="mb-3 rounded-lg border border-border/60 bg-muted/20 [&[open]>summary]:mb-2">
             <summary className="cursor-pointer px-3 py-2 text-sm font-medium text-muted-foreground select-none">思考过程</summary>
             <div className="px-3 pb-3 text-sm text-muted-foreground whitespace-pre-wrap border-t border-border/50 pt-2">
               {message.reasoning}
@@ -233,10 +249,12 @@ export function MessageCard({ message, onDownloadFile }: MessageCardProps) {
         {isAssistant ? (
           renderAssistantContent(message, onDownloadFile)
         ) : (
-          <div className="rounded-2xl bg-primary px-4 py-3 text-sm text-primary-foreground">
+          <div className="rounded-2xl rounded-tr-md bg-muted px-4 py-3 text-[15px] leading-6 text-foreground shadow-sm ring-1 ring-border/50">
             <div className="whitespace-pre-wrap">{message.content}</div>
           </div>
         )}
+
+        {!isAssistant ? meta : null}
 
         {message.error ? (
           <p className="mt-2 text-sm text-destructive">{message.error}</p>

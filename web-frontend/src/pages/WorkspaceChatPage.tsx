@@ -639,12 +639,12 @@ export default function WorkspaceChatPage() {
       : '用量'
 
   return (
-    <div className="flex h-[calc(100vh-3rem)] min-h-0">
+    <div className="flex h-[calc(100vh-3rem)] min-h-0 bg-background">
       {/* Main Chat Area */}
       <div className="flex-1 flex flex-col">
         {/* Header */}
-        <div className="flex items-center gap-2 px-4 py-2 border-b border-border">
-          <h2 className="font-medium text-sm truncate flex-1">
+        <div className="flex h-11 items-center gap-2 border-b border-border/70 px-4">
+          <h2 className="flex-1 truncate text-sm font-medium text-foreground">
             {activeConversation?.title || '新解析'}
           </h2>
           {activeConversation?.model ? (
@@ -664,7 +664,7 @@ export default function WorkspaceChatPage() {
 
         {/* Messages */}
         <ScrollArea className="flex-1" ref={scrollRef}>
-          <div className="max-w-3xl mx-auto px-4">
+          <div className="mx-auto w-full max-w-[820px] px-5 py-3 sm:px-6">
             {!activeConversation?.messages?.length ? (
               <div className="flex flex-col items-center justify-center h-[60vh] text-center text-muted-foreground">
                 <p className="text-lg font-medium mb-2">开始新的文档解析</p>
@@ -683,8 +683,8 @@ export default function WorkspaceChatPage() {
         </ScrollArea>
 
         {/* Composer */}
-        <div className="border-t border-border p-4">
-          <div className="max-w-3xl mx-auto">
+        <div className="border-t border-border/70 bg-background/95 px-4 py-3">
+          <div className="mx-auto max-w-[820px]">
             {workspaceError ? (
               <p className="mb-2 rounded-lg border border-destructive/20 bg-destructive/10 px-3 py-2 text-sm text-destructive">
                 {workspaceError}
@@ -712,7 +712,7 @@ export default function WorkspaceChatPage() {
               </div>
             )}
 
-            <div className="flex gap-2">
+            <div className="flex items-end gap-2 rounded-2xl border border-border bg-card px-2 py-2 shadow-sm">
               <input
                 type="file"
                 ref={fileInputRef}
@@ -728,8 +728,9 @@ export default function WorkspaceChatPage() {
                 accept=".pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.txt,.md,.html"
               />
               <Button
-                variant="outline"
+                variant="ghost"
                 size="icon"
+                className="shrink-0 rounded-xl text-muted-foreground hover:text-foreground"
                 onClick={() => fileInputRef.current?.click()}
                 disabled={isStreaming}
               >
@@ -737,7 +738,7 @@ export default function WorkspaceChatPage() {
               </Button>
               <textarea
                 ref={textareaRef}
-                className="flex-1 min-h-[40px] max-h-[200px] resize-none rounded-lg border border-border bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ring"
+                className="min-h-[40px] max-h-[180px] flex-1 resize-none border-0 bg-transparent px-2 py-2.5 text-sm leading-5 text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-0"
                 placeholder="输入问题..."
                 value={input}
                 onChange={(e) => setInput(e.target.value)}
@@ -746,12 +747,13 @@ export default function WorkspaceChatPage() {
                 rows={1}
               />
               {isStreaming ? (
-                <Button variant="destructive" size="icon" onClick={stopStreaming}>
+                <Button variant="destructive" size="icon" className="shrink-0 rounded-xl" onClick={stopStreaming}>
                   <Square size={16} />
                 </Button>
               ) : (
                 <Button
                   size="icon"
+                  className="shrink-0 rounded-xl"
                   disabled={!input.trim() && pendingFiles.length === 0}
                   onClick={() => void handleSubmit()}
                 >
