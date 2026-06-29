@@ -17,7 +17,6 @@ import { useChatStore } from '@/store/chat-store'
 import type { ChatConversation, ChatMessage, UsageStats, WebCreditUsageVO } from '@/types/chat'
 import { Button } from '@/components/ui/button'
 import { ScrollArea } from '@/components/ui/scroll-area'
-import { Badge } from '@/components/ui/badge'
 
 function generateId(): string {
   return `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`
@@ -647,9 +646,6 @@ export default function WorkspaceChatPage() {
           <h2 className="flex-1 truncate text-sm font-medium text-foreground">
             {activeConversation?.title || '新解析'}
           </h2>
-          {activeConversation?.model ? (
-            <Badge variant="secondary" className="text-xs">{activeConversation.model}</Badge>
-          ) : null}
           {hasContextUsageData && (
             <Button
               variant="ghost"

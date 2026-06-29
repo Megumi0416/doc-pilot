@@ -217,11 +217,6 @@ export function MessageCard({ message, onDownloadFile }: MessageCardProps) {
         isAssistant ? 'mb-2' : 'mt-2 justify-end pr-1'
       }`}
     >
-      {isAssistant && message.model ? (
-        <span className="rounded-md bg-muted px-1.5 py-0.5 text-[10px] leading-4 text-muted-foreground">
-          {message.model}
-        </span>
-      ) : null}
       <span>{formatTime(message.createdAt)}</span>
     </header>
   )

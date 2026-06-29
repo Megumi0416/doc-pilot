@@ -192,9 +192,6 @@ export function WorkspaceSidebar({
                       </span>
                       <div className="min-w-0 flex-1">
                         <p className="truncate text-sm text-foreground">{conv.title || '新会话'}</p>
-                        {conv.model ? (
-                          <p className="text-xs text-muted-foreground">{conv.model}</p>
-                        ) : null}
                       </div>
                     </button>
                   ))}
