@@ -11,6 +11,23 @@ function truncateText(value: string, maxLength: number): string {
   return `${value.slice(0, Math.max(0, maxLength - 3))}...`
 }
 
+function formatToolName(name: string): string {
+  const normalized = name.trim()
+  const labels: Record<string, string> = {
+    terminal: '运行命令',
+    execute_code: '执行代码',
+    browser_navigate: '浏览网页',
+    browser_click: '操作网页',
+    browser_type: '输入内容',
+    browser_screenshot: '查看页面',
+    read_file: '读取文件',
+    write_file: '写入文件',
+    list_files: '查看文件',
+  }
+
+  return labels[normalized] ?? normalized.replace(/_/g, ' ')
+}
+
 function prettifyArguments(argumentsText: string): string {
   const trimmed = argumentsText.trim()
   if (!trimmed) return ''
@@ -30,6 +47,20 @@ function statusLabel(status: ToolCallItem['status']): string {
   }
 }
 
+function summaryLabel(tool: ToolCallItem): string {
+  if (tool.status === 'error') return '工具调用失败'
+  if (tool.status === 'complete') {
+    return tool.source === 'progress' ? '已读取工具结果' : '已完成工具调用'
+  }
+  if (tool.status === 'pending') return '正在思考中'
+  return tool.source === 'progress' ? '正在读取工具结果' : '正在调用工具'
+}
+
+function detailTitle(tool: ToolCallItem): string {
+  const toolName = formatToolName(tool.name)
+  return tool.source === 'progress' ? `${toolName}结果` : toolName
+}
+
 const STATUS_COLORS: Record<string, string> = {
   pending: 'bg-yellow-500',
   running: 'bg-blue-500',
@@ -40,44 +71,45 @@ const STATUS_COLORS: Record<string, string> = {
 export function ToolCallCard({ tool }: ToolCallCardProps) {
   const [open, setOpen] = useState(false)
   const prettyArguments = prettifyArguments(tool.argumentsText)
-  const summaryText = truncateText(
-    [tool.name, tool.preview].filter(Boolean).join(' · ') || tool.name,
-    25,
-  )
+  const summary = summaryLabel(tool)
+  const detail = detailTitle(tool)
+  const preview = truncateText(detail, 40)
   const statusColor = STATUS_COLORS[tool.status] ?? 'bg-muted-foreground'
 
   return (
-    <div className="rounded-lg border border-border/50 overflow-hidden">
+    <div className="overflow-hidden rounded-xl border border-border/70 bg-card/70">
       <button
-        className="flex items-center gap-2 w-full px-3 py-2 text-sm hover:bg-secondary/50 transition-colors text-left"
+        className="flex w-full items-center gap-2.5 px-3 py-2.5 text-left text-sm transition-colors hover:bg-muted/60"
         onClick={() => setOpen((current) => !current)}
         type="button"
       >
-        <span className="h-2 w-2 rounded-full shrink-0" style={{ backgroundColor: statusColor.replace('bg-', '') }} />
-        <span className={`h-2 w-2 rounded-full shrink-0 ${statusColor}`} />
+        <span className={`size-2 rounded-full ${statusColor}`} />
         {open ? (
-          <ChevronDown size={14} className="text-muted-foreground shrink-0" />
+          <ChevronDown size={14} className="shrink-0 text-muted-foreground" />
         ) : (
-          <ChevronRight size={14} className="text-muted-foreground shrink-0" />
+          <ChevronRight size={14} className="shrink-0 text-muted-foreground" />
         )}
-        <span className="font-mono text-xs text-muted-foreground truncate">
-          {summaryText}
+        <span className="shrink-0 font-medium text-foreground">{summary}</span>
+        <span className="min-w-0 flex-1 truncate text-xs text-muted-foreground">{preview}</span>
+        <span className="hidden shrink-0 text-xs text-muted-foreground sm:inline">
+          查看详情
         </span>
       </button>
 
       {open ? (
-        <div className="border-t border-border/50 px-3 py-3 space-y-2 bg-secondary/30">
-          <div className="flex items-center gap-2 text-xs text-muted-foreground">
+        <div className="space-y-3 border-t border-border/60 bg-muted/25 px-3 py-3">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+            <span className="font-medium text-foreground">{detail}</span>
             <span>{statusLabel(tool.status)}</span>
-            <span className="text-muted-foreground/60">
-              {tool.source === 'progress' ? '进度事件' : '工具调用'}
-            </span>
+            <span>{tool.source === 'progress' ? '工具结果' : '工具调用'}</span>
           </div>
           {tool.preview ? (
-            <p className="text-sm text-muted-foreground italic">{tool.preview}</p>
+            <p className="rounded-lg bg-background/70 px-3 py-2 text-sm leading-6 text-foreground">
+              {tool.preview}
+            </p>
           ) : null}
           {prettyArguments ? (
-            <pre className="text-xs overflow-auto bg-muted/50 rounded-md p-2 font-mono">
+            <pre className="max-h-72 overflow-auto rounded-lg border border-border/60 bg-background/80 p-3 font-mono text-xs leading-5 text-muted-foreground">
               <code>{prettyArguments}</code>
             </pre>
           ) : (
