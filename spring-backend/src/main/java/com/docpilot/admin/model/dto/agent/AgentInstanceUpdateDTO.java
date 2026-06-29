@@ -5,6 +5,8 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import lombok.Data;
 
+import java.math.BigDecimal;
+
 @Data
 @Schema(description = "更新Agent实例请求")
 public class AgentInstanceUpdateDTO {
@@ -45,6 +47,18 @@ public class AgentInstanceUpdateDTO {
 
     @Schema(description = "是否作为前台用户工作台默认Agent实例")
     private Boolean webDefault;
+
+    @Schema(description = "输入Token每千积分费率")
+    private BigDecimal inputCreditPer1kTokens;
+
+    @Schema(description = "输出Token每千积分费率")
+    private BigDecimal outputCreditPer1kTokens;
+
+    @Schema(description = "缓存读取Token每千积分费率")
+    private BigDecimal cacheReadCreditPer1kTokens;
+
+    @Schema(description = "缓存写入Token每千积分费率")
+    private BigDecimal cacheWriteCreditPer1kTokens;
 
     @Schema(description = "排序值")
     private Integer sortOrder;

@@ -36,6 +36,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -166,6 +167,8 @@ public class AgentInstanceServiceImpl implements AgentInstanceService {
         instance.setWebEnabled(Boolean.TRUE.equals(dto.getWebEnabled()));
         instance.setWebDefault(Boolean.TRUE.equals(dto.getWebDefault()));
         normalizeWebFlags(instance);
+        applyCreditRates(instance, dto.getInputCreditPer1kTokens(), dto.getOutputCreditPer1kTokens(),
+            dto.getCacheReadCreditPer1kTokens(), dto.getCacheWriteCreditPer1kTokens());
         instance.setHealthStatus(HEALTH_UNKNOWN);
         instance.setSortOrder(resolveSortOrder(dto.getSortOrder()));
         agentInstanceMapper.insert(instance);
@@ -194,6 +197,8 @@ public class AgentInstanceServiceImpl implements AgentInstanceService {
         instance.setWebEnabled(dto.getWebEnabled() == null ? instance.getWebEnabled() : dto.getWebEnabled());
         instance.setWebDefault(dto.getWebDefault() == null ? instance.getWebDefault() : dto.getWebDefault());
         normalizeWebFlags(instance);
+        applyCreditRates(instance, dto.getInputCreditPer1kTokens(), dto.getOutputCreditPer1kTokens(),
+            dto.getCacheReadCreditPer1kTokens(), dto.getCacheWriteCreditPer1kTokens());
         instance.setSortOrder(dto.getSortOrder() == null ? instance.getSortOrder() : resolveSortOrder(dto.getSortOrder()));
         if (normalize(dto.getApiKey()) != null) {
             instance.setApiKeyCipher(agentApiKeyCipher.encrypt(dto.getApiKey()));
@@ -524,6 +529,26 @@ public class AgentInstanceServiceImpl implements AgentInstanceService {
 
     private Integer resolveSortOrder(Integer sortOrder) {
         return sortOrder == null ? DEFAULT_SORT_ORDER : sortOrder;
+    }
+
+    private void applyCreditRates(
+        AgentInstance instance,
+        BigDecimal inputRate,
+        BigDecimal outputRate,
+        BigDecimal cacheReadRate,
+        BigDecimal cacheWriteRate
+    ) {
+        instance.setInputCreditPer1kTokens(resolveCreditRate(inputRate));
+        instance.setOutputCreditPer1kTokens(resolveCreditRate(outputRate));
+        instance.setCacheReadCreditPer1kTokens(resolveCreditRate(cacheReadRate));
+        instance.setCacheWriteCreditPer1kTokens(resolveCreditRate(cacheWriteRate));
+    }
+
+    private BigDecimal resolveCreditRate(BigDecimal rate) {
+        if (rate == null || rate.signum() < 0) {
+            return BigDecimal.ZERO.setScale(6, RoundingMode.HALF_UP);
+        }
+        return rate.setScale(6, RoundingMode.HALF_UP);
     }
 
     private Long requireCurrentAdminUserId() {

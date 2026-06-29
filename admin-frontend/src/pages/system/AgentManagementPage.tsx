@@ -194,6 +194,10 @@ export default function AgentManagementPage() {
         code: detail.code,
         workspacePath: (detail as any).workspacePath || "",
         systemPrompt: detail.systemPrompt || "",
+        inputCreditPer1kTokens: detail.inputCreditPer1kTokens ?? 0,
+        outputCreditPer1kTokens: detail.outputCreditPer1kTokens ?? 0,
+        cacheReadCreditPer1kTokens: detail.cacheReadCreditPer1kTokens ?? 0,
+        cacheWriteCreditPer1kTokens: detail.cacheWriteCreditPer1kTokens ?? 0,
         description: detail.description || "",
         enabled: detail.enabled,
         webEnabled: detail.webEnabled,
@@ -732,6 +736,47 @@ export default function AgentManagementPage() {
                 type="number"
                 value={String(formValues.sortOrder)}
               />
+            </div>
+            <div className="grid gap-1.5 md:col-span-2">
+              <Label className="text-xs">积分费率 / 1k token</Label>
+              <div className="grid gap-2 sm:grid-cols-4">
+                <Input
+                  className="h-8"
+                  min={0}
+                  onChange={(event) => updateForm("inputCreditPer1kTokens", Number(event.target.value) || 0)}
+                  placeholder="输入"
+                  step="0.000001"
+                  type="number"
+                  value={String(formValues.inputCreditPer1kTokens)}
+                />
+                <Input
+                  className="h-8"
+                  min={0}
+                  onChange={(event) => updateForm("outputCreditPer1kTokens", Number(event.target.value) || 0)}
+                  placeholder="输出"
+                  step="0.000001"
+                  type="number"
+                  value={String(formValues.outputCreditPer1kTokens)}
+                />
+                <Input
+                  className="h-8"
+                  min={0}
+                  onChange={(event) => updateForm("cacheReadCreditPer1kTokens", Number(event.target.value) || 0)}
+                  placeholder="缓存读"
+                  step="0.000001"
+                  type="number"
+                  value={String(formValues.cacheReadCreditPer1kTokens)}
+                />
+                <Input
+                  className="h-8"
+                  min={0}
+                  onChange={(event) => updateForm("cacheWriteCreditPer1kTokens", Number(event.target.value) || 0)}
+                  placeholder="缓存写"
+                  step="0.000001"
+                  type="number"
+                  value={String(formValues.cacheWriteCreditPer1kTokens)}
+                />
+              </div>
             </div>
             <div className="grid gap-1.5">
               <Label className="text-xs">前台工作台</Label>

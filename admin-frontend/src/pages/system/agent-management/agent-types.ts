@@ -72,6 +72,10 @@ export type AgentInstanceFormValues = {
   apiKey: string
   workspacePath: string
   systemPrompt: string
+  inputCreditPer1kTokens: number
+  outputCreditPer1kTokens: number
+  cacheReadCreditPer1kTokens: number
+  cacheWriteCreditPer1kTokens: number
   enabled: boolean
   webEnabled: boolean
   webDefault: boolean
@@ -95,6 +99,10 @@ export const EMPTY_AGENT_FORM: AgentInstanceFormValues = {
   apiKey: "",
   workspacePath: "",
   systemPrompt: "",
+  inputCreditPer1kTokens: 0,
+  outputCreditPer1kTokens: 0,
+  cacheReadCreditPer1kTokens: 0,
+  cacheWriteCreditPer1kTokens: 0,
   enabled: true,
   webEnabled: false,
   webDefault: false,
