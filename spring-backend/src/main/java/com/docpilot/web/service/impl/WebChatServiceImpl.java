@@ -141,6 +141,7 @@ public class WebChatServiceImpl implements WebChatService {
         AgentConversation conversation = getOwnedConversation(Long.parseLong(conversationId), userId);
         AgentInstance agentInstance = getConversationAgentInstance(conversation);
         ensureConversationRuntimeContext(conversation, agentInstance, userId);
+        String runtimeInstructions = renderInstructions(conversation, agentInstance, userId);
         String messageContent = requireText(message, "消息不能为空");
         String resolvedModel = resolveRequiredModel(agentInstance);
         String decryptedApiKey = agentApiKeyCipher.decrypt(agentInstance.getApiKeyCipher());
@@ -161,12 +162,12 @@ public class WebChatServiceImpl implements WebChatService {
         agentMessageMapper.insert(userMessage);
         refreshConversationAfterMessage(conversation, resolvedModel, agentInstance.getId(), messageContent);
 
-        HermesResponseStreamRequest request = new HermesResponseStreamRequest(
-            agentInstance.getBaseUrl(),
+        HermesResponseStreamRequest request = buildStreamRequest(
+            agentInstance,
             decryptedApiKey,
             resolvedModel,
             webAgentRuntimeSupport.buildRuntimeInput(messageContent, conversation.getWorkspacePath()),
-            conversation.getSystemPromptSnapshot(),
+            runtimeInstructions,
             previousResponseId,
             conversationHistory
         );
@@ -179,6 +180,26 @@ public class WebChatServiceImpl implements WebChatService {
             previousResponseId,
             request,
             outputStream
+        );
+    }
+
+    static HermesResponseStreamRequest buildStreamRequest(
+        AgentInstance agentInstance,
+        String decryptedApiKey,
+        String resolvedModel,
+        String runtimeInput,
+        String runtimeInstructions,
+        String previousResponseId,
+        List<HermesChatMessage> conversationHistory
+    ) {
+        return new HermesResponseStreamRequest(
+            agentInstance.getBaseUrl(),
+            decryptedApiKey,
+            resolvedModel,
+            runtimeInput,
+            runtimeInstructions,
+            previousResponseId,
+            conversationHistory
         );
     }
 
