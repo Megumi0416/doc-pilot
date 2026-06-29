@@ -175,33 +175,36 @@ export function WorkspaceSidebar({
       </SidebarContent>
 
       <SidebarFooter className="p-3">
-        <div className="mb-2 rounded-2xl border border-amber-200/70 bg-gradient-to-br from-amber-50 via-white to-orange-50 px-3 py-3 shadow-sm">
-          <div className="flex items-center justify-between gap-3">
-            <div className="min-w-0">
-              <p className="flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-[0.24em] text-amber-700">
-                <SparklesIcon className="size-3.5" />
-                积分余额
+        <div className="mb-2 rounded-xl border border-amber-200/80 bg-gradient-to-br from-amber-50 via-white to-orange-50 px-3 py-3 shadow-sm">
+          <div className="flex items-start justify-between gap-2">
+            <div className="min-w-0 flex-1">
+              <p className="flex items-center gap-1.5 text-[11px] font-medium text-amber-700">
+                <SparklesIcon className="size-3.5 shrink-0" />
+                <span>积分余额</span>
               </p>
-              <p className="mt-1 text-lg font-semibold text-slate-900">
-                {isCreditLoading ? '刷新中...' : `${formattedCreditBalance} 积分`}
+              <p className="mt-1 flex items-baseline gap-1 whitespace-nowrap text-slate-950">
+                <span className="font-display text-2xl font-bold leading-none">
+                  {isCreditLoading ? '--' : formattedCreditBalance}
+                </span>
+                <span className="text-xs font-medium text-slate-600">积分</span>
               </p>
             </div>
-            <div className="flex items-center gap-1.5">
+            <div className="flex shrink-0 items-center gap-1">
               <button
                 type="button"
                 onClick={onRefreshCredit}
                 disabled={!onRefreshCredit || isCreditLoading}
-                className="flex size-8 items-center justify-center rounded-full border border-amber-200 bg-white/80 text-amber-700 transition-colors hover:bg-amber-100 disabled:cursor-not-allowed disabled:opacity-50"
+                className="flex size-7 items-center justify-center rounded-full border border-amber-200 bg-white/80 text-amber-700 transition-colors hover:bg-amber-100 disabled:cursor-not-allowed disabled:opacity-50"
                 aria-label="刷新积分"
               >
-                <RefreshCwIcon className={`size-3.5 ${isCreditLoading ? 'animate-spin' : ''}`} />
+                <RefreshCwIcon className={`size-3 ${isCreditLoading ? 'animate-spin' : ''}`} />
               </button>
               <button
                 type="button"
                 onClick={() => navigate('/workspace/recharge')}
-                className="rounded-full bg-slate-900 px-3 py-1.5 text-xs font-medium text-white transition-colors hover:bg-slate-800"
+                className="rounded-full bg-slate-950 px-2.5 py-1.5 text-xs font-medium text-white transition-colors hover:bg-slate-800"
               >
-                + 充值
+                充值
               </button>
             </div>
           </div>
