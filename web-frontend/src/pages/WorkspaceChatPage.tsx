@@ -122,6 +122,12 @@ function buildUsageStats(dataObj: Record<string, unknown>): UsageStats {
   }
 }
 
+function parseTime(value: string | undefined): number | undefined {
+  if (!value) return undefined
+  const timestamp = new Date(value).getTime()
+  return Number.isFinite(timestamp) ? timestamp : undefined
+}
+
 export default function WorkspaceChatPage() {
   const { id: conversationIdParam } = useParams<{ id: string }>()
   const navigate = useNavigate()
@@ -160,17 +166,20 @@ export default function WorkspaceChatPage() {
     setConversationListLoaded(false)
     listConversations()
       .then((summaries) => {
-        const convs: ChatConversation[] = summaries.map((s) => ({
-          id: String(s.id),
-          title: s.title,
-          messages: [],
-          createdAt: s.createdAt ? new Date(s.createdAt).getTime() : Date.now(),
-          latestResponseId: s.latestResponseId,
-          updatedAt: s.lastMessageAt ? new Date(s.lastMessageAt).getTime() : Date.now(),
-          model: s.model,
-          totalCreditUsage: s.totalCreditUsage,
-          totalCredits: s.totalCredits,
-        }))
+        const convs: ChatConversation[] = summaries.map((s) => {
+          const createdAt = parseTime(s.createdAt ?? s.createTime) ?? Date.now()
+          return {
+            id: String(s.id),
+            title: s.title,
+            messages: [],
+            createdAt,
+            latestResponseId: s.latestResponseId,
+            updatedAt: parseTime(s.lastMessageAt) ?? createdAt,
+            model: s.model,
+            totalCreditUsage: s.totalCreditUsage,
+            totalCredits: s.totalCredits,
+          }
+        })
         syncConversations(convs)
       })
       .catch(() => {})
@@ -248,7 +257,6 @@ export default function WorkspaceChatPage() {
           totalCreditUsage: detail.totalCreditUsage ?? conv.totalCreditUsage,
           totalCredits: detail.totalCredits ?? conv.totalCredits,
           messages: mergeServerMessages(conv.messages, messages),
-          updatedAt: Date.now(),
         }))
         setContextUsageMessage(
           latestUsageMessage
@@ -305,11 +313,12 @@ export default function WorkspaceChatPage() {
     try {
       setWorkspaceError(null)
       const summary = await createConversation()
+      const createdAt = parseTime(summary.createdAt ?? summary.createTime) ?? Date.now()
       const conv: ChatConversation = {
         id: String(summary.id),
         title: summary.title,
         messages: [],
-        createdAt: summary.createdAt ? new Date(summary.createdAt).getTime() : Date.now(),
+        createdAt,
         updatedAt: Date.now(),
         model: summary.model,
         totalCreditUsage: summary.totalCreditUsage,

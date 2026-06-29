@@ -107,4 +107,5 @@ export interface ConversationSummary {
   messageCount?: number
   lastMessageAt?: string
   createdAt?: string
+  createTime?: string
 }

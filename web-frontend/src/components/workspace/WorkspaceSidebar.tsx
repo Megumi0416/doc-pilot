@@ -85,7 +85,7 @@ export function WorkspaceSidebar({
     setCreateConversationError(null)
     try {
       const summary = await createRemoteConversation()
-      const createTime = summary.createdAt ?? (summary as { createTime?: string }).createTime
+      const createTime = summary.createdAt ?? summary.createTime
       const conv: ChatConversation = {
         id: String(summary.id),
         title: summary.title,
