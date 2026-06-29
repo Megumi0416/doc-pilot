@@ -11,11 +11,11 @@ public interface WebChatService {
 
     List<WebConversationSummaryVO> listConversations();
 
-    WebConversationSummaryVO createConversation(String title, String agentInstanceId, String model);
+    WebConversationSummaryVO createConversation(String title);
 
     WebConversationDetailVO getConversationDetail(String conversationId);
 
     void deleteConversation(String conversationId);
 
-    StreamingResponseBody streamChat(String conversationId, String message, String model);
+    StreamingResponseBody streamChat(String conversationId, String message);
 }

@@ -10,6 +10,7 @@ import com.docpilot.domain.agent.model.entity.AgentConversation;
 import com.docpilot.domain.agent.model.entity.AgentInstance;
 import com.docpilot.domain.agent.model.entity.AgentMessage;
 import com.docpilot.infra.agent.AgentApiKeyCipher;
+import com.docpilot.infra.agent.AgentWorkspacePathResolver;
 import com.docpilot.infra.agent.HermesAgentClient;
 import com.docpilot.infra.agent.HermesAgentException;
 import com.docpilot.infra.agent.HermesChatMessage;
@@ -37,6 +38,7 @@ import java.io.OutputStream;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.nio.charset.StandardCharsets;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.*;
 import java.util.stream.Collectors;
@@ -46,8 +48,8 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 public class WebChatServiceImpl implements WebChatService {
 
-    private static final String OWNER_TYPE_WEB = "WEB_USER";
-    private static final String SCENE_WEB_CHAT = "WEB_CHAT";
+    private static final String OWNER_TYPE_WEB = "WEB";
+    private static final String SCENE_WEB_WORKSPACE = "WEB_WORKSPACE";
     private static final String ROLE_USER = "user";
     private static final String ROLE_ASSISTANT = "assistant";
     private static final String API_MODE_RESPONSES = "RESPONSES";
@@ -60,6 +62,8 @@ public class WebChatServiceImpl implements WebChatService {
     private final HermesAgentClient hermesAgentClient;
     private final AgentApiKeyCipher agentApiKeyCipher;
     private final ObjectMapper objectMapper;
+    private final AgentWorkspacePathResolver workspacePathResolver;
+    private final WebAgentRuntimeSupport webAgentRuntimeSupport;
 
     @Override
     public List<WebConversationSummaryVO> listConversations() {
@@ -77,16 +81,16 @@ public class WebChatServiceImpl implements WebChatService {
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public WebConversationSummaryVO createConversation(String title, String agentInstanceId, String model) {
+    public WebConversationSummaryVO createConversation(String title) {
         Long userId = requireCurrentUserId();
-        AgentInstance agentInstance = getEnabledAgentInstance(agentInstanceId);
+        AgentInstance agentInstance = getDefaultWebAgentInstance();
 
         AgentConversation conversation = new AgentConversation();
         conversation.setOwnerType(OWNER_TYPE_WEB);
         conversation.setOwnerId(userId);
-        conversation.setScene(SCENE_WEB_CHAT);
+        conversation.setScene(SCENE_WEB_WORKSPACE);
         conversation.setTitle(truncate(defaultIfBlank(title, DEFAULT_TITLE), MAX_DB_TITLE_LENGTH));
-        conversation.setModel(resolveConversationModel(model, agentInstance));
+        conversation.setModel(resolveRequiredModel(agentInstance));
         conversation.setAgentInstanceId(agentInstance.getId());
         conversation.setApiMode(API_MODE_RESPONSES);
         conversation.setTotalInputTokens(0L);
@@ -97,6 +101,8 @@ public class WebChatServiceImpl implements WebChatService {
         conversation.setTotalReasoningTokens(0L);
         conversation.setMessageCount(0);
         agentConversationMapper.insert(conversation);
+        initializeConversationRuntimeContext(conversation, agentInstance, userId);
+        agentConversationMapper.updateById(conversation);
         return toConversationSummaryVO(conversation);
     }
 
@@ -123,12 +129,13 @@ public class WebChatServiceImpl implements WebChatService {
     }
 
     @Override
-    public StreamingResponseBody streamChat(String conversationId, String message, String model) {
+    public StreamingResponseBody streamChat(String conversationId, String message) {
         Long userId = requireCurrentUserId();
         AgentConversation conversation = getOwnedConversation(Long.parseLong(conversationId), userId);
-        AgentInstance agentInstance = getEnabledAgentInstance(conversation.getAgentInstanceId().toString());
+        AgentInstance agentInstance = getDefaultWebAgentInstance();
+        ensureConversationRuntimeContext(conversation, agentInstance, userId);
         String messageContent = requireText(message, "消息不能为空");
-        String resolvedModel = resolveRequiredModel(model, agentInstance);
+        String resolvedModel = resolveRequiredModel(agentInstance);
         String decryptedApiKey = agentApiKeyCipher.decrypt(agentInstance.getApiKeyCipher());
         String previousResponseId = normalize(conversation.getLatestResponseId());
         List<HermesChatMessage> conversationHistory = previousResponseId == null
@@ -151,8 +158,8 @@ public class WebChatServiceImpl implements WebChatService {
             agentInstance.getBaseUrl(),
             decryptedApiKey,
             resolvedModel,
-            messageContent,
-            agentInstance.getSystemPrompt(),
+            webAgentRuntimeSupport.buildRuntimeInput(messageContent, conversation.getWorkspacePath()),
+            conversation.getSystemPromptSnapshot(),
             previousResponseId,
             conversationHistory
         );
@@ -268,19 +275,16 @@ public class WebChatServiceImpl implements WebChatService {
         return userId;
     }
 
-    private AgentInstance getEnabledAgentInstance(String id) {
-        Long agentInstanceId;
-        try {
-            agentInstanceId = Long.parseLong(id);
-        } catch (NumberFormatException e) {
-            throw new BusinessException(ResultCode.PARAM_ERROR, "Agent 实例ID格式错误");
-        }
-        AgentInstance instance = agentInstanceMapper.selectById(agentInstanceId);
+    private AgentInstance getDefaultWebAgentInstance() {
+        AgentInstance instance = agentInstanceMapper.selectOne(new LambdaQueryWrapper<AgentInstance>()
+            .eq(AgentInstance::getEnabled, Boolean.TRUE)
+            .eq(AgentInstance::getWebEnabled, Boolean.TRUE)
+            .orderByDesc(AgentInstance::getWebDefault)
+            .orderByAsc(AgentInstance::getSortOrder)
+            .orderByAsc(AgentInstance::getId)
+            .last("limit 1"));
         if (instance == null) {
-            throw new BusinessException(ResultCode.NOT_FOUND, "Agent 实例不存在");
-        }
-        if (!Boolean.TRUE.equals(instance.getEnabled())) {
-            throw new BusinessException(ResultCode.PARAM_ERROR, "Agent 实例未启用");
+            throw new BusinessException(ResultCode.PARAM_ERROR, "当前文档助手暂不可用，请稍后再试");
         }
         return instance;
     }
@@ -293,7 +297,72 @@ public class WebChatServiceImpl implements WebChatService {
         if (!OWNER_TYPE_WEB.equals(conversation.getOwnerType()) || !userId.equals(conversation.getOwnerId())) {
             throw new BusinessException(ResultCode.UNAUTHORIZED, "无权访问该会话");
         }
+        if (!SCENE_WEB_WORKSPACE.equals(conversation.getScene())) {
+            throw new BusinessException(ResultCode.NOT_FOUND, "会话不存在");
+        }
         return conversation;
+    }
+
+    private void initializeConversationRuntimeContext(
+        AgentConversation conversation,
+        AgentInstance agentInstance,
+        Long userId
+    ) {
+        String workspacePath = workspacePathResolver.buildWebConversationWorkspacePath(
+            agentInstance.getWorkspacePath(),
+            userId,
+            conversation.getId()
+        );
+        conversation.setWorkspacePath(workspacePath);
+        conversation.setSystemPromptSnapshot(renderInstructions(conversation, agentInstance, userId));
+    }
+
+    private void ensureConversationRuntimeContext(
+        AgentConversation conversation,
+        AgentInstance agentInstance,
+        Long userId
+    ) {
+        boolean changed = false;
+        if (normalize(conversation.getWorkspacePath()) == null) {
+            conversation.setWorkspacePath(workspacePathResolver.buildWebConversationWorkspacePath(
+                agentInstance.getWorkspacePath(),
+                userId,
+                conversation.getId()
+            ));
+            changed = true;
+        }
+        String nextInstructions = renderInstructions(conversation, agentInstance, userId);
+        if (normalize(conversation.getSystemPromptSnapshot()) == null) {
+            conversation.setSystemPromptSnapshot(nextInstructions);
+            changed = true;
+        }
+        if (changed) {
+            agentConversationMapper.updateById(conversation);
+        }
+    }
+
+    private String renderInstructions(
+        AgentConversation conversation,
+        AgentInstance agentInstance,
+        Long userId
+    ) {
+        return webAgentRuntimeSupport.renderInstructions(new WebAgentRuntimeSupport.InstructionContext(
+            agentInstance.getSystemPrompt(),
+            userId,
+            currentUsername(),
+            currentUsername(),
+            conversation.getId(),
+            agentInstance.getName(),
+            conversation.getWorkspacePath(),
+            LocalDate.now(),
+            Collections.emptyList(),
+            null
+        ));
+    }
+
+    private String currentUsername() {
+        var currentUser = WebSecurityUtils.getCurrentUser();
+        return currentUser == null ? "web-user" : currentUser.getUsername();
     }
 
     private String requireText(String value, String message) {
@@ -320,18 +389,16 @@ public class WebChatServiceImpl implements WebChatService {
         return normalized == null ? fallback : normalized;
     }
 
-    private String resolveConversationModel(String model, AgentInstance instance) {
-        String resolved = normalize(model);
-        if (resolved != null) return resolved;
-        resolved = normalize(instance.getDefaultModel());
+    private String resolveConversationModel(AgentInstance instance) {
+        String resolved = normalize(instance.getDefaultModel());
         if (resolved != null) return resolved;
         return normalize(instance.getModelName());
     }
 
-    private String resolveRequiredModel(String model, AgentInstance instance) {
-        String resolved = resolveConversationModel(model, instance);
+    private String resolveRequiredModel(AgentInstance instance) {
+        String resolved = resolveConversationModel(instance);
         if (resolved == null) {
-            throw new BusinessException(ResultCode.PARAM_ERROR, "未指定模型，且实例无默认模型");
+            throw new BusinessException(ResultCode.PARAM_ERROR, "文档助手默认模型未配置，请联系管理员");
         }
         return resolved;
     }

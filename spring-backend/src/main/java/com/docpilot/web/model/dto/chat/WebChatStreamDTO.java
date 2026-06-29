@@ -12,7 +12,4 @@ public class WebChatStreamDTO {
 
     @Schema(description = "用户消息内容")
     private String message;
-
-    @Schema(description = "模型名称（留空使用实例默认模型）")
-    private String model;
 }
