@@ -23,6 +23,7 @@ import org.springframework.beans.BeanUtils;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
 
@@ -82,12 +83,12 @@ public class WebCreditServiceImpl implements WebCreditService {
         }
 
         UserCredit userCredit = getOrCreateUserCredit(userId);
-        long beforeBalance = defaultLong(userCredit.getBalance());
-        long credits = defaultLong(cdkCode.getCredits());
-        long afterBalance = beforeBalance + credits;
+        BigDecimal beforeBalance = defaultDecimal(userCredit.getBalance());
+        BigDecimal credits = BigDecimal.valueOf(defaultLong(cdkCode.getCredits()));
+        BigDecimal afterBalance = beforeBalance.add(credits);
 
         userCredit.setBalance(afterBalance);
-        userCredit.setTotalEarned(defaultLong(userCredit.getTotalEarned()) + credits);
+        userCredit.setTotalEarned(defaultDecimal(userCredit.getTotalEarned()).add(credits));
         userCreditMapper.updateById(userCredit);
 
         CreditTransaction creditTransaction = new CreditTransaction();
@@ -147,9 +148,9 @@ public class WebCreditServiceImpl implements WebCreditService {
 
         UserCredit newUserCredit = new UserCredit();
         newUserCredit.setUserId(userId);
-        newUserCredit.setBalance(0L);
-        newUserCredit.setTotalEarned(0L);
-        newUserCredit.setTotalSpent(0L);
+        newUserCredit.setBalance(BigDecimal.ZERO);
+        newUserCredit.setTotalEarned(BigDecimal.ZERO);
+        newUserCredit.setTotalSpent(BigDecimal.ZERO);
         userCreditMapper.insert(newUserCredit);
         return newUserCredit;
     }
@@ -157,14 +158,14 @@ public class WebCreditServiceImpl implements WebCreditService {
     private CreditBalanceVO toBalanceVO(UserCredit userCredit) {
         CreditBalanceVO vo = new CreditBalanceVO();
         if (userCredit == null) {
-            vo.setBalance(0L);
-            vo.setTotalEarned(0L);
-            vo.setTotalSpent(0L);
+            vo.setBalance(BigDecimal.ZERO);
+            vo.setTotalEarned(BigDecimal.ZERO);
+            vo.setTotalSpent(BigDecimal.ZERO);
             return vo;
         }
-        vo.setBalance(defaultLong(userCredit.getBalance()));
-        vo.setTotalEarned(defaultLong(userCredit.getTotalEarned()));
-        vo.setTotalSpent(defaultLong(userCredit.getTotalSpent()));
+        vo.setBalance(defaultDecimal(userCredit.getBalance()));
+        vo.setTotalEarned(defaultDecimal(userCredit.getTotalEarned()));
+        vo.setTotalSpent(defaultDecimal(userCredit.getTotalSpent()));
         return vo;
     }
 
@@ -174,12 +175,12 @@ public class WebCreditServiceImpl implements WebCreditService {
         return vo;
     }
 
-    private ActivateCdkResultVO toActivateResultVO(Long creditedAmount, UserCredit userCredit) {
+    private ActivateCdkResultVO toActivateResultVO(BigDecimal creditedAmount, UserCredit userCredit) {
         ActivateCdkResultVO vo = new ActivateCdkResultVO();
-        vo.setCreditedAmount(defaultLong(creditedAmount));
-        vo.setBalance(defaultLong(userCredit.getBalance()));
-        vo.setTotalEarned(defaultLong(userCredit.getTotalEarned()));
-        vo.setTotalSpent(defaultLong(userCredit.getTotalSpent()));
+        vo.setCreditedAmount(creditedAmount == null ? BigDecimal.ZERO : creditedAmount);
+        vo.setBalance(defaultDecimal(userCredit.getBalance()));
+        vo.setTotalEarned(defaultDecimal(userCredit.getTotalEarned()));
+        vo.setTotalSpent(defaultDecimal(userCredit.getTotalSpent()));
         return vo;
     }
 
@@ -218,5 +219,9 @@ public class WebCreditServiceImpl implements WebCreditService {
 
     private long defaultLong(Long value) {
         return value == null ? 0L : value;
+    }
+
+    private BigDecimal defaultDecimal(BigDecimal value) {
+        return value == null ? BigDecimal.ZERO : value;
     }
 }

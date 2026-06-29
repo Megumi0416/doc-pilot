@@ -13,7 +13,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
-import java.math.RoundingMode;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
@@ -42,8 +41,8 @@ public class WebAgentCreditBillingServiceImpl implements WebAgentCreditBillingSe
             return;
         }
 
-        long amount = ceilPositiveCredits(usage.getTotalCredits());
-        if (amount <= 0) {
+        BigDecimal amount = normalizePositiveCredits(usage.getTotalCredits());
+        if (amount.signum() <= 0) {
             markUsageBillingStatus(usage, BILLING_STATUS_IGNORED, true);
             return;
         }
@@ -60,21 +59,21 @@ public class WebAgentCreditBillingServiceImpl implements WebAgentCreditBillingSe
             markUsageBillingStatus(usage, BILLING_STATUS_BILLED, false);
             return;
         }
-        if (userCredit == null || defaultLong(userCredit.getBalance()) < amount) {
+        if (userCredit == null || defaultDecimal(userCredit.getBalance()).compareTo(amount) < 0) {
             markUsageBillingStatus(usage, BILLING_STATUS_FAILED, false);
             return;
         }
 
-        long beforeBalance = defaultLong(userCredit.getBalance());
-        long afterBalance = beforeBalance - amount;
+        BigDecimal beforeBalance = defaultDecimal(userCredit.getBalance());
+        BigDecimal afterBalance = beforeBalance.subtract(amount);
         userCredit.setBalance(afterBalance);
-        userCredit.setTotalSpent(defaultLong(userCredit.getTotalSpent()) + amount);
+        userCredit.setTotalSpent(defaultDecimal(userCredit.getTotalSpent()).add(amount));
         userCreditMapper.updateById(userCredit);
 
         CreditTransaction transaction = new CreditTransaction();
         transaction.setUserId(usage.getOwnerId());
         transaction.setType(TX_TYPE_CONSUME);
-        transaction.setAmount(-amount);
+        transaction.setAmount(amount.negate());
         transaction.setBalanceBefore(beforeBalance);
         transaction.setBalanceAfter(afterBalance);
         transaction.setSource(TX_SOURCE_AGENT);
@@ -85,11 +84,11 @@ public class WebAgentCreditBillingServiceImpl implements WebAgentCreditBillingSe
         markUsageBillingStatus(usage, BILLING_STATUS_BILLED, true);
     }
 
-    static long ceilPositiveCredits(BigDecimal totalCredits) {
+    static BigDecimal normalizePositiveCredits(BigDecimal totalCredits) {
         if (totalCredits == null || totalCredits.signum() <= 0) {
-            return 0L;
+            return BigDecimal.ZERO;
         }
-        return totalCredits.setScale(0, RoundingMode.CEILING).longValueExact();
+        return totalCredits;
     }
 
     static String resolveReferenceId(AgentResponseUsage usage) {
@@ -153,8 +152,8 @@ public class WebAgentCreditBillingServiceImpl implements WebAgentCreditBillingSe
         }
     }
 
-    private static Long defaultLong(Long value) {
-        return value == null ? 0L : value;
+    private static BigDecimal defaultDecimal(BigDecimal value) {
+        return value == null ? BigDecimal.ZERO : value;
     }
 
     private static String normalize(String value) {

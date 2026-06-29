@@ -30,6 +30,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.security.SecureRandom;
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
@@ -235,16 +236,16 @@ public class CreditAdminServiceImpl implements CreditAdminService {
         }
 
         UserCredit userCredit = getOrCreateUserCredit(dto.getUserId());
-        long beforeBalance = defaultLong(userCredit.getBalance());
-        long amount = dto.getAmount();
-        long afterBalance = beforeBalance + amount;
-        if (afterBalance < 0) {
+        BigDecimal beforeBalance = defaultDecimal(userCredit.getBalance());
+        BigDecimal amount = BigDecimal.valueOf(dto.getAmount());
+        BigDecimal afterBalance = beforeBalance.add(amount);
+        if (afterBalance.signum() < 0) {
             throw new BusinessException(ResultCode.PARAM_ERROR, "用户积分余额不足");
         }
 
         userCredit.setBalance(afterBalance);
-        if (amount > 0) {
-            userCredit.setTotalEarned(defaultLong(userCredit.getTotalEarned()) + amount);
+        if (amount.signum() > 0) {
+            userCredit.setTotalEarned(defaultDecimal(userCredit.getTotalEarned()).add(amount));
         }
         userCreditMapper.updateById(userCredit);
 
@@ -298,9 +299,9 @@ public class CreditAdminServiceImpl implements CreditAdminService {
 
         UserCredit newUserCredit = new UserCredit();
         newUserCredit.setUserId(userId);
-        newUserCredit.setBalance(0L);
-        newUserCredit.setTotalEarned(0L);
-        newUserCredit.setTotalSpent(0L);
+        newUserCredit.setBalance(BigDecimal.ZERO);
+        newUserCredit.setTotalEarned(BigDecimal.ZERO);
+        newUserCredit.setTotalSpent(BigDecimal.ZERO);
         userCreditMapper.insert(newUserCredit);
         return newUserCredit;
     }
@@ -436,16 +437,16 @@ public class CreditAdminServiceImpl implements CreditAdminService {
         }
 
         UserCredit userCredit = getOrCreateUserCredit(cdkCode.getUsedBy());
-        long beforeBalance = defaultLong(userCredit.getBalance());
-        long deductAmount = Math.min(beforeBalance, defaultLong(cdkCode.getCredits()));
-        long afterBalance = beforeBalance - deductAmount;
+        BigDecimal beforeBalance = defaultDecimal(userCredit.getBalance());
+        BigDecimal deductAmount = beforeBalance.min(BigDecimal.valueOf(defaultLong(cdkCode.getCredits())));
+        BigDecimal afterBalance = beforeBalance.subtract(deductAmount);
         userCredit.setBalance(afterBalance);
         userCreditMapper.updateById(userCredit);
 
         CreditTransaction transaction = new CreditTransaction();
         transaction.setUserId(cdkCode.getUsedBy());
         transaction.setType(TX_TYPE_REFUND);
-        transaction.setAmount(-deductAmount);
+        transaction.setAmount(deductAmount.negate());
         transaction.setBalanceBefore(beforeBalance);
         transaction.setBalanceAfter(afterBalance);
         transaction.setSource(TX_SOURCE_CDK);
@@ -460,6 +461,10 @@ public class CreditAdminServiceImpl implements CreditAdminService {
 
     private long defaultLong(Long value) {
         return value == null ? 0L : value;
+    }
+
+    private BigDecimal defaultDecimal(BigDecimal value) {
+        return value == null ? BigDecimal.ZERO : value;
     }
 
     private String normalize(String value) {

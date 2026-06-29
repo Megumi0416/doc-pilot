@@ -43,7 +43,7 @@ interface WorkspaceSidebarProps {
   user?: WebUserVO
   onLogout: () => void
   isLoggingOut: boolean
-  creditBalance?: number | null
+  creditBalance?: number | string | null
   isCreditLoading?: boolean
   onRefreshCredit?: () => void
 }
@@ -183,7 +183,7 @@ export function WorkspaceSidebar({
                 <span>积分余额</span>
               </p>
               <p className="mt-1 flex items-baseline gap-1 whitespace-nowrap text-slate-950">
-                <span className="font-display text-2xl font-bold leading-none">
+                <span className="text-2xl font-semibold leading-none tabular-nums tracking-tight">
                   {isCreditLoading ? '--' : formattedCreditBalance}
                 </span>
                 <span className="text-xs font-medium text-slate-600">积分</span>

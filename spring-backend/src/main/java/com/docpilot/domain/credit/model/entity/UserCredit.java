@@ -6,6 +6,8 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
 
+import java.math.BigDecimal;
+
 @Schema(description = "用户积分账户")
 @Data
 @EqualsAndHashCode(callSuper = true)
@@ -16,11 +18,11 @@ public class UserCredit extends BaseEntity {
     private Long userId;
 
     @Schema(description = "当前可用积分")
-    private Long balance;
+    private BigDecimal balance;
 
     @Schema(description = "累计获得积分")
-    private Long totalEarned;
+    private BigDecimal totalEarned;
 
     @Schema(description = "累计消费积分")
-    private Long totalSpent;
+    private BigDecimal totalSpent;
 }

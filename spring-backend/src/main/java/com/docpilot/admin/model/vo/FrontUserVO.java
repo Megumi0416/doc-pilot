@@ -3,6 +3,7 @@ package com.docpilot.admin.model.vo;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
 
@@ -38,7 +39,7 @@ public class FrontUserVO {
     private Integer oauthBindingCount;
 
     @Schema(description = "用户积分余额")
-    private Long creditBalance;
+    private BigDecimal creditBalance;
 
     @Schema(description = "最后登录时间")
     private LocalDateTime lastLoginTime;

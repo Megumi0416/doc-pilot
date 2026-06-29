@@ -201,7 +201,7 @@ export function RechargePage() {
             <div className="px-6 pb-6 pt-7 sm:px-8">
               <p className="text-xs font-semibold uppercase tracking-[0.24em] text-amber-700">当前余额</p>
               <div className="mt-3 flex items-end gap-3">
-                <span className="font-display text-5xl font-bold text-slate-900">
+                <span className="text-5xl font-semibold tracking-tight text-slate-900">
                   {isLoading ? '--' : formatCreditAmount(credit?.balance)}
                 </span>
                 <span className="pb-2 text-sm text-slate-600">积分</span>

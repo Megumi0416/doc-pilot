@@ -42,34 +42,34 @@ class WebAgentCreditBillingServiceImplTest {
     }
 
     @Test
-    void ceilPositiveCreditsRoundsFractionalCreditsUpOnlyWhenPositive() {
-        assertEquals(1L, WebAgentCreditBillingServiceImpl.ceilPositiveCredits(new BigDecimal("1.00")));
-        assertEquals(2L, WebAgentCreditBillingServiceImpl.ceilPositiveCredits(new BigDecimal("1.01")));
-        assertEquals(0L, WebAgentCreditBillingServiceImpl.ceilPositiveCredits(BigDecimal.ZERO));
-        assertEquals(0L, WebAgentCreditBillingServiceImpl.ceilPositiveCredits(new BigDecimal("-0.01")));
+    void normalizePositiveCreditsKeepsFractionalCredits() {
+        assertEquals(new BigDecimal("1.00"), WebAgentCreditBillingServiceImpl.normalizePositiveCredits(new BigDecimal("1.00")));
+        assertEquals(new BigDecimal("1.01"), WebAgentCreditBillingServiceImpl.normalizePositiveCredits(new BigDecimal("1.01")));
+        assertEquals(BigDecimal.ZERO, WebAgentCreditBillingServiceImpl.normalizePositiveCredits(BigDecimal.ZERO));
+        assertEquals(BigDecimal.ZERO, WebAgentCreditBillingServiceImpl.normalizePositiveCredits(new BigDecimal("-0.01")));
     }
 
     @Test
-    void completeUsageBillsCeilAmountAndWritesAgentConsumeTransaction() {
+    void completeUsageBillsExactDecimalAmountAndWritesAgentConsumeTransaction() {
         when(creditTransactionMapper.selectCount(any())).thenReturn(0L);
-        when(userCreditMapper.selectByUserIdForUpdate(10001L)).thenReturn(userCredit(10L, 3L));
+        when(userCreditMapper.selectByUserIdForUpdate(10001L)).thenReturn(userCredit("10.00", "3.00"));
 
         service.billCompleteUsage(completeUsage(new BigDecimal("1.01")));
 
         ArgumentCaptor<UserCredit> creditCaptor = ArgumentCaptor.forClass(UserCredit.class);
         verify(userCreditMapper).updateById(creditCaptor.capture());
         UserCredit updatedCredit = creditCaptor.getValue();
-        assertEquals(8L, updatedCredit.getBalance());
-        assertEquals(5L, updatedCredit.getTotalSpent());
+        assertEquals(new BigDecimal("8.99"), updatedCredit.getBalance());
+        assertEquals(new BigDecimal("4.01"), updatedCredit.getTotalSpent());
 
         ArgumentCaptor<CreditTransaction> transactionCaptor = ArgumentCaptor.forClass(CreditTransaction.class);
         verify(creditTransactionMapper).insert(transactionCaptor.capture());
         CreditTransaction transaction = transactionCaptor.getValue();
         assertEquals(10001L, transaction.getUserId());
         assertEquals("consume", transaction.getType());
-        assertEquals(-2L, transaction.getAmount());
-        assertEquals(10L, transaction.getBalanceBefore());
-        assertEquals(8L, transaction.getBalanceAfter());
+        assertEquals(new BigDecimal("-1.01"), transaction.getAmount());
+        assertEquals(new BigDecimal("10.00"), transaction.getBalanceBefore());
+        assertEquals(new BigDecimal("8.99"), transaction.getBalanceAfter());
         assertEquals("agent", transaction.getSource());
         assertEquals("resp_123", transaction.getReferenceId());
         assertEquals("Agent对话消费", transaction.getDescription());
@@ -119,7 +119,7 @@ class WebAgentCreditBillingServiceImplTest {
     @Test
     void insufficientBalanceMarksBillingFailedAndDoesNotInsertTransaction() {
         when(creditTransactionMapper.selectCount(any())).thenReturn(0L);
-        when(userCreditMapper.selectByUserIdForUpdate(10001L)).thenReturn(userCredit(1L, 0L));
+        when(userCreditMapper.selectByUserIdForUpdate(10001L)).thenReturn(userCredit("1.00", "0"));
 
         service.billCompleteUsage(completeUsage(new BigDecimal("1.01")));
 
@@ -156,13 +156,13 @@ class WebAgentCreditBillingServiceImplTest {
         return usage;
     }
 
-    private UserCredit userCredit(Long balance, Long totalSpent) {
+    private UserCredit userCredit(String balance, String totalSpent) {
         UserCredit userCredit = new UserCredit();
         userCredit.setId(80001L);
         userCredit.setUserId(10001L);
-        userCredit.setBalance(balance);
-        userCredit.setTotalEarned(20L);
-        userCredit.setTotalSpent(totalSpent);
+        userCredit.setBalance(new BigDecimal(balance));
+        userCredit.setTotalEarned(new BigDecimal("20.00"));
+        userCredit.setTotalSpent(new BigDecimal(totalSpent));
         userCredit.setIsDeleted(0);
         return userCredit;
     }

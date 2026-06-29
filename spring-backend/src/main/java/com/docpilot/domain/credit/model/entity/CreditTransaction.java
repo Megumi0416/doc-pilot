@@ -6,6 +6,8 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
 
+import java.math.BigDecimal;
+
 @Schema(description = "积分流水")
 @Data
 @EqualsAndHashCode(callSuper = true)
@@ -19,13 +21,13 @@ public class CreditTransaction extends BaseEntity {
     private String type;
 
     @Schema(description = "变动数量")
-    private Long amount;
+    private BigDecimal amount;
 
     @Schema(description = "变动前余额")
-    private Long balanceBefore;
+    private BigDecimal balanceBefore;
 
     @Schema(description = "变动后余额")
-    private Long balanceAfter;
+    private BigDecimal balanceAfter;
 
     @Schema(description = "来源渠道")
     private String source;

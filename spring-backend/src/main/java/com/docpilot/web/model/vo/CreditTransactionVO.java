@@ -3,6 +3,7 @@ package com.docpilot.web.model.vo;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
 @Data
@@ -16,13 +17,13 @@ public class CreditTransactionVO {
     private String type;
 
     @Schema(description = "变动数量")
-    private Long amount;
+    private BigDecimal amount;
 
     @Schema(description = "变动前余额")
-    private Long balanceBefore;
+    private BigDecimal balanceBefore;
 
     @Schema(description = "变动后余额")
-    private Long balanceAfter;
+    private BigDecimal balanceAfter;
 
     @Schema(description = "来源渠道")
     private String source;

@@ -26,6 +26,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -321,7 +322,7 @@ public class FrontUserAdminServiceImpl implements FrontUserAdminService {
             .toList();
         vo.setOauthProviders(providers);
         vo.setOauthBindingCount(bindings.size());
-        vo.setCreditBalance(userCredit == null || userCredit.getBalance() == null ? 0L : userCredit.getBalance());
+        vo.setCreditBalance(userCredit == null || userCredit.getBalance() == null ? BigDecimal.ZERO : userCredit.getBalance());
     }
 
     private FrontUserOAuthBindingVO toBindingVO(UserOAuthProvider binding) {
