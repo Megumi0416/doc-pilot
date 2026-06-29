@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { useNavigate, useLocation } from 'react-router-dom'
 import {
   PlusIcon,
@@ -33,7 +34,9 @@ import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { Separator } from '@/components/ui/separator'
 import type { WebUserVO } from '@/api/generated/model'
+import { createConversation as createRemoteConversation } from '@/api/chat-api'
 import { useChatStore } from '@/store/chat-store'
+import type { ChatConversation } from '@/types/chat'
 import { formatCreditAmount } from '@/utils/credit-format'
 import logoSrc from '@/assets/logo.png'
 
@@ -60,6 +63,9 @@ export function WorkspaceSidebar({
   const location = useLocation()
   const { toggleSidebar } = useSidebar()
   const conversations = useChatStore((state) => state.conversations)
+  const storeCreateConversation = useChatStore((state) => state.createConversation)
+  const [isCreatingConversation, setIsCreatingConversation] = useState(false)
+  const [createConversationError, setCreateConversationError] = useState<string | null>(null)
 
   const userInitial = user?.nickname?.charAt(0) ?? user?.username?.charAt(0) ?? 'U'
   const displayName = user?.nickname ?? user?.username ?? '用户'
@@ -71,6 +77,34 @@ export function WorkspaceSidebar({
   const formattedCreditBalance = formatCreditAmount(creditBalance)
 
   const isActive = (path: string) => location.pathname === path
+
+  async function handleCreateConversation() {
+    if (isCreatingConversation) return
+
+    setIsCreatingConversation(true)
+    setCreateConversationError(null)
+    try {
+      const summary = await createRemoteConversation()
+      const createTime = summary.createdAt ?? (summary as { createTime?: string }).createTime
+      const conv: ChatConversation = {
+        id: String(summary.id),
+        title: summary.title,
+        messages: [],
+        createdAt: createTime ? new Date(createTime).getTime() : Date.now(),
+        updatedAt: Date.now(),
+        model: summary.model,
+        latestResponseId: summary.latestResponseId,
+        totalCreditUsage: summary.totalCreditUsage,
+        totalCredits: summary.totalCredits,
+      }
+      storeCreateConversation(conv)
+      navigate(`/workspace/chat/${conv.id}`)
+    } catch (error) {
+      setCreateConversationError(error instanceof Error ? error.message : '创建解析失败')
+    } finally {
+      setIsCreatingConversation(false)
+    }
+  }
 
   return (
     <Sidebar collapsible="offcanvas" className="border-r border-border">
@@ -94,11 +128,15 @@ export function WorkspaceSidebar({
           className="w-full justify-start gap-2 border border-ring/30 bg-ring/5 text-ring hover:bg-ring/10"
           variant="ghost"
           size="default"
-          onClick={() => navigate('/workspace')}
+          disabled={isCreatingConversation}
+          onClick={() => void handleCreateConversation()}
         >
-          <PlusIcon className="size-4" />
-          <span>新建解析</span>
+          <PlusIcon className={`size-4 ${isCreatingConversation ? 'animate-spin' : ''}`} />
+          <span>{isCreatingConversation ? '创建中...' : '新建解析'}</span>
         </Button>
+        {createConversationError ? (
+          <p className="mt-1.5 text-xs text-destructive">{createConversationError}</p>
+        ) : null}
       </div>
 
       <SidebarContent>
