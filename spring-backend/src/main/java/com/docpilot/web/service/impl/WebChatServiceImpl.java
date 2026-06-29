@@ -7,10 +7,13 @@ import com.docpilot.domain.agent.mapper.AgentConversationMapper;
 import com.docpilot.domain.agent.mapper.AgentFileMapper;
 import com.docpilot.domain.agent.mapper.AgentInstanceMapper;
 import com.docpilot.domain.agent.mapper.AgentMessageMapper;
+import com.docpilot.domain.agent.mapper.AgentResponseUsageMapper;
 import com.docpilot.domain.agent.model.entity.AgentConversation;
 import com.docpilot.domain.agent.model.entity.AgentFile;
 import com.docpilot.domain.agent.model.entity.AgentInstance;
 import com.docpilot.domain.agent.model.entity.AgentMessage;
+import com.docpilot.domain.agent.model.entity.AgentResponseUsage;
+import com.docpilot.domain.agent.service.AgentCreditCalculator;
 import com.docpilot.infra.agent.AgentApiKeyCipher;
 import com.docpilot.infra.agent.AgentWorkspacePathResolver;
 import com.docpilot.infra.agent.HermesAgentClient;
@@ -58,12 +61,19 @@ public class WebChatServiceImpl implements WebChatService {
     private static final String ROLE_USER = "user";
     private static final String ROLE_ASSISTANT = "assistant";
     private static final String API_MODE_RESPONSES = "RESPONSES";
+    private static final String USAGE_SOURCE_STREAM_DIAGNOSTIC = "STREAM_DIAGNOSTIC";
+    private static final String USAGE_STATUS_COMPLETE = "COMPLETE";
+    private static final String USAGE_STATUS_PARTIAL = "PARTIAL";
+    private static final String USAGE_STATUS_FAILED = "FAILED";
+    private static final String BILLING_STATUS_PENDING = "PENDING";
+    private static final String BILLING_STATUS_IGNORED = "IGNORED";
     private static final String DEFAULT_TITLE = "新会话";
     private static final int MAX_DB_TITLE_LENGTH = 128;
 
     private final AgentConversationMapper agentConversationMapper;
     private final AgentInstanceMapper agentInstanceMapper;
     private final AgentMessageMapper agentMessageMapper;
+    private final AgentResponseUsageMapper agentResponseUsageMapper;
     private final AgentFileMapper agentFileMapper;
     private final HermesAgentClient hermesAgentClient;
     private final AgentApiKeyCipher agentApiKeyCipher;
@@ -269,41 +279,21 @@ public class WebChatServiceImpl implements WebChatService {
         assistantMessage.setErrorMessage(errorMessage);
         assistantMessage.setMessageOrder(assistantMessageOrder);
 
-        // Map token usage from capture
-        HermesTokenUsage usage = capture.getResponseUsage();
-        if (usage != null) {
-            assistantMessage.setInputTokens(defaultLong(usage.inputTokens()));
-            assistantMessage.setOutputTokens(defaultLong(usage.outputTokens()));
-            assistantMessage.setTotalTokens(defaultLong(usage.totalTokens()));
-            assistantMessage.setCacheReadTokens(defaultLong(usage.cacheReadTokens()));
-            assistantMessage.setCacheWriteTokens(defaultLong(usage.cacheWriteTokens()));
-            assistantMessage.setReasoningTokens(defaultLong(usage.reasoningTokens()));
-            // Context window info from raw usage JSON
-            assistantMessage.setContextLength(extractContextLength(capture));
-            assistantMessage.setContextUsagePercent(extractContextUsagePercent(capture));
-            assistantMessage.setUsageStatus("COMPLETE");
-        }
-
         agentMessageMapper.insert(assistantMessage);
         persistOutputFileRecords(conversationSnapshot, assistantMessage.getId(), fileBlocks);
 
-        // Update conversation with latest response info and cumulative totals
         AgentConversation conversation = agentConversationMapper.selectById(conversationSnapshot.getId());
         String responseId = capture.getResponseId();
-        if (conversation != null && "completed".equalsIgnoreCase(capture.getResponseStatus())) {
-            if (responseId != null && !responseId.isBlank()) {
-                conversation.setLatestResponseId(responseId);
-            }
-            conversation.setModel(model);
-            if (usage != null) {
-                conversation.setTotalInputTokens(safeAdd(conversation.getTotalInputTokens(), defaultLong(usage.inputTokens())));
-                conversation.setTotalOutputTokens(safeAdd(conversation.getTotalOutputTokens(), defaultLong(usage.outputTokens())));
-                conversation.setTotalTokens(safeAdd(conversation.getTotalTokens(), defaultLong(usage.totalTokens())));
-                conversation.setTotalCacheReadTokens(safeAdd(conversation.getTotalCacheReadTokens(), defaultLong(usage.cacheReadTokens())));
-                conversation.setTotalCacheWriteTokens(safeAdd(conversation.getTotalCacheWriteTokens(), defaultLong(usage.cacheWriteTokens())));
-                conversation.setTotalReasoningTokens(safeAdd(conversation.getTotalReasoningTokens(), defaultLong(usage.reasoningTokens())));
-            }
-            agentConversationMapper.updateById(conversation);
+        if (conversation != null) {
+            persistResponseUsage(
+                conversation,
+                userMessageId,
+                assistantMessage,
+                agentInstance,
+                previousResponseId,
+                capture,
+                errorMessage
+            );
         }
 
         // Fetch context window info from Hermes /api/responses/{id}/context endpoint
@@ -314,6 +304,242 @@ public class WebChatServiceImpl implements WebChatService {
         // Write SSE events for context usage and DONE
         writeContextUsageEvent(outputStream, assistantMessage, capture);
         writeDoneEvent(outputStream);
+    }
+
+    private AgentResponseUsage persistResponseUsage(
+        AgentConversation conversation,
+        Long userMessageId,
+        AgentMessage assistantMessage,
+        AgentInstance agentInstance,
+        String previousResponseId,
+        HermesStreamCapture capture,
+        String streamErrorMessage
+    ) {
+        AgentResponseUsage usageRecord = buildUsageRecord(
+            conversation,
+            userMessageId,
+            assistantMessage,
+            agentInstance,
+            previousResponseId,
+            capture.getResponseUsage(),
+            capture.getResponseStatus(),
+            streamErrorMessage,
+            capture.getRawResponseUsageJson()
+        );
+        usageRecord.setContextLength(extractContextLength(capture));
+        usageRecord.setContextUsagePercent(extractContextUsagePercent(capture));
+        upsertUsageRecord(usageRecord);
+        applyUsageToAssistantMessage(assistantMessage, usageRecord);
+        agentMessageMapper.updateById(assistantMessage);
+        applyUsageToConversation(conversation, usageRecord);
+        agentConversationMapper.updateById(conversation);
+        return usageRecord;
+    }
+
+    static AgentResponseUsage buildUsageRecord(
+        AgentConversation conversation,
+        Long userMessageId,
+        AgentMessage assistantMessage,
+        AgentInstance agentInstance,
+        String previousResponseId,
+        HermesTokenUsage streamUsage,
+        String responseStatus,
+        String streamErrorMessage,
+        String rawResponseUsageJson
+    ) {
+        String resolvedResponseStatus = resolveResponseStatus(responseStatus, streamErrorMessage);
+        boolean hasTokenUsage = hasAnyPositiveToken(streamUsage);
+        boolean streamFailed = streamErrorMessage != null && !isHermesTerminalStatus(resolvedResponseStatus);
+        HermesTokenUsage usage = streamUsage == null
+            ? new HermesTokenUsage(0L, 0L, 0L, 0L, 0L, 0L)
+            : fillMissingTotals(streamUsage);
+        String usageStatus = resolveUsageStatus(resolvedResponseStatus, hasTokenUsage, streamFailed);
+        boolean complete = USAGE_STATUS_COMPLETE.equals(usageStatus);
+
+        AgentResponseUsage record = new AgentResponseUsage();
+        record.setConversationId(conversation.getId());
+        record.setRequestMessageId(userMessageId);
+        record.setAssistantMessageId(assistantMessage.getId());
+        record.setOwnerType(conversation.getOwnerType());
+        record.setOwnerId(conversation.getOwnerId());
+        record.setScene(conversation.getScene());
+        record.setAgentInstanceId(agentInstance.getId());
+        record.setAgentInstanceNameSnapshot(agentInstance.getName());
+        record.setModel(assistantMessage.getModel());
+        record.setModelNameSnapshot(assistantMessage.getModelNameSnapshot());
+        record.setApiMode(API_MODE_RESPONSES);
+        record.setResponseId(blankToNull(assistantMessage.getResponseId()));
+        record.setPreviousResponseId(previousResponseId);
+        record.setResponseStatus(resolvedResponseStatus);
+        record.setInputTokens(defaultLong(usage.inputTokens()));
+        record.setOutputTokens(defaultLong(usage.outputTokens()));
+        record.setTotalTokens(defaultLong(usage.totalTokens()));
+        record.setCacheReadTokens(defaultLong(usage.cacheReadTokens()));
+        record.setCacheWriteTokens(defaultLong(usage.cacheWriteTokens()));
+        record.setReasoningTokens(defaultLong(usage.reasoningTokens()));
+        record.setConversationInputTokens(complete ? safeAdd(conversation.getTotalInputTokens(), record.getInputTokens()) : defaultLong(conversation.getTotalInputTokens()));
+        record.setConversationOutputTokens(complete ? safeAdd(conversation.getTotalOutputTokens(), record.getOutputTokens()) : defaultLong(conversation.getTotalOutputTokens()));
+        record.setConversationTotalTokens(complete ? safeAdd(conversation.getTotalTokens(), record.getTotalTokens()) : defaultLong(conversation.getTotalTokens()));
+        record.setConversationCacheReadTokens(complete ? safeAdd(conversation.getTotalCacheReadTokens(), record.getCacheReadTokens()) : defaultLong(conversation.getTotalCacheReadTokens()));
+        record.setConversationCacheWriteTokens(complete ? safeAdd(conversation.getTotalCacheWriteTokens(), record.getCacheWriteTokens()) : defaultLong(conversation.getTotalCacheWriteTokens()));
+        record.setConversationReasoningTokens(complete ? safeAdd(conversation.getTotalReasoningTokens(), record.getReasoningTokens()) : defaultLong(conversation.getTotalReasoningTokens()));
+        record.setUsageSource(USAGE_SOURCE_STREAM_DIAGNOSTIC);
+        record.setUsageStatus(usageStatus);
+        record.setRawStreamResponseUsageJson(blankToNull(rawResponseUsageJson));
+        record.setBillingUsageJson(serializeUsage(usage));
+        record.setBillingStatus(complete ? BILLING_STATUS_PENDING : BILLING_STATUS_IGNORED);
+        applyCreditSnapshot(record, agentInstance);
+        return record;
+    }
+
+    private static HermesTokenUsage fillMissingTotals(HermesTokenUsage usage) {
+        Long inputTokens = defaultLong(usage.inputTokens());
+        Long outputTokens = defaultLong(usage.outputTokens());
+        Long totalTokens = usage.totalTokens() == null ? inputTokens + outputTokens : usage.totalTokens();
+        return new HermesTokenUsage(
+            inputTokens,
+            outputTokens,
+            defaultLong(totalTokens),
+            defaultLong(usage.cacheReadTokens()),
+            defaultLong(usage.cacheWriteTokens()),
+            defaultLong(usage.reasoningTokens())
+        );
+    }
+
+    private static String resolveResponseStatus(String responseStatus, String streamErrorMessage) {
+        String status = normalize(responseStatus);
+        if (status != null) {
+            return status;
+        }
+        return streamErrorMessage == null ? "completed" : "failed";
+    }
+
+    private static String resolveUsageStatus(String responseStatus, boolean hasTokenUsage, boolean streamFailed) {
+        if (streamFailed) {
+            return USAGE_STATUS_FAILED;
+        }
+        return hasTokenUsage && "completed".equalsIgnoreCase(responseStatus) ? USAGE_STATUS_COMPLETE : USAGE_STATUS_PARTIAL;
+    }
+
+    private static boolean isHermesTerminalStatus(String responseStatus) {
+        if (responseStatus == null) {
+            return false;
+        }
+        String normalized = responseStatus.trim().toLowerCase();
+        return "completed".equals(normalized)
+            || "incomplete".equals(normalized)
+            || "cancelled".equals(normalized);
+    }
+
+    private static boolean hasAnyPositiveToken(HermesTokenUsage usage) {
+        if (usage == null) {
+            return false;
+        }
+        return isPositive(usage.inputTokens())
+            || isPositive(usage.outputTokens())
+            || isPositive(usage.totalTokens())
+            || isPositive(usage.cacheReadTokens())
+            || isPositive(usage.cacheWriteTokens())
+            || isPositive(usage.reasoningTokens());
+    }
+
+    private static boolean isPositive(Long value) {
+        return value != null && value > 0;
+    }
+
+    private static void applyCreditSnapshot(AgentResponseUsage record, AgentInstance agentInstance) {
+        BigDecimal inputRate = agentInstance == null ? null : agentInstance.getInputCreditPer1kTokens();
+        BigDecimal outputRate = agentInstance == null ? null : agentInstance.getOutputCreditPer1kTokens();
+        BigDecimal cacheReadRate = agentInstance == null ? null : agentInstance.getCacheReadCreditPer1kTokens();
+        BigDecimal cacheWriteRate = agentInstance == null ? null : agentInstance.getCacheWriteCreditPer1kTokens();
+        record.setInputRatePer1kTokens(inputRate);
+        record.setOutputRatePer1kTokens(outputRate);
+        record.setCacheReadRatePer1kTokens(cacheReadRate);
+        record.setCacheWriteRatePer1kTokens(cacheWriteRate);
+
+        BigDecimal inputCredits = AgentCreditCalculator.calculate(record.getInputTokens(), inputRate);
+        BigDecimal outputCredits = AgentCreditCalculator.calculate(record.getOutputTokens(), outputRate);
+        BigDecimal cacheReadCredits = AgentCreditCalculator.calculate(record.getCacheReadTokens(), cacheReadRate);
+        BigDecimal cacheWriteCredits = AgentCreditCalculator.calculate(record.getCacheWriteTokens(), cacheWriteRate);
+        record.setInputCredits(inputCredits);
+        record.setOutputCredits(outputCredits);
+        record.setCacheReadCredits(cacheReadCredits);
+        record.setCacheWriteCredits(cacheWriteCredits);
+        record.setTotalCredits(inputCredits.add(outputCredits).add(cacheReadCredits).add(cacheWriteCredits));
+    }
+
+    private void upsertUsageRecord(AgentResponseUsage record) {
+        AgentResponseUsage existing = null;
+        if (normalize(record.getResponseId()) != null) {
+            existing = agentResponseUsageMapper.selectOne(new LambdaQueryWrapper<AgentResponseUsage>()
+                .eq(AgentResponseUsage::getResponseId, record.getResponseId())
+                .last("limit 1"));
+        }
+        if (existing == null && record.getAssistantMessageId() != null) {
+            existing = agentResponseUsageMapper.selectOne(new LambdaQueryWrapper<AgentResponseUsage>()
+                .eq(AgentResponseUsage::getAssistantMessageId, record.getAssistantMessageId())
+                .last("limit 1"));
+        }
+        if (existing == null) {
+            agentResponseUsageMapper.insert(record);
+            return;
+        }
+        record.setId(existing.getId());
+        agentResponseUsageMapper.updateById(record);
+    }
+
+    private void applyUsageToAssistantMessage(AgentMessage message, AgentResponseUsage usage) {
+        message.setInputTokens(usage.getInputTokens());
+        message.setOutputTokens(usage.getOutputTokens());
+        message.setTotalTokens(usage.getTotalTokens());
+        message.setCacheReadTokens(usage.getCacheReadTokens());
+        message.setCacheWriteTokens(usage.getCacheWriteTokens());
+        message.setReasoningTokens(usage.getReasoningTokens());
+        message.setConversationInputTokens(usage.getConversationInputTokens());
+        message.setConversationOutputTokens(usage.getConversationOutputTokens());
+        message.setConversationTotalTokens(usage.getConversationTotalTokens());
+        message.setConversationCacheReadTokens(usage.getConversationCacheReadTokens());
+        message.setConversationCacheWriteTokens(usage.getConversationCacheWriteTokens());
+        message.setConversationReasoningTokens(usage.getConversationReasoningTokens());
+        message.setContextLength(usage.getContextLength());
+        message.setContextUsagePercent(usage.getContextUsagePercent());
+        message.setUsageStatus(usage.getUsageStatus());
+        message.setResponseStatus(usage.getResponseStatus());
+        message.setInputCredits(defaultDecimal(usage.getInputCredits()));
+        message.setOutputCredits(defaultDecimal(usage.getOutputCredits()));
+        message.setCacheReadCredits(defaultDecimal(usage.getCacheReadCredits()));
+        message.setCacheWriteCredits(defaultDecimal(usage.getCacheWriteCredits()));
+        message.setTotalCredits(defaultDecimal(usage.getTotalCredits()));
+    }
+
+    private void applyUsageToConversation(AgentConversation conversation, AgentResponseUsage usage) {
+        conversation.setApiMode(API_MODE_RESPONSES);
+        if (USAGE_STATUS_COMPLETE.equals(usage.getUsageStatus())) {
+            if (normalize(usage.getResponseId()) != null) {
+                conversation.setLatestResponseId(usage.getResponseId());
+            }
+            conversation.setTotalInputTokens(usage.getConversationInputTokens());
+            conversation.setTotalOutputTokens(usage.getConversationOutputTokens());
+            conversation.setTotalTokens(usage.getConversationTotalTokens());
+            conversation.setTotalCacheReadTokens(usage.getConversationCacheReadTokens());
+            conversation.setTotalCacheWriteTokens(usage.getConversationCacheWriteTokens());
+            conversation.setTotalReasoningTokens(usage.getConversationReasoningTokens());
+            conversation.setTotalCredits(defaultDecimal(conversation.getTotalCredits()).add(defaultDecimal(usage.getTotalCredits())));
+        }
+    }
+
+    private static String serializeUsage(HermesTokenUsage usage) {
+        if (usage == null) {
+            return null;
+        }
+        return "{"
+            + "\"input_tokens\":" + defaultLong(usage.inputTokens()) + ","
+            + "\"output_tokens\":" + defaultLong(usage.outputTokens()) + ","
+            + "\"total_tokens\":" + defaultLong(usage.totalTokens()) + ","
+            + "\"cache_read_tokens\":" + defaultLong(usage.cacheReadTokens()) + ","
+            + "\"cache_write_tokens\":" + defaultLong(usage.cacheWriteTokens()) + ","
+            + "\"reasoning_tokens\":" + defaultLong(usage.reasoningTokens())
+            + "}";
     }
 
     private void persistOutputFileRecords(
@@ -477,13 +703,13 @@ public class WebChatServiceImpl implements WebChatService {
         return normalized;
     }
 
-    private String normalize(String value) {
+    private static String normalize(String value) {
         if (value == null) return null;
         String trimmed = value.trim();
         return trimmed.isEmpty() ? null : trimmed;
     }
 
-    private String blankToNull(String value) {
+    private static String blankToNull(String value) {
         String normalized = normalize(value);
         return normalized == null ? null : normalized;
     }
@@ -565,12 +791,16 @@ public class WebChatServiceImpl implements WebChatService {
         }
     }
 
-    private Long defaultLong(Long value) {
+    private static Long defaultLong(Long value) {
         return value == null ? 0L : value;
     }
 
-    private Long safeAdd(Long existing, Long delta) {
+    private static Long safeAdd(Long existing, Long delta) {
         return defaultLong(existing) + delta;
+    }
+
+    private static BigDecimal defaultDecimal(BigDecimal value) {
+        return value == null ? BigDecimal.ZERO : value;
     }
 
     private Long extractContextLength(HermesStreamCapture capture) {
