@@ -20,6 +20,7 @@ import com.docpilot.infra.agent.HermesTokenUsage;
 import com.docpilot.infra.agent.HermesToolCallSnapshot;
 import com.docpilot.web.model.vo.chat.WebConversationDetailVO;
 import com.docpilot.web.model.vo.chat.WebConversationSummaryVO;
+import com.docpilot.web.model.vo.chat.WebMessageFileVO;
 import com.docpilot.web.model.vo.chat.WebMessageVO;
 import com.docpilot.web.model.vo.chat.WebToolCallVO;
 import com.docpilot.web.security.WebSecurityUtils;
@@ -64,6 +65,7 @@ public class WebChatServiceImpl implements WebChatService {
     private final ObjectMapper objectMapper;
     private final AgentWorkspacePathResolver workspacePathResolver;
     private final WebAgentRuntimeSupport webAgentRuntimeSupport;
+    private final WebAgentFileBlockParser webAgentFileBlockParser;
 
     @Override
     public List<WebConversationSummaryVO> listConversations() {
@@ -207,6 +209,7 @@ public class WebChatServiceImpl implements WebChatService {
         assistantMessage.setContent(resolveAssistantContent(capture));
         assistantMessage.setReasoningContent(blankToNull(capture.getReasoning()));
         assistantMessage.setToolCallsJson(serializeToolCalls(capture.getToolCalls()));
+        assistantMessage.setFilesJson(serializeFileBlocks(webAgentFileBlockParser.parse(assistantMessage.getContent())));
         assistantMessage.setAgentInstanceId(agentInstance.getId());
         assistantMessage.setAgentInstanceNameSnapshot(agentInstance.getName());
         assistantMessage.setModel(model);
@@ -688,6 +691,38 @@ public class WebChatServiceImpl implements WebChatService {
         vo.setErrorMessage(m.getErrorMessage());
         vo.setCreateTime(m.getCreateTime());
         vo.setToolCalls(parseToolCalls(m.getToolCallsJson()));
+        vo.setFiles(parseFileBlocks(m.getFilesJson()));
+        return vo;
+    }
+
+    private String serializeFileBlocks(List<WebAgentFileBlockParser.FileBlock> fileBlocks) {
+        if (fileBlocks == null || fileBlocks.isEmpty()) {
+            return null;
+        }
+        try {
+            return objectMapper.writeValueAsString(fileBlocks);
+        } catch (JsonProcessingException e) {
+            return null;
+        }
+    }
+
+    private List<WebMessageFileVO> parseFileBlocks(String json) {
+        if (json == null || json.isBlank()) {
+            return Collections.emptyList();
+        }
+        try {
+            List<WebAgentFileBlockParser.FileBlock> blocks = objectMapper.readValue(json,
+                new com.fasterxml.jackson.core.type.TypeReference<List<WebAgentFileBlockParser.FileBlock>>() {});
+            return blocks.stream().map(this::toMessageFileVO).toList();
+        } catch (JsonProcessingException e) {
+            return Collections.emptyList();
+        }
+    }
+
+    private WebMessageFileVO toMessageFileVO(WebAgentFileBlockParser.FileBlock block) {
+        WebMessageFileVO vo = new WebMessageFileVO();
+        vo.setFilename(block.filename());
+        vo.setDisplayName(block.displayName());
         return vo;
     }
 

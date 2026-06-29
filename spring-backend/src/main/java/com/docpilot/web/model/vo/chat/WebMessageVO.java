@@ -26,6 +26,9 @@ public class WebMessageVO {
     @Schema(description = "工具调用")
     private List<WebToolCallVO> toolCalls;
 
+    @Schema(description = "文件下载块")
+    private List<WebMessageFileVO> files;
+
     @Schema(description = "模型")
     private String model;
 
