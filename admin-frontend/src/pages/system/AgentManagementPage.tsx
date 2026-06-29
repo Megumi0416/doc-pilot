@@ -13,7 +13,6 @@ import {
   RefreshCw,
   Search,
   ShieldAlert,
-  SlidersHorizontal,
   Trash2,
 } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
@@ -194,17 +193,6 @@ export default function AgentManagementPage() {
         baseUrl: detail.baseUrl,
         code: detail.code,
         workspacePath: (detail as any).workspacePath || "",
-        defaultModel: detail.defaultModel || "",
-        modelName: detail.modelName || detail.defaultModel || "",
-        modelProvider: detail.modelProvider || "",
-        modelBaseUrl: detail.modelBaseUrl || "",
-        modelApiMode: detail.modelApiMode || "",
-        modelContextLength: detail.modelContextLength || 0,
-        modelConfigJson: detail.modelConfigJson || "",
-        inputCreditPer1kTokens: detail.inputCreditPer1kTokens || 0,
-        outputCreditPer1kTokens: detail.outputCreditPer1kTokens || 0,
-        cacheReadCreditPer1kTokens: detail.cacheReadCreditPer1kTokens || 0,
-        cacheWriteCreditPer1kTokens: detail.cacheWriteCreditPer1kTokens || 0,
         systemPrompt: detail.systemPrompt || "",
         description: detail.description || "",
         enabled: detail.enabled,
@@ -692,7 +680,7 @@ export default function AgentManagementPage() {
               />
             </div>
             <div className="grid gap-2 md:col-span-2">
-              <Label htmlFor="agent-workspace-path">工作目录路径</Label>
+              <Label htmlFor="agent-workspace-path">默认父工作路径</Label>
               <Input
                 id="agent-workspace-path"
                 onChange={(event) => updateForm("workspacePath", event.target.value)}
@@ -700,7 +688,7 @@ export default function AgentManagementPage() {
                 value={formValues.workspacePath}
               />
               <p className="text-xs text-muted-foreground">
-                服务器文件系统路径，用于文件传输 API 的工作区根目录。
+                会话会在该目录下创建独立工作路径，留空时使用 /opt/workspace。
               </p>
             </div>
             <div className="grid gap-2 md:col-span-2">
@@ -717,15 +705,6 @@ export default function AgentManagementPage() {
               ) : null}
             </div>
             <div className="grid gap-2">
-              <Label htmlFor="agent-default-model">默认模型</Label>
-              <Input
-                id="agent-default-model"
-                onChange={(event) => updateForm("defaultModel", event.target.value)}
-                placeholder="例如 hermes-4.1"
-                value={formValues.defaultModel}
-              />
-            </div>
-            <div className="grid gap-2">
               <Label htmlFor="agent-sort-order">排序值</Label>
               <Input
                 id="agent-sort-order"
@@ -733,6 +712,19 @@ export default function AgentManagementPage() {
                 type="number"
                 value={String(formValues.sortOrder)}
               />
+            </div>
+            <div className="grid gap-2 md:col-span-2">
+              <Label htmlFor="agent-system-prompt">系统提示词模板</Label>
+              <Textarea
+                id="agent-system-prompt"
+                onChange={(event) => updateForm("systemPrompt", event.target.value)}
+                placeholder="例如：你正在为 {username} 工作，当前工作路径是 {workspacePath}"
+                rows={6}
+                value={formValues.systemPrompt}
+              />
+              <p className="text-xs text-muted-foreground">
+                可使用占位符，后端会在会话创建时填充为当前用户和当前会话上下文。
+              </p>
             </div>
             <div className="grid gap-2 md:col-span-2">
               <Label htmlFor="agent-description">描述</Label>

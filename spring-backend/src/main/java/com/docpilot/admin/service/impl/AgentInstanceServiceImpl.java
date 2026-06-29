@@ -56,6 +56,7 @@ public class AgentInstanceServiceImpl implements AgentInstanceService {
     private static final String HEALTH_OFFLINE = "OFFLINE";
     private static final String HEALTH_ERROR = "ERROR";
     private static final int DEFAULT_SORT_ORDER = 100;
+    private static final String DEFAULT_PARENT_WORKSPACE_PATH = "/opt/workspace";
 
     private final AgentInstanceMapper agentInstanceMapper;
     private final AgentInstanceHealthLogMapper agentInstanceHealthLogMapper;
@@ -158,11 +159,8 @@ public class AgentInstanceServiceImpl implements AgentInstanceService {
         instance.setBaseUrl(normalizeBaseUrl(dto.getBaseUrl()));
         instance.setApiKeyCipher(agentApiKeyCipher.encrypt(dto.getApiKey()));
         instance.setApiKeyMask(agentApiKeyCipher.mask(dto.getApiKey()));
-        instance.setWorkspacePath(normalizeWorkspacePath(dto.getWorkspacePath()));
-        applyDetailConfig(instance, dto.getDefaultModel(), dto.getModelName(), dto.getModelProvider(),
-            dto.getModelBaseUrl(), dto.getModelApiMode(), dto.getModelContextLength(), dto.getModelConfigJson(),
-            dto.getInputCreditPer1kTokens(), dto.getOutputCreditPer1kTokens(),
-            dto.getCacheReadCreditPer1kTokens(), dto.getCacheWriteCreditPer1kTokens(), dto.getSystemPrompt());
+        instance.setWorkspacePath(normalizeWorkspacePathOrDefault(dto.getWorkspacePath()));
+        instance.setSystemPrompt(normalize(dto.getSystemPrompt()));
         instance.setEnabled(dto.getEnabled() == null ? Boolean.TRUE : dto.getEnabled());
         instance.setHealthStatus(HEALTH_UNKNOWN);
         instance.setSortOrder(resolveSortOrder(dto.getSortOrder()));
@@ -186,10 +184,7 @@ public class AgentInstanceServiceImpl implements AgentInstanceService {
         instance.setDescription(normalize(dto.getDescription()));
         instance.setBaseUrl(normalizeBaseUrl(dto.getBaseUrl()));
         instance.setWorkspacePath(normalizeWorkspacePathForUpdate(dto.getWorkspacePath(), instance.getWorkspacePath()));
-        applyDetailConfig(instance, dto.getDefaultModel(), dto.getModelName(), dto.getModelProvider(),
-            dto.getModelBaseUrl(), dto.getModelApiMode(), dto.getModelContextLength(), dto.getModelConfigJson(),
-            dto.getInputCreditPer1kTokens(), dto.getOutputCreditPer1kTokens(),
-            dto.getCacheReadCreditPer1kTokens(), dto.getCacheWriteCreditPer1kTokens(), dto.getSystemPrompt());
+        instance.setSystemPrompt(normalize(dto.getSystemPrompt()));
         instance.setEnabled(dto.getEnabled() == null ? instance.getEnabled() : dto.getEnabled());
         instance.setSortOrder(dto.getSortOrder() == null ? instance.getSortOrder() : resolveSortOrder(dto.getSortOrder()));
         if (normalize(dto.getApiKey()) != null) {
@@ -473,12 +468,17 @@ public class AgentInstanceServiceImpl implements AgentInstanceService {
         }
         normalized = normalized.replace('\\', '/').replaceAll("/+$", "");
         if (!normalized.startsWith("/")) {
-            throw new BusinessException(ResultCode.PARAM_ERROR, "工作目录路径必须是绝对路径");
+            throw new BusinessException(ResultCode.PARAM_ERROR, "默认父工作路径必须是绝对路径");
         }
         if (normalized.contains("..")) {
-            throw new BusinessException(ResultCode.PARAM_ERROR, "工作目录路径不能包含 '..'");
+            throw new BusinessException(ResultCode.PARAM_ERROR, "默认父工作路径不能包含 '..'");
         }
         return normalized;
+    }
+
+    private String normalizeWorkspacePathOrDefault(String rawPath) {
+        String normalized = normalizeWorkspacePath(rawPath);
+        return normalized == null ? DEFAULT_PARENT_WORKSPACE_PATH : normalized;
     }
 
     private String normalizeWorkspacePathForUpdate(String rawPath, String existingPath) {
@@ -493,36 +493,6 @@ public class AgentInstanceServiceImpl implements AgentInstanceService {
 
     private Integer resolveSortOrder(Integer sortOrder) {
         return sortOrder == null ? DEFAULT_SORT_ORDER : sortOrder;
-    }
-
-    private void applyDetailConfig(
-        AgentInstance instance,
-        String defaultModel,
-        String modelName,
-        String modelProvider,
-        String modelBaseUrl,
-        String modelApiMode,
-        Long modelContextLength,
-        String modelConfigJson,
-        BigDecimal inputCreditPer1kTokens,
-        BigDecimal outputCreditPer1kTokens,
-        BigDecimal cacheReadCreditPer1kTokens,
-        BigDecimal cacheWriteCreditPer1kTokens,
-        String systemPrompt
-    ) {
-        String normalizedModelName = firstNonBlank(modelName, defaultModel);
-        instance.setDefaultModel(normalizedModelName);
-        instance.setModelName(normalizedModelName);
-        instance.setModelProvider(normalize(modelProvider));
-        instance.setModelBaseUrl(normalize(modelBaseUrl));
-        instance.setModelApiMode(normalize(modelApiMode));
-        instance.setModelContextLength(modelContextLength == null || modelContextLength <= 0 ? null : modelContextLength);
-        instance.setModelConfigJson(normalize(modelConfigJson));
-        instance.setInputCreditPer1kTokens(defaultDecimal(inputCreditPer1kTokens));
-        instance.setOutputCreditPer1kTokens(defaultDecimal(outputCreditPer1kTokens));
-        instance.setCacheReadCreditPer1kTokens(defaultDecimal(cacheReadCreditPer1kTokens));
-        instance.setCacheWriteCreditPer1kTokens(defaultDecimal(cacheWriteCreditPer1kTokens));
-        instance.setSystemPrompt(normalize(systemPrompt));
     }
 
     private Long requireCurrentAdminUserId() {

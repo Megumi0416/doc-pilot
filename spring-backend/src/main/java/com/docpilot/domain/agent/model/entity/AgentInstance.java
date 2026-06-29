@@ -71,7 +71,7 @@ public class AgentInstance extends BaseEntity {
     @TableField("cache_write_credit_per_1k_tokens")
     private BigDecimal cacheWriteCreditPer1kTokens;
 
-    @Schema(description = "系统提示词")
+    @Schema(description = "系统提示词模板，支持在会话运行时填充占位符")
     private String systemPrompt;
 
     @Schema(description = "是否启用")
@@ -92,7 +92,7 @@ public class AgentInstance extends BaseEntity {
     @Schema(description = "最近一次拉取的模型列表JSON")
     private String lastModelsJson;
 
-    @Schema(description = "工作目录路径（服务器文件系统路径），如 /opt/workspace")
+    @Schema(description = "默认父工作路径（服务器文件系统绝对路径），如 /opt/workspace")
     private String workspacePath;
 
     @Schema(description = "排序值")

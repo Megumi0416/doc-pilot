@@ -5,8 +5,6 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import lombok.Data;
 
-import java.math.BigDecimal;
-
 @Data
 @Schema(description = "更新Agent实例请求")
 public class AgentInstanceUpdateDTO {
@@ -33,43 +31,10 @@ public class AgentInstanceUpdateDTO {
     @Schema(description = "Hermes API Key，留空表示不修改")
     private String apiKey;
 
-    @Schema(description = "工作目录路径（服务器文件系统路径），留空表示不修改")
+    @Schema(description = "默认父工作路径（服务器文件系统绝对路径），留空表示不修改")
     private String workspacePath;
 
-    @Schema(description = "默认模型")
-    private String defaultModel;
-
-    @Schema(description = "模型名称")
-    private String modelName;
-
-    @Schema(description = "模型Provider")
-    private String modelProvider;
-
-    @Schema(description = "模型Provider Base URL")
-    private String modelBaseUrl;
-
-    @Schema(description = "模型API模式")
-    private String modelApiMode;
-
-    @Schema(description = "模型上下文窗口长度")
-    private Long modelContextLength;
-
-    @Schema(description = "模型扩展配置JSON")
-    private String modelConfigJson;
-
-    @Schema(description = "输入Token每千积分费率")
-    private BigDecimal inputCreditPer1kTokens;
-
-    @Schema(description = "输出Token每千积分费率")
-    private BigDecimal outputCreditPer1kTokens;
-
-    @Schema(description = "缓存读取Token每千积分费率")
-    private BigDecimal cacheReadCreditPer1kTokens;
-
-    @Schema(description = "缓存写入Token每千积分费率")
-    private BigDecimal cacheWriteCreditPer1kTokens;
-
-    @Schema(description = "系统提示词")
+    @Schema(description = "系统提示词模板，支持在会话运行时填充占位符")
     private String systemPrompt;
 
     @Schema(description = "是否启用")

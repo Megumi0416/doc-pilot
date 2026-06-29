@@ -61,10 +61,10 @@ public class AgentInstanceVO {
     @Schema(description = "缓存写入Token每千积分费率")
     private BigDecimal cacheWriteCreditPer1kTokens;
 
-    @Schema(description = "系统提示词")
+    @Schema(description = "系统提示词模板，支持在会话运行时填充占位符")
     private String systemPrompt;
 
-    @Schema(description = "工作目录路径（服务器文件系统路径）")
+    @Schema(description = "默认父工作路径（服务器文件系统绝对路径）")
     private String workspacePath;
 
     @Schema(description = "是否启用")
