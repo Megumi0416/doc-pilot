@@ -36,6 +36,12 @@ public class AgentConversation extends BaseEntity {
     @Schema(description = "API模式")
     private String apiMode;
 
+    @Schema(description = "会话实际工作路径（服务器文件系统绝对路径）")
+    private String workspacePath;
+
+    @Schema(description = "会话创建时渲染后的系统提示词快照")
+    private String systemPromptSnapshot;
+
     @Schema(description = "最近Hermes响应ID")
     private String latestResponseId;
 

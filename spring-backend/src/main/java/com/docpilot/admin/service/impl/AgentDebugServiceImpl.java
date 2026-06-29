@@ -671,6 +671,8 @@ public class AgentDebugServiceImpl implements AgentDebugService {
         vo.setAgentInstanceId(conversation.getAgentInstanceId());
         vo.setAgentInstanceName(agentInstanceName);
         vo.setApiMode(conversation.getApiMode());
+        vo.setWorkspacePath(conversation.getWorkspacePath());
+        vo.setSystemPromptSnapshot(conversation.getSystemPromptSnapshot());
         vo.setLatestResponseId(conversation.getLatestResponseId());
         vo.setTotalInputTokens(conversation.getTotalInputTokens());
         vo.setTotalOutputTokens(conversation.getTotalOutputTokens());
@@ -697,6 +699,8 @@ public class AgentDebugServiceImpl implements AgentDebugService {
         vo.setAgentInstanceId(conversation.getAgentInstanceId());
         vo.setAgentInstanceName(agentInstanceName);
         vo.setApiMode(conversation.getApiMode());
+        vo.setWorkspacePath(conversation.getWorkspacePath());
+        vo.setSystemPromptSnapshot(conversation.getSystemPromptSnapshot());
         vo.setLatestResponseId(conversation.getLatestResponseId());
         vo.setTotalInputTokens(conversation.getTotalInputTokens());
         vo.setTotalOutputTokens(conversation.getTotalOutputTokens());
