@@ -197,9 +197,9 @@ public class AgentDebugServiceImpl implements AgentDebugService {
     @Override
     public StreamingResponseBody streamChat(AgentChatStreamDTO dto) {
         Long adminUserId = requireCurrentAdminUserId();
-        AgentConversation conversation = getOwnedConversation(dto.getConversationId(), adminUserId);
+        AgentConversation ownedConversation = getOwnedConversation(dto.getConversationId(), adminUserId);
         AgentInstance agentInstance = getEnabledAgentInstance(dto.getAgentInstanceId());
-        conversation = ensureConversationRuntimeContext(conversation, agentInstance, adminUserId);
+        AgentConversation conversation = ensureConversationRuntimeContext(ownedConversation, agentInstance, adminUserId);
         String messageContent = requireText(dto.getMessage(), "消息不能为空");
         String model = resolveRequiredModel(dto.getModel(), agentInstance);
         String instructions = resolveInstructions(dto.getTemporarySystemPrompt(), conversation, agentInstance, adminUserId);
