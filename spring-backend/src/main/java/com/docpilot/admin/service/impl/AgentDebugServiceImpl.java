@@ -55,6 +55,8 @@ import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.*;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 @Slf4j
 @Service
@@ -77,6 +79,8 @@ public class AgentDebugServiceImpl implements AgentDebugService {
     private static final int MAX_TITLE_LENGTH = 40;
     private static final int MAX_DB_TITLE_LENGTH = 128;
     private static final int MAX_MODEL_LENGTH = 128;
+    private static final String DOC_PILOT_FILE_CONTRACT_TITLE = "DocPilot 文件渲染协议";
+    private static final Pattern FILE_NAME_PATTERN = Pattern.compile("([\\p{L}A-Za-z0-9_.-]+\\.[A-Za-z0-9]{1,12})");
 
     private final AgentConversationMapper agentConversationMapper;
     private final AgentInstanceMapper agentInstanceMapper;
@@ -203,6 +207,11 @@ public class AgentDebugServiceImpl implements AgentDebugService {
         String messageContent = requireText(dto.getMessage(), "消息不能为空");
         String model = resolveRequiredModel(dto.getModel(), agentInstance);
         String instructions = resolveInstructions(dto.getTemporarySystemPrompt(), conversation, agentInstance, adminUserId);
+        String hermesInput = buildHermesRuntimeInput(
+            messageContent,
+            conversation.getWorkspacePath(),
+            normalizeParentWorkspacePath(agentInstance.getWorkspacePath())
+        );
         String decryptedApiKey = agentApiKeyCipher.decrypt(agentInstance.getApiKeyCipher());
         String previousResponseId = normalize(conversation.getLatestResponseId());
         List<HermesChatMessage> conversationHistory = previousResponseId == null
@@ -225,7 +234,7 @@ public class AgentDebugServiceImpl implements AgentDebugService {
             agentInstance.getBaseUrl(),
             decryptedApiKey,
             model,
-            messageContent,
+            hermesInput,
             instructions,
             previousResponseId,
             conversationHistory
@@ -716,7 +725,7 @@ public class AgentDebugServiceImpl implements AgentDebugService {
             conversation.getWorkspacePath(),
             resolveConversationWorkspacePath(agentInstance, conversation.getId())
         );
-        return promptTemplateRenderer.render(
+        String renderedPrompt = promptTemplateRenderer.render(
             agentInstance.getSystemPrompt(),
             new AgentPromptTemplateRenderer.Context(
                 adminUserId,
@@ -727,6 +736,102 @@ public class AgentDebugServiceImpl implements AgentDebugService {
                 LocalDate.now()
             )
         );
+        return appendDocPilotRuntimeInstructions(
+            renderedPrompt,
+            workspacePath,
+            normalizeParentWorkspacePath(agentInstance.getWorkspacePath())
+        );
+    }
+
+    static String appendDocPilotRuntimeInstructions(
+        String baseInstructions,
+        String workspacePath,
+        String parentWorkspacePath
+    ) {
+        String normalizedBase = normalizeStatic(baseInstructions);
+        String normalizedWorkspacePath = normalizeStatic(workspacePath);
+        String normalizedParentWorkspacePath = normalizeStatic(parentWorkspacePath);
+        if (normalizedParentWorkspacePath == null) {
+            normalizedParentWorkspacePath = DEFAULT_PARENT_WORKSPACE_PATH;
+        }
+        String relativeExample = buildWorkspaceRelativeExample(
+            normalizedWorkspacePath,
+            normalizedParentWorkspacePath
+        );
+        String runtimeInstructions = DOC_PILOT_FILE_CONTRACT_TITLE + "：\n"
+            + "- 当你创建或修改可下载文件时，必须把文件保存到当前会话工作目录 "
+            + defaultIfBlankStatic(normalizedWorkspacePath, normalizedParentWorkspacePath)
+            + " 下。\n"
+            + "- 当你创建、修改或引用可下载文件时，必须在回复正文中使用 [file]"
+            + relativeExample
+            + "[/file] 渲染文件。\n"
+            + "- [file] 标签内必须填写相对于 "
+            + normalizedParentWorkspacePath
+            + " 的路径，不要填写绝对路径。\n"
+            + "- 如果文件就在当前会话工作目录 "
+            + defaultIfBlankStatic(normalizedWorkspacePath, normalizedParentWorkspacePath)
+            + " 下，格式示例为 [file]"
+            + relativeExample
+            + "[/file]。";
+        return normalizedBase == null ? runtimeInstructions : normalizedBase + "\n\n" + runtimeInstructions;
+    }
+
+    static String buildHermesRuntimeInput(
+        String userMessage,
+        String workspacePath,
+        String parentWorkspacePath
+    ) {
+        String normalizedMessage = normalizeStatic(userMessage);
+        String normalizedParentWorkspacePath = normalizeStatic(parentWorkspacePath);
+        if (normalizedParentWorkspacePath == null) {
+            normalizedParentWorkspacePath = DEFAULT_PARENT_WORKSPACE_PATH;
+        }
+        String relativeExample = buildWorkspaceRelativeExample(workspacePath, normalizedParentWorkspacePath);
+        String fileNameExample = defaultIfBlankStatic(inferFileName(userMessage), "文件名.ext");
+        String runtimeReminder = "\n\n[DocPilot runtime]\n"
+            + "如果本轮创建或修改可下载文件，请保存到当前会话工作目录 "
+            + defaultIfBlankStatic(workspacePath, normalizedParentWorkspacePath)
+            + " 下。"
+            + "如果本轮创建、修改或引用可下载文件，回复正文必须包含 [file]"
+            + relativeExample.replace("文件名.ext", fileNameExample)
+            + "[/file]。"
+            + "请填写相对于 "
+            + normalizedParentWorkspacePath
+            + " 的路径，不要把 "
+            + normalizedParentWorkspacePath
+            + " 写入 [file] 标签内。";
+        return normalizedMessage == null ? runtimeReminder.trim() : normalizedMessage + runtimeReminder;
+    }
+
+    private static String inferFileName(String message) {
+        String normalizedMessage = normalizeStatic(message);
+        if (normalizedMessage == null) {
+            return null;
+        }
+        Matcher matcher = FILE_NAME_PATTERN.matcher(normalizedMessage);
+        String candidate = null;
+        while (matcher.find()) {
+            candidate = matcher.group(1);
+        }
+        return candidate == null ? null : candidate.replace('\\', '/').substring(candidate.replace('\\', '/').lastIndexOf('/') + 1);
+    }
+
+    private static String buildWorkspaceRelativeExample(String workspacePath, String parentWorkspacePath) {
+        String normalizedParent = trimTrailingSlash(defaultIfBlankStatic(parentWorkspacePath, DEFAULT_PARENT_WORKSPACE_PATH));
+        String normalizedWorkspace = trimTrailingSlash(defaultIfBlankStatic(workspacePath, normalizedParent));
+        String relativePath = "";
+        if (normalizedWorkspace.equals(normalizedParent)) {
+            relativePath = "文件名.ext";
+        } else if (normalizedWorkspace.startsWith(normalizedParent + "/")) {
+            relativePath = normalizedWorkspace.substring(normalizedParent.length() + 1) + "/文件名.ext";
+        } else {
+            relativePath = "文件名.ext";
+        }
+        return relativePath.replaceAll("^/+", "");
+    }
+
+    private static String trimTrailingSlash(String value) {
+        return value == null ? null : value.replace('\\', '/').replaceAll("/+$", "");
     }
 
     static boolean shouldRefreshSystemPromptSnapshot(
@@ -1188,7 +1293,7 @@ public class AgentDebugServiceImpl implements AgentDebugService {
                 conversation.getWorkspacePath(),
                 resolveConversationWorkspacePath(agentInstance, conversation.getId())
             );
-            return promptTemplateRenderer.render(
+            String renderedPrompt = promptTemplateRenderer.render(
                 temporary,
                 new AgentPromptTemplateRenderer.Context(
                     adminUserId,
@@ -1198,6 +1303,11 @@ public class AgentDebugServiceImpl implements AgentDebugService {
                     workspacePath,
                     LocalDate.now()
                 )
+            );
+            return appendDocPilotRuntimeInstructions(
+                renderedPrompt,
+                workspacePath,
+                normalizeParentWorkspacePath(agentInstance.getWorkspacePath())
             );
         }
         return normalize(conversation.getSystemPromptSnapshot());
@@ -1239,7 +1349,11 @@ public class AgentDebugServiceImpl implements AgentDebugService {
     }
 
     private String defaultIfBlank(String value, String fallback) {
-        String normalized = normalize(value);
+        return defaultIfBlankStatic(value, fallback);
+    }
+
+    private static String defaultIfBlankStatic(String value, String fallback) {
+        String normalized = normalizeStatic(value);
         return normalized == null ? fallback : normalized;
     }
 

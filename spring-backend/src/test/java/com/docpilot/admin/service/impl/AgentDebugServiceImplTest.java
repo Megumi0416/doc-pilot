@@ -33,4 +33,43 @@ class AgentDebugServiceImplTest {
             false
         ));
     }
+
+    @Test
+    void appendsFileRenderingContractWithWorkspaceRelativePath() {
+        String instructions = AgentDebugServiceImpl.appendDocPilotRuntimeInstructions(
+            "你是文件助手。",
+            "/opt/workspace/conversations/42",
+            "/opt/workspace"
+        );
+
+        assertTrue(instructions.contains("你是文件助手。"));
+        assertTrue(instructions.contains("DocPilot 文件渲染协议"));
+        assertTrue(instructions.contains("[file]conversations/42/文件名.ext[/file]"));
+        assertTrue(instructions.contains("相对于 /opt/workspace 的路径"));
+    }
+
+    @Test
+    void runtimeInstructionsFallbackToFileContractWhenPromptBlank() {
+        String instructions = AgentDebugServiceImpl.appendDocPilotRuntimeInstructions(
+            " ",
+            "/opt/workspace/conversations/42",
+            "/opt/workspace"
+        );
+
+        assertTrue(instructions.startsWith("DocPilot 文件渲染协议"));
+    }
+
+    @Test
+    void buildsRuntimeInputWithoutMutatingUserMessageContent() {
+        String runtimeInput = AgentDebugServiceImpl.buildHermesRuntimeInput(
+            "请创建 hello.txt",
+            "/opt/workspace/conversations/42",
+            "/opt/workspace"
+        );
+
+        assertTrue(runtimeInput.contains("请创建 hello.txt"));
+        assertTrue(runtimeInput.contains("保存到当前会话工作目录 /opt/workspace/conversations/42"));
+        assertTrue(runtimeInput.contains("[file]conversations/42/hello.txt[/file]"));
+        assertTrue(runtimeInput.contains("不要把 /opt/workspace 写入 [file] 标签内"));
+    }
 }
