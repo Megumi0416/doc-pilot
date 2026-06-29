@@ -87,7 +87,9 @@ type ExtendedGeneratedMessage = GeneratedMessage & {
 }
 
 type ExtendedGeneratedConversation = GeneratedConversationSummary & {
+  systemPromptSnapshot?: string
   totalCreditUsage?: ExtendedGeneratedCreditUsage
+  workspacePath?: string
 }
 
 function readString(value: unknown): string {
@@ -205,6 +207,7 @@ function normalizeConversationSummary(
     latestResponseId: conversation.latestResponseId,
     messageCount: conversation.messageCount ?? 0,
     model: conversation.model,
+    systemPromptSnapshot: extendedConversation.systemPromptSnapshot || undefined,
     title: conversation.title || "新会话",
     totalCacheReadTokens: conversation.totalCacheReadTokens,
     totalCacheWriteTokens: conversation.totalCacheWriteTokens,
@@ -213,6 +216,7 @@ function normalizeConversationSummary(
     totalTokens: conversation.totalTokens,
     totalCreditUsage: normalizeCreditUsage(extendedConversation.totalCreditUsage),
     updateTime: conversation.updateTime,
+    workspacePath: extendedConversation.workspacePath || undefined,
   }
 }
 
@@ -695,12 +699,14 @@ export async function streamAgentChat(
 export async function uploadAgentFile(
   agentInstanceId: number,
   file: File,
+  conversationId?: number,
   targetPath?: string,
   overwrite?: boolean,
 ): Promise<{ filename: string; path: string; size: number }> {
   const formData = new FormData()
   formData.append("agentInstanceId", String(agentInstanceId))
   formData.append("file", file)
+  if (conversationId) formData.append("conversationId", String(conversationId))
   if (targetPath) formData.append("target_path", targetPath)
   if (overwrite !== undefined) formData.append("overwrite", String(overwrite))
 
@@ -727,6 +733,7 @@ export async function uploadAgentFile(
 
 export async function downloadAgentFile(
   agentInstanceId: number,
+  conversationId: number | undefined,
   path: string,
   fileName: string,
 ) {
@@ -736,6 +743,7 @@ export async function downloadAgentFile(
 
   const url = new URL("/api/admin/agent/files/download", window.location.origin)
   url.searchParams.set("agentInstanceId", String(agentInstanceId))
+  if (conversationId) url.searchParams.set("conversationId", String(conversationId))
   url.searchParams.set("path", path)
   url.searchParams.set("file_name", fileName)
 

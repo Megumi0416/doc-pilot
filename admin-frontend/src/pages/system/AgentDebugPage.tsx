@@ -12,7 +12,6 @@ import {
   MessageSquarePlus,
   PanelLeftOpen,
   Paperclip,
-  Plus,
   RefreshCw,
   Search,
   SendHorizontal,
@@ -182,7 +181,6 @@ function buildContextIndicator(
   const usagePercent = snapshot.usagePercent
   const contextLength = snapshot.contextLength
   const usedTokens = snapshot.usedTokens
-  const compressionCount = snapshot.report?.context?.compressionCount ?? 0
   const progress = Math.max(0, Math.min(100, usagePercent ?? 0))
   const style = {
     "--usage-progress": progress,
@@ -223,7 +221,7 @@ function buildContextIndicator(
 
   if (displayMessage) {
     return {
-      detail: `已压缩 ${compressionCount} 次`,
+      detail: "点击查看上下文占用详情",
       label:
         usagePercent == null
           ? "ctx"
@@ -934,7 +932,12 @@ export default function AgentDebugPage() {
     const fileId = createId("upload")
     setUploadingFiles((prev) => new Set(prev).add(fileId))
     try {
-      const result = await uploadAgentFile(selectedAgentInstanceId, file)
+      const conversation = await ensureConversation()
+      const result = await uploadAgentFile(
+        selectedAgentInstanceId,
+        file,
+        conversation.id,
+      )
       setPendingFiles((prev) => [
         ...prev,
         { id: fileId, name: result.filename, serverPath: result.path, size: result.size },
@@ -956,12 +959,25 @@ export default function AgentDebugPage() {
 
   function handleDownloadFile(fileName: string) {
     if (!selectedAgentInstanceId) return
-    downloadAgentFile(selectedAgentInstanceId, "", fileName)
+    const conversationId = activeConversationId ?? undefined
+    const { directoryPath, resolvedFileName } = splitUploadedFilePath(fileName)
+    void downloadAgentFile(selectedAgentInstanceId, conversationId, directoryPath, resolvedFileName)
+      .catch((error) => {
+        setBannerMessage(error instanceof Error ? error.message : "文件下载失败")
+      })
   }
 
-  async function ensureConversation(): Promise<number> {
+  async function ensureConversation(): Promise<AgentConversationSummary> {
     if (activeConversationId) {
-      return activeConversationId
+      const existingConversation = conversations.find(
+        (conversation) => conversation.id === activeConversationId,
+      )
+      if (existingConversation?.workspacePath) {
+        return existingConversation
+      }
+      const detail = await getAgentConversationDetail(activeConversationId)
+      mergeConversation(detail)
+      return detail
     }
     if (!selectedAgentInstanceId) {
       throw new Error("请先选择一个已启用的 Agent 实例。")
@@ -973,7 +989,34 @@ export default function AgentDebugPage() {
     setConversations((current) => [conversation, ...current])
     setActiveConversationId(conversation.id)
     activeConversationIdRef.current = conversation.id
-    return conversation.id
+    return conversation
+  }
+
+  function mergeConversation(conversation: AgentConversationSummary) {
+    setConversations((current) => {
+      const exists = current.some((item) => item.id === conversation.id)
+      if (!exists) {
+        return [conversation, ...current]
+      }
+      return current.map((item) => (
+        item.id === conversation.id ? { ...item, ...conversation } : item
+      ))
+    })
+  }
+
+  function splitUploadedFilePath(filePathOrName: string) {
+    const normalized = filePathOrName.replace(/\\/g, "/")
+    const lastSlashIndex = normalized.lastIndexOf("/")
+    if (lastSlashIndex < 0) {
+      return {
+        directoryPath: "",
+        resolvedFileName: normalized,
+      }
+    }
+    return {
+      directoryPath: normalized.slice(0, lastSlashIndex),
+      resolvedFileName: normalized.slice(lastSlashIndex + 1),
+    }
   }
 
   function updateOptimisticAssistant(
@@ -1051,13 +1094,14 @@ export default function AgentDebugPage() {
       content = content ? `${fileInfo}\n${content}` : fileInfo
     }
 
-    let conversationId: number
+    let conversation: AgentConversationSummary
     try {
-      conversationId = await ensureConversation()
+      conversation = await ensureConversation()
     } catch (error) {
       setBannerMessage(error instanceof Error ? error.message : "会话创建失败")
       return
     }
+    const conversationId = conversation.id
 
     const userMessage: ChatMessage = {
       content,

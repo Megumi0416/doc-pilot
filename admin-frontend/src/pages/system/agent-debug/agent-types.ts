@@ -60,6 +60,8 @@ export type AgentConversationSummary = {
   agentInstanceId?: number
   agentInstanceName?: string
   apiMode?: string
+  workspacePath?: string
+  systemPromptSnapshot?: string
   latestResponseId?: string
   totalInputTokens?: number
   totalOutputTokens?: number
