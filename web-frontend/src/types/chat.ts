@@ -52,6 +52,7 @@ export interface ChatConversation {
   id: string
   title: string
   messages: ChatMessage[]
+  files?: WorkspaceFile[]
   createdAt: number
   latestResponseId?: string
   updatedAt: number
@@ -64,6 +65,17 @@ export interface UploadedFile {
   relativePath: string
   size: number
   mimeType?: string
+}
+
+export interface WorkspaceFile {
+  id: number
+  fileRole?: 'UPLOAD' | 'OUTPUT' | string
+  displayName: string
+  relativePath: string
+  size?: number
+  mimeType?: string
+  sourceMessageId?: number
+  createTime?: string
 }
 
 export interface ConversationSummary {

@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import type { ChatConversation, ChatMessage, UploadedFile } from '@/types/chat'
+import type { ChatConversation, ChatMessage, UploadedFile, WorkspaceFile } from '@/types/chat'
 
 interface ChatState {
   conversations: ChatConversation[]
@@ -21,6 +21,8 @@ interface ChatState {
   removeUploadingFile: (id: string) => void
   setAbortController: (controller: AbortController | null) => void
   clearPendingFiles: () => void
+  setConversationFiles: (conversationId: string, files: WorkspaceFile[]) => void
+  upsertConversationFile: (conversationId: string, file: WorkspaceFile) => void
 
   // Message helpers
   updateMessages: (
@@ -92,6 +94,25 @@ export const useChatStore = create<ChatState>((set) => ({
   setAbortController: (controller) => set({ abortControllerRef: controller }),
 
   clearPendingFiles: () => set({ pendingFiles: [] }),
+
+  setConversationFiles: (conversationId, files) =>
+    set((state) => ({
+      conversations: state.conversations.map((c) =>
+        c.id === conversationId ? { ...c, files } : c,
+      ),
+    })),
+
+  upsertConversationFile: (conversationId, file) =>
+    set((state) => ({
+      conversations: state.conversations.map((c) => {
+        if (c.id !== conversationId) return c
+        const files = c.files ?? []
+        const nextFiles = files.some((existing) => existing.id === file.id)
+          ? files.map((existing) => (existing.id === file.id ? file : existing))
+          : [file, ...files]
+        return { ...c, files: nextFiles }
+      }),
+    })),
 
   updateMessages: (conversationId, updater) =>
     set((state) => ({

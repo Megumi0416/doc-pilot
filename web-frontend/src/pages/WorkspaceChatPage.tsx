@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
-import { FileText, Paperclip, SendHorizontal, Square, Plus } from 'lucide-react'
+import { Download, FileText, Paperclip, SendHorizontal, Square, Plus } from 'lucide-react'
 import { MessageCard } from '@/components/chat/message-card'
 import { ContextUsageDialog } from '@/components/chat/context-usage-dialog'
 import {
@@ -11,6 +11,7 @@ import {
   deleteConversation,
   uploadWorkspaceFile,
   downloadWorkspaceFile,
+  listWorkspaceFiles,
 } from '@/api/chat-api'
 import { useChatStore } from '@/store/chat-store'
 import type { ChatMessage, ChatConversation } from '@/types/chat'
@@ -48,6 +49,8 @@ export default function WorkspaceChatPage() {
     addUploadingFile,
     removeUploadingFile,
     clearPendingFiles,
+    setConversationFiles,
+    upsertConversationFile,
     updateMessages,
   } = useChatStore()
 
@@ -122,11 +125,13 @@ export default function WorkspaceChatPage() {
         }))
 
         updateConversation(id, (conv) => ({ ...conv, messages, updatedAt: Date.now() }))
+        const files = await listWorkspaceFiles(id)
+        setConversationFiles(id, files)
       } catch {
         // Silent fail
       }
     },
-    [updateConversation],
+    [setConversationFiles, updateConversation],
   )
 
   // Select conversation from URL param or store
@@ -195,11 +200,15 @@ export default function WorkspaceChatPage() {
         file,
       )
       addPendingFile({
-        id: fileId,
+        id: String(result.id),
         name: result.displayName,
         relativePath: result.relativePath,
-        size: result.size,
+        size: result.size ?? file.size,
         mimeType: result.mimeType,
+      })
+      upsertConversationFile(activeConversationId, {
+        ...result,
+        fileRole: result.fileRole ?? 'UPLOAD',
       })
     } catch {
       // Silent fail
@@ -580,6 +589,40 @@ export default function WorkspaceChatPage() {
           </div>
         </div>
       </div>
+
+      <aside className="hidden w-72 shrink-0 border-l border-border bg-muted/10 lg:flex lg:flex-col">
+        <div className="border-b border-border px-3 py-2">
+          <h3 className="text-sm font-medium">会话文件</h3>
+        </div>
+        <ScrollArea className="flex-1">
+          <div className="space-y-1.5 p-2">
+            {(activeConversation?.files ?? []).length === 0 ? (
+              <div className="px-2 py-8 text-center text-xs text-muted-foreground">
+                暂无文件
+              </div>
+            ) : (
+              (activeConversation?.files ?? []).map((file) => (
+                <button
+                  key={file.id}
+                  className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm hover:bg-secondary"
+                  onClick={() => handleDownloadFile(file.relativePath)}
+                  type="button"
+                  title={file.relativePath}
+                >
+                  <FileText size={15} className="shrink-0 text-muted-foreground" />
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate">{file.displayName || file.relativePath}</span>
+                    <span className="block truncate text-[11px] text-muted-foreground">
+                      {file.fileRole === 'OUTPUT' ? '输出文件' : '上传文件'}
+                    </span>
+                  </span>
+                  <Download size={14} className="shrink-0 text-muted-foreground" />
+                </button>
+              ))
+            )}
+          </div>
+        </ScrollArea>
+      </aside>
 
       {/* Context Usage Dialog */}
       <ContextUsageDialog

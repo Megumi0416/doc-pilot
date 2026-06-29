@@ -1,6 +1,6 @@
 import { customInstance } from './custom-instance'
 import { getAuthSession } from '@/utils/auth-session'
-import type { ConversationSummary } from '@/types/chat'
+import type { ConversationSummary, WorkspaceFile } from '@/types/chat'
 
 // ========== Response Wrapper ==========
 
@@ -172,21 +172,25 @@ export async function streamChat(
 
 // ========== File Transfer ==========
 
+export async function listWorkspaceFiles(conversationId: string): Promise<WorkspaceFile[]> {
+  const response = await customInstance<ApiResponse<WorkspaceFile[]>>({
+    url: '/api/v1/agent/files',
+    method: 'GET',
+    params: { conversationId },
+  })
+  if (response.code !== 200) throw new Error(response.message || '获取文件列表失败')
+  return response.data ?? []
+}
+
 export async function uploadWorkspaceFile(
   conversationId: string,
   file: File,
-): Promise<{ displayName: string; id: number; mimeType?: string; relativePath: string; size: number }> {
+): Promise<WorkspaceFile> {
   const formData = new FormData()
   formData.append('conversationId', conversationId)
   formData.append('file', file)
 
-  const response = await customInstance<ApiResponse<{
-    displayName: string
-    id: number
-    mimeType?: string
-    relativePath: string
-    size: number
-  }>>({
+  const response = await customInstance<ApiResponse<WorkspaceFile>>({
     url: '/api/v1/agent/files/upload',
     method: 'POST',
     data: formData,
