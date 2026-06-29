@@ -1,6 +1,6 @@
 import { FileText } from 'lucide-react'
 import { Streamdown } from 'streamdown'
-import type { ChatMessage, ToolCallItem, UsageStats } from '@/types/chat'
+import type { ChatFileBlock, ChatMessage, ToolCallItem, UsageStats } from '@/types/chat'
 import { ToolCallCard } from './tool-call-card'
 
 type MessageCardProps = {
@@ -113,6 +113,7 @@ function renderAssistantContent(
   onDownloadFile?: (fileName: string) => void,
 ) {
   const inlineEntries = buildAssistantInlineEntries(message.content, message.toolCalls)
+  const explicitFiles = message.files ?? []
 
   if (inlineEntries.length === 0) {
     return (
@@ -131,19 +132,17 @@ function renderAssistantContent(
 
   return (
     <div className="space-y-2">
+      {explicitFiles.length > 0 ? (
+        <div className="flex flex-wrap gap-2">
+          {explicitFiles.map((file) => renderFileButton(file, onDownloadFile))}
+        </div>
+      ) : null}
+
       {inlineEntries.map((entry) => (
         <div key={`${message.id}-${entry.key}`} className="space-y-1">
-          {entry.fileName ? (
-            <button
-              className="inline-flex items-center gap-1.5 rounded-md border border-border bg-secondary/50 px-2.5 py-1 text-sm hover:bg-secondary transition-colors"
-              onClick={() => onDownloadFile?.(entry.fileName!)}
-              type="button"
-              title={`下载文件: ${entry.fileName}`}
-            >
-              <FileText size={14} className="text-muted-foreground" />
-              <span>{entry.fileName}</span>
-            </button>
-          ) : null}
+          {entry.fileName && explicitFiles.length === 0
+            ? renderFileButton({ displayName: entry.fileName, filename: entry.fileName }, onDownloadFile)
+            : null}
 
           {entry.content.trim().length > 0 ? (
             <div>
@@ -168,6 +167,24 @@ function renderAssistantContent(
         </div>
       ))}
     </div>
+  )
+}
+
+function renderFileButton(
+  file: ChatFileBlock,
+  onDownloadFile?: (fileName: string) => void,
+) {
+  return (
+    <button
+      className="inline-flex max-w-full items-center gap-1.5 rounded-md border border-border bg-secondary/50 px-2.5 py-1 text-sm hover:bg-secondary transition-colors"
+      key={file.filename}
+      onClick={() => onDownloadFile?.(file.filename)}
+      type="button"
+      title={`下载文件: ${file.filename}`}
+    >
+      <FileText size={14} className="shrink-0 text-muted-foreground" />
+      <span className="truncate">{file.displayName || file.filename}</span>
+    </button>
   )
 }
 
