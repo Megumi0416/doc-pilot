@@ -59,7 +59,7 @@ public class AgentFileController {
         String apiKey = agentApiKeyCipher.decrypt(instance.getApiKeyCipher());
 
         // Sanitize path and filename
-        String safeTargetPath = sanitizePathSegment(targetPath);
+        String safeTargetPath = sanitizeWorkspacePath(targetPath);
         String safeFileName = sanitizeFileName(file.getOriginalFilename());
 
         // Build multipart request to Hermes
@@ -107,7 +107,7 @@ public class AgentFileController {
         String baseUrl = requireBaseUrl(instance);
         String apiKey = agentApiKeyCipher.decrypt(instance.getApiKeyCipher());
 
-        String safePath = sanitizePathSegment(path);
+        String safePath = sanitizeWorkspacePath(path);
         String safeFileName = sanitizeFileName(fileName);
 
         String normalizedUrl = normalizeBaseUrl(baseUrl);
@@ -241,20 +241,28 @@ public class AgentFileController {
         return trimmed;
     }
 
-    private String sanitizePathSegment(String path) {
+    private String sanitizeWorkspacePath(String path) {
         if (path == null || path.isBlank()) return "";
-        String normalized = path.replace('\\', '/').replaceAll("^/+", "").replaceAll("/+$", "");
+        String normalized = path.replace('\\', '/').replaceAll("/+$", "");
+        boolean absolute = normalized.startsWith("/");
+        normalized = normalized.replaceAll("^/+", "");
         String[] parts = normalized.split("/");
         StringBuilder builder = new StringBuilder();
         for (String part : parts) {
             if (part.isBlank()) continue;
+            if ("..".equals(part)) {
+                throw new BusinessException(ResultCode.PARAM_ERROR, "工作路径不能包含 '..'");
+            }
             String sanitized = part.replaceAll("[^a-zA-Z0-9_.\\-\\p{L}]", "-").replaceAll("-+", "-");
             sanitized = sanitized.replaceAll("^-+", "").replaceAll("-+$", "");
             if (sanitized.isBlank()) continue;
             if (!builder.isEmpty()) builder.append('/');
             builder.append(sanitized);
         }
-        return builder.toString();
+        if (builder.isEmpty()) {
+            return absolute ? "/" : "";
+        }
+        return absolute ? "/" + builder : builder.toString();
     }
 
     private String sanitizeFileName(String fileName) {
