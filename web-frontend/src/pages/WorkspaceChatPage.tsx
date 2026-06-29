@@ -30,6 +30,27 @@ function withUpdatedMessage(
   return messages.map((m) => (m.id === messageId ? updater({ ...m }) : { ...m }))
 }
 
+function mergeServerMessages(localMessages: ChatMessage[], serverMessages: ChatMessage[]) {
+  const serverById = new Set(serverMessages.map((message) => message.id))
+  const optimisticMessages = localMessages.filter(
+    (message) => {
+      if (serverById.has(message.id)) return false
+      if (message.streaming) return true
+      const hasMatchingServerMessage = serverMessages.some(
+        (serverMessage) =>
+          serverMessage.role === message.role && serverMessage.content === message.content,
+      )
+      return !hasMatchingServerMessage && (
+        serverMessages.length === 0 ||
+        message.id.endsWith('-user') ||
+        message.id.endsWith('-assistant')
+      )
+    },
+  )
+
+  return [...serverMessages, ...optimisticMessages].sort((a, b) => a.createdAt - b.createdAt)
+}
+
 export default function WorkspaceChatPage() {
   const { id: conversationIdParam } = useParams<{ id: string }>()
   const navigate = useNavigate()
@@ -49,11 +70,13 @@ export default function WorkspaceChatPage() {
     clearPendingFiles,
     setConversationFiles,
     upsertConversationFile,
+    syncConversations,
     updateMessages,
   } = useChatStore()
 
   const [input, setInput] = useState('')
   const [workspaceError, setWorkspaceError] = useState<string | null>(null)
+  const [conversationListLoaded, setConversationListLoaded] = useState(false)
   const [contextUsageMessage, setContextUsageMessage] = useState<ChatMessage | null>(null)
   const [contextDialogOpen, setContextDialogOpen] = useState(false)
   const textareaRef = useRef<HTMLTextAreaElement>(null)
@@ -62,21 +85,23 @@ export default function WorkspaceChatPage() {
 
   // Load conversations on mount
   useEffect(() => {
+    setConversationListLoaded(false)
     listConversations()
       .then((summaries) => {
         const convs: ChatConversation[] = summaries.map((s) => ({
-          id: s.id,
+          id: String(s.id),
           title: s.title,
           messages: [],
           createdAt: s.createdAt ? new Date(s.createdAt).getTime() : Date.now(),
           latestResponseId: s.latestResponseId,
-          updatedAt: Date.now(),
+          updatedAt: s.lastMessageAt ? new Date(s.lastMessageAt).getTime() : Date.now(),
           model: s.model,
         }))
-        useChatStore.setState({ conversations: convs })
+        syncConversations(convs)
       })
       .catch(() => {})
-  }, [])
+      .finally(() => setConversationListLoaded(true))
+  }, [syncConversations])
 
   const refreshConversationFiles = useCallback(
     async (id: string) => {
@@ -131,7 +156,14 @@ export default function WorkspaceChatPage() {
             : undefined,
         }))
 
-        updateConversation(id, (conv) => ({ ...conv, messages, updatedAt: Date.now() }))
+        updateConversation(id, (conv) => ({
+          ...conv,
+          title: detail.title || conv.title,
+          model: detail.model ?? conv.model,
+          latestResponseId: detail.latestResponseId ?? conv.latestResponseId,
+          messages: mergeServerMessages(conv.messages, messages),
+          updatedAt: Date.now(),
+        }))
         await refreshConversationFiles(id)
       } catch {
         // Silent fail
@@ -188,6 +220,9 @@ export default function WorkspaceChatPage() {
   }, [navigate, storeCreateConversation])
 
   useEffect(() => {
+    if (!conversationListLoaded) {
+      return
+    }
     if (conversationIdParam || activeConversationId) {
       return
     }
@@ -202,6 +237,7 @@ export default function WorkspaceChatPage() {
   }, [
     activeConversationId,
     conversations,
+    conversationListLoaded,
     conversationIdParam,
     createAndOpenConversation,
     navigate,

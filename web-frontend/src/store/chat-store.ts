@@ -11,6 +11,7 @@ interface ChatState {
 
   // Actions
   createConversation: (conv: ChatConversation) => void
+  syncConversations: (conversations: ChatConversation[]) => void
   setActiveConversation: (id: string | null) => void
   updateConversation: (id: string, updater: (conv: ChatConversation) => ChatConversation) => void
   removeConversation: (id: string) => void
@@ -41,19 +42,77 @@ export const useChatStore = create<ChatState>((set) => ({
 
   createConversation: (conv) =>
     set((state) => ({
-      conversations: [...state.conversations, conv],
+      conversations: state.conversations.some((c) => c.id === conv.id)
+        ? state.conversations.map((c) =>
+            c.id === conv.id
+              ? {
+                  ...conv,
+                  messages: c.messages.length > 0 ? c.messages : conv.messages,
+                  files: c.files ?? conv.files,
+                  updatedAt: Math.max(c.updatedAt, conv.updatedAt),
+                }
+              : c,
+          )
+        : [...state.conversations, conv],
       activeConversationId: conv.id,
     })),
+
+  syncConversations: (conversations) =>
+    set((state) => {
+      const incomingIds = new Set(conversations.map((conv) => conv.id))
+      const existingById = new Map(state.conversations.map((conv) => [conv.id, conv]))
+      const merged = conversations.map((conv) => {
+        const existing = existingById.get(conv.id)
+        if (!existing) return conv
+
+        return {
+          ...conv,
+          messages: existing.messages,
+          files: existing.files ?? conv.files,
+          updatedAt: Math.max(existing.updatedAt, conv.updatedAt),
+        }
+      })
+      const localOnly = state.conversations.filter(
+        (conv) =>
+          !incomingIds.has(conv.id) &&
+          (conv.id === state.activeConversationId ||
+            conv.messages.length > 0 ||
+            (conv.files?.length ?? 0) > 0),
+      )
+
+      return { conversations: [...merged, ...localOnly] }
+    }),
 
   setActiveConversation: (id) =>
     set({ activeConversationId: id }),
 
   updateConversation: (id, updater) =>
-    set((state) => ({
-      conversations: state.conversations.map((c) =>
-        c.id === id ? updater({ ...c }) : c,
-      ),
-    })),
+    set((state) => {
+      let found = false
+      const conversations = state.conversations.map((c) => {
+        if (c.id !== id) return c
+        found = true
+        return updater({ ...c })
+      })
+
+      if (found) {
+        return { conversations }
+      }
+
+      const now = Date.now()
+      return {
+        conversations: [
+          ...conversations,
+          updater({
+            id,
+            title: '新会话',
+            messages: [],
+            createdAt: now,
+            updatedAt: now,
+          }),
+        ],
+      }
+    }),
 
   removeConversation: (id) =>
     set((state) => {
@@ -115,9 +174,30 @@ export const useChatStore = create<ChatState>((set) => ({
     })),
 
   updateMessages: (conversationId, updater) =>
-    set((state) => ({
-      conversations: state.conversations.map((c) =>
-        c.id === conversationId ? { ...c, messages: updater(c.messages) } : c,
-      ),
-    })),
+    set((state) => {
+      let found = false
+      const now = Date.now()
+      const conversations = state.conversations.map((c) => {
+        if (c.id !== conversationId) return c
+        found = true
+        return { ...c, messages: updater(c.messages), updatedAt: now }
+      })
+
+      if (found) {
+        return { conversations }
+      }
+
+      return {
+        conversations: [
+          ...conversations,
+          {
+            id: conversationId,
+            title: '新会话',
+            messages: updater([]),
+            createdAt: now,
+            updatedAt: now,
+          },
+        ],
+      }
+    }),
 }))
