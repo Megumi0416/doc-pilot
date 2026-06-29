@@ -28,6 +28,7 @@ import com.docpilot.domain.agent.model.entity.AgentInstance;
 import com.docpilot.domain.agent.model.entity.AgentMessage;
 import com.docpilot.domain.agent.model.entity.AgentResponseUsage;
 import com.docpilot.infra.agent.AgentApiKeyCipher;
+import com.docpilot.infra.agent.AgentPromptTemplateRenderer;
 import com.docpilot.infra.agent.HermesAgentClient;
 import com.docpilot.infra.agent.HermesAgentException;
 import com.docpilot.infra.agent.HermesChatMessage;
@@ -51,6 +52,7 @@ import java.io.OutputStream;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.nio.charset.StandardCharsets;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.*;
 
@@ -71,6 +73,7 @@ public class AgentDebugServiceImpl implements AgentDebugService {
     private static final String BILLING_STATUS_PENDING = "PENDING";
     private static final String BILLING_STATUS_IGNORED = "IGNORED";
     private static final String DEFAULT_TITLE = "新会话";
+    private static final String DEFAULT_PARENT_WORKSPACE_PATH = "/opt/workspace";
     private static final int MAX_TITLE_LENGTH = 40;
     private static final int MAX_DB_TITLE_LENGTH = 128;
     private static final int MAX_MODEL_LENGTH = 128;
@@ -81,6 +84,7 @@ public class AgentDebugServiceImpl implements AgentDebugService {
     private final AgentResponseUsageMapper agentResponseUsageMapper;
     private final HermesAgentClient hermesAgentClient;
     private final AgentApiKeyCipher agentApiKeyCipher;
+    private final AgentPromptTemplateRenderer promptTemplateRenderer;
     private final ObjectMapper objectMapper;
 
     @Override
@@ -143,6 +147,8 @@ public class AgentDebugServiceImpl implements AgentDebugService {
         conversation.setTotalReasoningTokens(0L);
         conversation.setMessageCount(0);
         agentConversationMapper.insert(conversation);
+        initializeConversationRuntimeContext(conversation, agentInstance, adminUserId);
+        agentConversationMapper.updateById(conversation);
         return toConversationSummaryVO(conversation, agentInstance.getName());
     }
 
@@ -193,9 +199,10 @@ public class AgentDebugServiceImpl implements AgentDebugService {
         Long adminUserId = requireCurrentAdminUserId();
         AgentConversation conversation = getOwnedConversation(dto.getConversationId(), adminUserId);
         AgentInstance agentInstance = getEnabledAgentInstance(dto.getAgentInstanceId());
+        conversation = ensureConversationRuntimeContext(conversation, agentInstance, adminUserId);
         String messageContent = requireText(dto.getMessage(), "消息不能为空");
         String model = resolveRequiredModel(dto.getModel(), agentInstance);
-        String instructions = resolveInstructions(dto.getTemporarySystemPrompt(), agentInstance);
+        String instructions = resolveInstructions(dto.getTemporarySystemPrompt(), conversation, agentInstance, adminUserId);
         String decryptedApiKey = agentApiKeyCipher.decrypt(agentInstance.getApiKeyCipher());
         String previousResponseId = normalize(conversation.getLatestResponseId());
         List<HermesChatMessage> conversationHistory = previousResponseId == null
@@ -655,6 +662,61 @@ public class AgentDebugServiceImpl implements AgentDebugService {
         return conversation;
     }
 
+    private AgentConversation ensureConversationRuntimeContext(
+        AgentConversation conversation,
+        AgentInstance agentInstance,
+        Long adminUserId
+    ) {
+        boolean hasWorkspacePath = normalize(conversation.getWorkspacePath()) != null;
+        boolean needsPromptSnapshot = normalize(agentInstance.getSystemPrompt()) != null
+            && normalize(conversation.getSystemPromptSnapshot()) == null;
+        if (hasWorkspacePath && !needsPromptSnapshot) {
+            return conversation;
+        }
+        initializeConversationRuntimeContext(conversation, agentInstance, adminUserId);
+        agentConversationMapper.updateById(conversation);
+        return conversation;
+    }
+
+    private void initializeConversationRuntimeContext(
+        AgentConversation conversation,
+        AgentInstance agentInstance,
+        Long adminUserId
+    ) {
+        String workspacePath = resolveConversationWorkspacePath(agentInstance, conversation.getId());
+        conversation.setWorkspacePath(workspacePath);
+        conversation.setSystemPromptSnapshot(promptTemplateRenderer.render(
+            agentInstance.getSystemPrompt(),
+            new AgentPromptTemplateRenderer.Context(
+                adminUserId,
+                currentUsername(),
+                conversation.getId(),
+                agentInstance.getName(),
+                workspacePath,
+                LocalDate.now()
+            )
+        ));
+    }
+
+    private String resolveConversationWorkspacePath(AgentInstance agentInstance, Long conversationId) {
+        String parentWorkspacePath = normalizeParentWorkspacePath(agentInstance.getWorkspacePath());
+        return parentWorkspacePath + "/conversations/" + conversationId;
+    }
+
+    private String normalizeParentWorkspacePath(String rawPath) {
+        String normalized = normalize(rawPath);
+        if (normalized == null) {
+            return DEFAULT_PARENT_WORKSPACE_PATH;
+        }
+        normalized = normalized.replace('\\', '/').replaceAll("/+$", "");
+        return normalized.isBlank() ? DEFAULT_PARENT_WORKSPACE_PATH : normalized;
+    }
+
+    private String currentUsername() {
+        AdminUserServiceImpl.AdminUserDetails currentUser = SecurityUtils.getCurrentUser();
+        return currentUser == null ? null : currentUser.getUsername();
+    }
+
     private LambdaQueryWrapper<AgentConversation> ownedConversationQuery(Long adminUserId) {
         return new LambdaQueryWrapper<AgentConversation>()
             .eq(AgentConversation::getOwnerType, OWNER_TYPE_ADMIN)
@@ -1060,12 +1122,31 @@ public class AgentDebugServiceImpl implements AgentDebugService {
         return model;
     }
 
-    private String resolveInstructions(String temporarySystemPrompt, AgentInstance agentInstance) {
+    private String resolveInstructions(
+        String temporarySystemPrompt,
+        AgentConversation conversation,
+        AgentInstance agentInstance,
+        Long adminUserId
+    ) {
         String temporary = normalize(temporarySystemPrompt);
         if (temporary != null) {
-            return temporary;
+            String workspacePath = defaultIfBlank(
+                conversation.getWorkspacePath(),
+                resolveConversationWorkspacePath(agentInstance, conversation.getId())
+            );
+            return promptTemplateRenderer.render(
+                temporary,
+                new AgentPromptTemplateRenderer.Context(
+                    adminUserId,
+                    currentUsername(),
+                    conversation.getId(),
+                    agentInstance.getName(),
+                    workspacePath,
+                    LocalDate.now()
+                )
+            );
         }
-        return normalize(agentInstance.getSystemPrompt());
+        return normalize(conversation.getSystemPromptSnapshot());
     }
 
     private String requireBaseUrl(AgentConnectionDTO dto) {
