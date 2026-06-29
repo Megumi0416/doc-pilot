@@ -75,6 +75,17 @@ public class AgentWorkspacePathResolver {
         return workspaceRelativePrefix + "/" + normalizedRelativePath;
     }
 
+    public String buildHermesAbsoluteFilePath(String parentWorkspacePath, String workspacePath, String relativePath) {
+        String normalizedParent = trimTrailingSlash(normalizeParentWorkspacePath(parentWorkspacePath));
+        String normalizedWorkspace = trimTrailingSlash(normalizeWorkspacePath(workspacePath));
+        String normalizedRelativePath = normalizeRelativePath(relativePath);
+        if (!normalizedWorkspace.equals(normalizedParent)
+            && !normalizedWorkspace.startsWith(normalizedParent + "/")) {
+            throw new BusinessException(ResultCode.PARAM_ERROR, "会话工作路径不属于默认父工作路径");
+        }
+        return normalizedWorkspace + "/" + normalizedRelativePath;
+    }
+
     private String normalizeWorkspacePath(String workspacePath) {
         if (workspacePath == null || workspacePath.isBlank()) {
             throw new BusinessException(ResultCode.PARAM_ERROR, "会话工作路径不能为空");

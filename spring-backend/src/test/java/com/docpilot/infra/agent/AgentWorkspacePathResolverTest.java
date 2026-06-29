@@ -46,4 +46,16 @@ class AgentWorkspacePathResolverTest {
             )
         );
     }
+
+    @Test
+    void buildHermesAbsoluteFilePathKeepsWorkspaceAbsolutePath() {
+        assertEquals(
+            "/opt/workspace/web/10001/90001/outputs/result.xlsx",
+            resolver.buildHermesAbsoluteFilePath(
+                "/opt/workspace",
+                "/opt/workspace/web/10001/90001",
+                "outputs/result.xlsx"
+            )
+        );
+    }
 }

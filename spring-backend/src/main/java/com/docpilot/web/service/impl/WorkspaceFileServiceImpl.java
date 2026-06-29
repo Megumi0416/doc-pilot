@@ -91,7 +91,7 @@ public class WorkspaceFileServiceImpl implements WorkspaceFileService {
         String originalName = requireFileName(file.getOriginalFilename());
         String storedName = buildStoredName(originalName);
         String relativePath = workspacePathResolver.normalizeRelativePath("uploads/" + storedName);
-        String hermesPath = workspacePathResolver.buildHermesFilePath(
+        String hermesPath = workspacePathResolver.buildHermesAbsoluteFilePath(
             instance.getWorkspacePath(),
             conversation.getWorkspacePath(),
             "uploads"
@@ -127,7 +127,7 @@ public class WorkspaceFileServiceImpl implements WorkspaceFileService {
         ensureWorkspacePath(conversation, instance, userId);
 
         String relativePath = workspacePathResolver.normalizeRelativePath(filename);
-        String hermesFilePath = workspacePathResolver.buildHermesFilePath(
+        String hermesFilePath = workspacePathResolver.buildHermesAbsoluteFilePath(
             instance.getWorkspacePath(),
             conversation.getWorkspacePath(),
             relativePath
@@ -270,7 +270,7 @@ public class WorkspaceFileServiceImpl implements WorkspaceFileService {
         baos.write(file.getBytes());
         baos.write(lineEnd.getBytes(StandardCharsets.UTF_8));
         baos.write((twoHyphens + boundary + lineEnd).getBytes(StandardCharsets.UTF_8));
-        baos.write(("Content-Disposition: form-data; name=\"path\"" + lineEnd + lineEnd).getBytes(StandardCharsets.UTF_8));
+        baos.write(("Content-Disposition: form-data; name=\"target_path\"" + lineEnd + lineEnd).getBytes(StandardCharsets.UTF_8));
         baos.write((targetPath + lineEnd).getBytes(StandardCharsets.UTF_8));
         baos.write((twoHyphens + boundary + lineEnd).getBytes(StandardCharsets.UTF_8));
         baos.write(("Content-Disposition: form-data; name=\"overwrite\"" + lineEnd + lineEnd).getBytes(StandardCharsets.UTF_8));
@@ -324,7 +324,16 @@ public class WorkspaceFileServiceImpl implements WorkspaceFileService {
 
     private String normalizeBaseUrl(String rawBaseUrl) {
         String trimmed = rawBaseUrl.trim();
-        return trimmed.endsWith("/") ? trimmed.substring(0, trimmed.length() - 1) : trimmed;
+        if (trimmed.endsWith("/")) {
+            trimmed = trimmed.substring(0, trimmed.length() - 1);
+        }
+        if (trimmed.equalsIgnoreCase("/v1")) {
+            return "";
+        }
+        if (trimmed.toLowerCase().endsWith("/v1")) {
+            trimmed = trimmed.substring(0, trimmed.length() - 3);
+        }
+        return trimmed;
     }
 
     private String directoryPath(String path) {
