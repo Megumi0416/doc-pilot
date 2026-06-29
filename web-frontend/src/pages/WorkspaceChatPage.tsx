@@ -406,13 +406,13 @@ export default function WorkspaceChatPage() {
     if (!conversationId) return
     const fileId = crypto.randomUUID()
 
-    // Build message content
-    let content = trimmedInput
+    // Build agent content with file paths while keeping the visible user bubble clean.
+    let agentContent = trimmedInput
     if (pendingFiles.length > 0) {
       const fileInfo = pendingFiles
         .map((f) => `用户已上传文件：${f.name}（${f.relativePath}）`)
         .join('\n')
-      content = content ? `${fileInfo}\n${content}` : fileInfo
+      agentContent = agentContent ? `${fileInfo}\n${agentContent}` : fileInfo
     }
 
     const userMessageId = `msg-${fileId}-user`
@@ -422,9 +422,10 @@ export default function WorkspaceChatPage() {
     const userMessage: ChatMessage = {
       id: userMessageId,
       role: 'user',
-      content,
+      content: agentContent,
       createdAt: Date.now(),
       toolCalls: [],
+      uploadedFiles: pendingFiles,
     }
 
     // Create assistant message (streaming)
@@ -460,7 +461,7 @@ export default function WorkspaceChatPage() {
       setWorkspaceError(null)
       await streamChat(
         conversationId,
-        content,
+        agentContent,
         controller.signal,
         (event, data) => {
           if (event === 'done') return

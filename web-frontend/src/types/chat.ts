@@ -49,6 +49,7 @@ export interface ChatMessage {
   streaming?: boolean
   toolCalls: ToolCallItem[]
   files?: ChatFileBlock[]
+  uploadedFiles?: UploadedFile[]
   usage?: UsageStats
   usageStatus?: string
   turnCreditUsage?: WebCreditUsageVO

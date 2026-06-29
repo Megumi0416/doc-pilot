@@ -4,6 +4,7 @@ import type {
   ChatFileBlock,
   ChatMessage,
   ToolCallItem,
+  UploadedFile,
   UsageStats,
   WebCreditUsageVO,
 } from '@/types/chat'
@@ -16,6 +17,7 @@ type MessageCardProps = {
 }
 
 const FILE_TAG_REGEX = /\[file\]([^\]]+)\[\/file\]/g
+const USER_UPLOAD_LINE_REGEX = /^用户已上传文件：(.+?)（(.+?)）$/gm
 
 type AssistantInlineEntry = {
   content: string
@@ -209,8 +211,47 @@ function renderFileButton(
   )
 }
 
+function parseUserUploadContent(message: ChatMessage): {
+  content: string
+  files: UploadedFile[]
+} {
+  const files = [...(message.uploadedFiles ?? [])]
+  const seen = new Set(files.map((file) => file.relativePath))
+  const content = message.content
+    .replace(USER_UPLOAD_LINE_REGEX, (_, name: string, relativePath: string) => {
+      if (!seen.has(relativePath)) {
+        seen.add(relativePath)
+        files.push({
+          id: relativePath,
+          name,
+          relativePath,
+          size: 0,
+        })
+      }
+      return ''
+    })
+    .replace(/\n{3,}/g, '\n\n')
+    .trim()
+
+  return { content, files }
+}
+
+function renderUserFilePill(file: UploadedFile) {
+  return (
+    <span
+      key={`${file.id}-${file.relativePath}`}
+      className="inline-flex max-w-full items-center gap-1.5 rounded-full border border-border bg-background/80 px-3 py-1.5 text-xs text-foreground shadow-sm"
+      title={file.name}
+    >
+      <FileText size={13} className="shrink-0 text-muted-foreground" />
+      <span className="truncate">{file.name}</span>
+    </span>
+  )
+}
+
 export function MessageCard({ message, onDownloadFile }: MessageCardProps) {
   const isAssistant = message.role === 'assistant'
+  const userUploadContent = !isAssistant ? parseUserUploadContent(message) : null
   const meta = (
     <header
       className={`flex items-center gap-2 text-xs text-muted-foreground/80 ${
@@ -244,8 +285,17 @@ export function MessageCard({ message, onDownloadFile }: MessageCardProps) {
         {isAssistant ? (
           renderAssistantContent(message, onDownloadFile)
         ) : (
-          <div className="rounded-2xl rounded-tr-md bg-muted px-4 py-3 text-[15px] leading-6 text-foreground shadow-sm ring-1 ring-border/50">
-            <div className="whitespace-pre-wrap">{message.content}</div>
+          <div className="space-y-2">
+            {userUploadContent?.files.length ? (
+              <div className="flex flex-wrap justify-end gap-1.5">
+                {userUploadContent.files.map(renderUserFilePill)}
+              </div>
+            ) : null}
+            {userUploadContent?.content ? (
+              <div className="rounded-2xl rounded-tr-md bg-muted px-4 py-3 text-[15px] leading-6 text-foreground shadow-sm ring-1 ring-border/50">
+                <div className="whitespace-pre-wrap">{userUploadContent.content}</div>
+              </div>
+            ) : null}
           </div>
         )}
 
