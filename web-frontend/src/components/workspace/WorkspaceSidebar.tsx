@@ -34,6 +34,7 @@ import { ScrollArea } from '@/components/ui/scroll-area'
 import { Separator } from '@/components/ui/separator'
 import type { WebUserVO } from '@/api/generated/model'
 import { useChatStore } from '@/store/chat-store'
+import { formatCreditAmount } from '@/utils/credit-format'
 import logoSrc from '@/assets/logo.png'
 
 const CONVERSATIONS_SHOWN = 10
@@ -45,14 +46,6 @@ interface WorkspaceSidebarProps {
   creditBalance?: number | null
   isCreditLoading?: boolean
   onRefreshCredit?: () => void
-}
-
-function formatCreditBalance(value?: number | null) {
-  if (value == null) {
-    return '--'
-  }
-
-  return new Intl.NumberFormat('zh-CN').format(value)
 }
 
 export function WorkspaceSidebar({
@@ -75,7 +68,7 @@ export function WorkspaceSidebar({
     (user?.username && user.username !== displayName ? `@${user.username}` : '当前登录账号')
   const menuSubtitle =
     user?.email?.trim() || (user?.username ? `@${user.username}` : '当前登录账号')
-  const formattedCreditBalance = formatCreditBalance(creditBalance)
+  const formattedCreditBalance = formatCreditAmount(creditBalance)
 
   const isActive = (path: string) => location.pathname === path
 

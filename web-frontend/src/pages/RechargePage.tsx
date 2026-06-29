@@ -10,6 +10,7 @@ import type {
 } from '@/api/generated/model'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { formatCreditAmount } from '@/utils/credit-format'
 
 const webCreditApi = getWebCredit()
 
@@ -19,10 +20,6 @@ interface WorkspaceContext {
   credit?: CreditBalanceVO
   onCreditChange: (credit: CreditBalanceVO | undefined) => void
   refreshCreditBalance: () => void
-}
-
-function formatNumber(value?: number | null) {
-  return new Intl.NumberFormat('zh-CN').format(value ?? 0)
 }
 
 function formatDateTime(value?: string) {
@@ -168,7 +165,10 @@ export function RechargePage() {
         totalSpent: response.data.totalSpent,
       })
       setCode('')
-      setSuccessMessage(response.message || `激活成功，已充值${response.data.creditedAmount ?? 0}积分`)
+      setSuccessMessage(
+        response.message ||
+          `激活成功，已充值${formatCreditAmount(response.data.creditedAmount, { fallback: '0.00' })}积分`,
+      )
       await loadRechargeData(true)
       refreshCreditBalance()
     } catch (error) {
@@ -202,18 +202,18 @@ export function RechargePage() {
               <p className="text-xs font-semibold uppercase tracking-[0.24em] text-amber-700">当前余额</p>
               <div className="mt-3 flex items-end gap-3">
                 <span className="font-display text-5xl font-bold text-slate-900">
-                  {isLoading ? '--' : formatNumber(credit?.balance)}
+                  {isLoading ? '--' : formatCreditAmount(credit?.balance)}
                 </span>
                 <span className="pb-2 text-sm text-slate-600">积分</span>
               </div>
               <div className="mt-5 grid gap-3 sm:grid-cols-2">
                 <div className="rounded-2xl border border-white/80 bg-white/70 px-4 py-4">
                   <p className="text-xs text-muted-foreground">累计获得</p>
-                  <p className="mt-1 text-lg font-semibold text-foreground">{formatNumber(credit?.totalEarned)}</p>
+                  <p className="mt-1 text-lg font-semibold text-foreground">{formatCreditAmount(credit?.totalEarned, { fallback: '0.00' })}</p>
                 </div>
                 <div className="rounded-2xl border border-white/80 bg-white/70 px-4 py-4">
                   <p className="text-xs text-muted-foreground">累计消费</p>
-                  <p className="mt-1 text-lg font-semibold text-foreground">{formatNumber(credit?.totalSpent)}</p>
+                  <p className="mt-1 text-lg font-semibold text-foreground">{formatCreditAmount(credit?.totalSpent, { fallback: '0.00' })}</p>
                 </div>
               </div>
             </div>
@@ -294,7 +294,7 @@ export function RechargePage() {
                     </div>
                     <div className="shrink-0 text-right">
                       <p className="text-sm font-semibold text-emerald-600">
-                        +{formatNumber(transaction.amount)}
+                        +{formatCreditAmount(transaction.amount, { fallback: '0.00' })}
                       </p>
                       <p className="mt-1 text-xs text-muted-foreground">{transaction.referenceId || transaction.source || '--'}</p>
                     </div>

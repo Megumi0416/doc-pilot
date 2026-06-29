@@ -5,7 +5,8 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
-import type { ChatMessage, CreditValue, WebCreditUsageVO } from '@/types/chat'
+import type { ChatMessage, WebCreditUsageVO } from '@/types/chat'
+import { formatCreditAmount } from '@/utils/credit-format'
 
 type ContextUsageDialogProps = {
   message: ChatMessage | null
@@ -16,19 +17,6 @@ type ContextUsageDialogProps = {
 function formatNumber(value?: number): string {
   if (value == null) return '—'
   return new Intl.NumberFormat('en-US').format(value)
-}
-
-function formatCreditValue(value?: CreditValue): string {
-  if (value == null) return '—'
-  const numericValue = typeof value === 'number' ? value : Number(value)
-
-  if (Number.isFinite(numericValue)) {
-    return new Intl.NumberFormat('en-US', {
-      maximumFractionDigits: 4,
-    }).format(numericValue)
-  }
-
-  return String(value)
 }
 
 function hasCreditUsage(usage?: WebCreditUsageVO): boolean {
@@ -93,15 +81,15 @@ function renderCreditUsage(label: string, usage?: WebCreditUsageVO) {
       <h3 className="font-medium text-sm mb-2">{label}</h3>
       <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-xs">
         <dt className="text-muted-foreground">输入</dt>
-        <dd>{formatCreditValue(usage?.inputCredits)}</dd>
+        <dd>{formatCreditAmount(usage?.inputCredits, { fallback: '—' })}</dd>
         <dt className="text-muted-foreground">输出</dt>
-        <dd>{formatCreditValue(usage?.outputCredits)}</dd>
+        <dd>{formatCreditAmount(usage?.outputCredits, { fallback: '—' })}</dd>
         <dt className="text-muted-foreground">缓存读取</dt>
-        <dd>{formatCreditValue(usage?.cacheReadCredits)}</dd>
+        <dd>{formatCreditAmount(usage?.cacheReadCredits, { fallback: '—' })}</dd>
         <dt className="text-muted-foreground">缓存写入</dt>
-        <dd>{formatCreditValue(usage?.cacheWriteCredits)}</dd>
+        <dd>{formatCreditAmount(usage?.cacheWriteCredits, { fallback: '—' })}</dd>
         <dt className="text-muted-foreground">总计</dt>
-        <dd>{formatCreditValue(usage?.totalCredits)}</dd>
+        <dd>{formatCreditAmount(usage?.totalCredits, { fallback: '—' })}</dd>
       </dl>
     </section>
   )

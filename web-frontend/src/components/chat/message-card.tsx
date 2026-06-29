@@ -3,11 +3,11 @@ import { Streamdown } from 'streamdown'
 import type {
   ChatFileBlock,
   ChatMessage,
-  CreditValue,
   ToolCallItem,
   UsageStats,
   WebCreditUsageVO,
 } from '@/types/chat'
+import { formatCreditAmount } from '@/utils/credit-format'
 import { ToolCallCard } from './tool-call-card'
 
 type MessageCardProps = {
@@ -35,24 +35,11 @@ function formatUsageValue(value: number): string {
   return new Intl.NumberFormat('en-US').format(value)
 }
 
-function formatCreditValue(value?: CreditValue): string | null {
-  if (value == null) return null
-  const numericValue = typeof value === 'number' ? value : Number(value)
-
-  if (Number.isFinite(numericValue)) {
-    return new Intl.NumberFormat('en-US', {
-      maximumFractionDigits: 4,
-    }).format(numericValue)
-  }
-
-  return String(value)
-}
-
 function renderUsageStats(
   usage: UsageStats | undefined,
   creditUsage: WebCreditUsageVO | undefined,
 ) {
-  const totalCredits = formatCreditValue(creditUsage?.totalCredits)
+  const totalCredits = formatCreditAmount(creditUsage?.totalCredits, { fallback: '' })
   if (!usage && !totalCredits) return null
 
   return (
