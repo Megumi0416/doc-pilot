@@ -7,7 +7,7 @@ import org.springframework.web.multipart.MultipartFile;
 
 public interface WorkspaceFileService {
 
-    WorkspaceFileUploadVO uploadFile(Long agentInstanceId, MultipartFile file, String targetPath, boolean overwrite);
+    WorkspaceFileUploadVO uploadFile(String conversationId, MultipartFile file);
 
-    ResponseEntity<InputStreamResource> downloadFile(Long agentInstanceId, String path, String fileName);
+    ResponseEntity<InputStreamResource> downloadFile(String conversationId, String filename);
 }

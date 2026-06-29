@@ -134,7 +134,7 @@ public class WebChatServiceImpl implements WebChatService {
     public StreamingResponseBody streamChat(String conversationId, String message) {
         Long userId = requireCurrentUserId();
         AgentConversation conversation = getOwnedConversation(Long.parseLong(conversationId), userId);
-        AgentInstance agentInstance = getDefaultWebAgentInstance();
+        AgentInstance agentInstance = getConversationAgentInstance(conversation);
         ensureConversationRuntimeContext(conversation, agentInstance, userId);
         String messageContent = requireText(message, "消息不能为空");
         String resolvedModel = resolveRequiredModel(agentInstance);
@@ -288,6 +288,17 @@ public class WebChatServiceImpl implements WebChatService {
             .last("limit 1"));
         if (instance == null) {
             throw new BusinessException(ResultCode.PARAM_ERROR, "当前文档助手暂不可用，请稍后再试");
+        }
+        return instance;
+    }
+
+    private AgentInstance getConversationAgentInstance(AgentConversation conversation) {
+        if (conversation.getAgentInstanceId() == null) {
+            return getDefaultWebAgentInstance();
+        }
+        AgentInstance instance = agentInstanceMapper.selectById(conversation.getAgentInstanceId());
+        if (instance == null || !Boolean.TRUE.equals(instance.getEnabled()) || !Boolean.TRUE.equals(instance.getWebEnabled())) {
+            throw new BusinessException(ResultCode.PARAM_ERROR, "当前会话使用的文档助手暂不可用，请稍后再试");
         }
         return instance;
     }

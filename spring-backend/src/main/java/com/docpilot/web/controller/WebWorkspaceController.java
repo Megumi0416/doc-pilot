@@ -13,7 +13,7 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
 @RestController
-@RequestMapping("/api/v1/workspace/files")
+@RequestMapping("/api/v1/agent/files")
 @RequiredArgsConstructor
 @Tag(name = "web-workspace-files", description = "工作区文件传输接口")
 public class WebWorkspaceController {
@@ -23,21 +23,18 @@ public class WebWorkspaceController {
     @PostMapping(value = "/upload", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     @Operation(operationId = "uploadWorkspaceFile", summary = "上传文件到 Agent 工作区")
     public R<WorkspaceFileUploadVO> upload(
-        @RequestParam("agentInstanceId") Long agentInstanceId,
-        @RequestParam("file") MultipartFile file,
-        @RequestParam(value = "target_path", required = false, defaultValue = "") String targetPath,
-        @RequestParam(value = "overwrite", required = false, defaultValue = "false") Boolean overwrite
+        @RequestParam("conversationId") String conversationId,
+        @RequestParam("file") MultipartFile file
     ) {
-        return R.ok(workspaceFileService.uploadFile(agentInstanceId, file, targetPath, overwrite));
+        return R.ok(workspaceFileService.uploadFile(conversationId, file));
     }
 
     @GetMapping("/download")
     @Operation(operationId = "downloadWorkspaceFile", summary = "从 Agent 工作区下载文件")
     public ResponseEntity<InputStreamResource> download(
-        @RequestParam("agentInstanceId") Long agentInstanceId,
-        @RequestParam(value = "path", required = false, defaultValue = "") String path,
-        @RequestParam("file_name") String fileName
+        @RequestParam("conversationId") String conversationId,
+        @RequestParam("filename") String filename
     ) {
-        return workspaceFileService.downloadFile(agentInstanceId, path, fileName);
+        return workspaceFileService.downloadFile(conversationId, filename);
     }
 }
