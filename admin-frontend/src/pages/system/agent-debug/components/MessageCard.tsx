@@ -5,6 +5,7 @@ import "katex/dist/katex.min.css"
 import "streamdown/styles.css"
 import type { ChatMessage, ToolCallItem, CreditUsage } from "../agent-types"
 import { getMessageResponseUsage } from "../context-usage"
+import { extractAssistantFileLinks } from "../file-links"
 import { ToolCallCard } from "./ToolCallCard"
 
 type MessageCardProps = {
@@ -96,12 +97,19 @@ function buildAssistantInlineEntries(
     return []
   }
 
-  // Collect file tag positions
+  // Collect explicit file tags and plain workspace paths.
   const fileTags: Array<{ pos: number; fileName: string; endPos: number }> = []
   FILE_TAG_REGEX.lastIndex = 0
   let m: RegExpExecArray | null
   while ((m = FILE_TAG_REGEX.exec(content)) !== null) {
     fileTags.push({ pos: m.index, fileName: m[1]!, endPos: m.index + m[0].length })
+  }
+  for (const fileLink of extractAssistantFileLinks(content)) {
+    fileTags.push({
+      pos: fileLink.start,
+      fileName: fileLink.fileName,
+      endPos: fileLink.end,
+    })
   }
 
   // Build sorted tool offsets
