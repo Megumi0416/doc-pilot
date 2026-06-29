@@ -68,6 +68,18 @@ public class WebMessageVO {
     @Schema(description = "上下文占用比例")
     private BigDecimal contextUsagePercent;
 
+    @Schema(description = "用量状态")
+    private String usageStatus;
+
+    @Schema(description = "本轮积分用量")
+    private WebCreditUsageVO turnCreditUsage;
+
+    @Schema(description = "会话累计积分用量")
+    private WebCreditUsageVO conversationCreditUsage;
+
+    @Schema(description = "积分用量状态")
+    private String creditUsageStatus;
+
     @Schema(description = "错误信息")
     private String errorMessage;
 

@@ -25,6 +25,7 @@ import com.docpilot.infra.agent.HermesTokenUsage;
 import com.docpilot.infra.agent.HermesToolCallSnapshot;
 import com.docpilot.web.model.vo.chat.WebConversationDetailVO;
 import com.docpilot.web.model.vo.chat.WebConversationSummaryVO;
+import com.docpilot.web.model.vo.chat.WebCreditUsageVO;
 import com.docpilot.web.model.vo.chat.WebMessageFileVO;
 import com.docpilot.web.model.vo.chat.WebMessageVO;
 import com.docpilot.web.model.vo.chat.WebToolCallVO;
@@ -47,7 +48,6 @@ import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.*;
-import java.util.stream.Collectors;
 
 @Slf4j
 @Service
@@ -69,6 +69,7 @@ public class WebChatServiceImpl implements WebChatService {
     private static final String BILLING_STATUS_IGNORED = "IGNORED";
     private static final String DEFAULT_TITLE = "新会话";
     private static final int MAX_DB_TITLE_LENGTH = 128;
+    private static final ObjectMapper STATIC_OBJECT_MAPPER = new ObjectMapper();
 
     private final AgentConversationMapper agentConversationMapper;
     private final AgentInstanceMapper agentInstanceMapper;
@@ -93,7 +94,7 @@ public class WebChatServiceImpl implements WebChatService {
                 .orderByDesc(AgentConversation::getLastMessageAt)
         );
         return conversations.stream()
-            .map(this::toConversationSummaryVO)
+            .map(WebChatServiceImpl::toConversationSummaryVO)
             .toList();
     }
 
@@ -302,7 +303,7 @@ public class WebChatServiceImpl implements WebChatService {
         }
 
         // Write SSE events for context usage and DONE
-        writeContextUsageEvent(outputStream, assistantMessage, capture);
+        writeContextUsageEvent(outputStream, assistantMessage, conversation);
         writeDoneEvent(outputStream);
     }
 
@@ -873,26 +874,34 @@ public class WebChatServiceImpl implements WebChatService {
         }
     }
 
-    private void writeContextUsageEvent(OutputStream outputStream, AgentMessage message, HermesStreamCapture capture) {
+    private void writeContextUsageEvent(OutputStream outputStream, AgentMessage message, AgentConversation conversation) {
         try {
-            Map<String, Object> payload = new LinkedHashMap<>();
-            payload.put("messageId", message.getId());
-            payload.put("responseId", message.getResponseId());
-            payload.put("inputTokens", message.getInputTokens());
-            payload.put("outputTokens", message.getOutputTokens());
-            payload.put("totalTokens", message.getTotalTokens());
-            payload.put("cacheReadTokens", message.getCacheReadTokens());
-            payload.put("cacheWriteTokens", message.getCacheWriteTokens());
-            payload.put("reasoningTokens", message.getReasoningTokens());
-            payload.put("contextLength", message.getContextLength());
-            payload.put("contextUsagePercent", message.getContextUsagePercent());
-            payload.put("usageStatus", message.getUsageStatus());
+            Map<String, Object> payload = buildContextUsagePayload(message, conversation);
             String event = "event: agent.context_usage\n"
                 + "data: " + objectMapper.writeValueAsString(payload) + "\n\n";
             outputStream.write(event.getBytes(StandardCharsets.UTF_8));
             outputStream.flush();
         } catch (IOException ignored) {
         }
+    }
+
+    static Map<String, Object> buildContextUsagePayload(AgentMessage message, AgentConversation conversation) {
+        Map<String, Object> payload = new LinkedHashMap<>();
+        payload.put("messageId", message.getId());
+        payload.put("responseId", message.getResponseId());
+        payload.put("inputTokens", message.getInputTokens());
+        payload.put("outputTokens", message.getOutputTokens());
+        payload.put("totalTokens", message.getTotalTokens());
+        payload.put("cacheReadTokens", message.getCacheReadTokens());
+        payload.put("cacheWriteTokens", message.getCacheWriteTokens());
+        payload.put("reasoningTokens", message.getReasoningTokens());
+        payload.put("contextLength", message.getContextLength());
+        payload.put("contextUsagePercent", message.getContextUsagePercent());
+        payload.put("usageStatus", message.getUsageStatus());
+        payload.put("turnCreditUsage", toCreditUsageVO(message));
+        payload.put("conversationCreditUsage", toConversationCreditUsageVO(conversation));
+        payload.put("creditUsageStatus", resolveCreditUsageStatus(message));
+        return payload;
     }
 
     /**
@@ -969,7 +978,7 @@ public class WebChatServiceImpl implements WebChatService {
 
     // ========== VO Mapping ==========
 
-    private WebConversationSummaryVO toConversationSummaryVO(AgentConversation c) {
+    static WebConversationSummaryVO toConversationSummaryVO(AgentConversation c) {
         WebConversationSummaryVO vo = new WebConversationSummaryVO();
         vo.setId(c.getId());
         vo.setTitle(c.getTitle());
@@ -979,13 +988,15 @@ public class WebChatServiceImpl implements WebChatService {
         vo.setTotalInputTokens(c.getTotalInputTokens());
         vo.setTotalOutputTokens(c.getTotalOutputTokens());
         vo.setTotalTokens(c.getTotalTokens());
+        vo.setTotalCreditUsage(toConversationCreditUsageVO(c));
+        vo.setTotalCredits(defaultDecimal(c.getTotalCredits()));
         vo.setMessageCount(c.getMessageCount());
         vo.setLastMessageAt(c.getLastMessageAt());
         vo.setCreateTime(c.getCreateTime());
         return vo;
     }
 
-    private WebConversationDetailVO toConversationDetailVO(AgentConversation c, List<AgentMessage> messages) {
+    static WebConversationDetailVO toConversationDetailVO(AgentConversation c, List<AgentMessage> messages) {
         WebConversationDetailVO vo = new WebConversationDetailVO();
         vo.setId(c.getId());
         vo.setTitle(c.getTitle());
@@ -995,12 +1006,27 @@ public class WebChatServiceImpl implements WebChatService {
         vo.setTotalInputTokens(c.getTotalInputTokens());
         vo.setTotalOutputTokens(c.getTotalOutputTokens());
         vo.setTotalTokens(c.getTotalTokens());
-        vo.setMessages(messages.stream().map(this::toMessageVO).toList());
+        vo.setTotalCreditUsage(toConversationCreditUsageVO(c));
+        vo.setTotalCredits(defaultDecimal(c.getTotalCredits()));
+        BigDecimal runningTotalCredits = BigDecimal.ZERO;
+        List<WebMessageVO> messageVOs = new ArrayList<>();
+        for (AgentMessage message : messages) {
+            if (USAGE_STATUS_COMPLETE.equals(message.getUsageStatus())) {
+                runningTotalCredits = runningTotalCredits.add(defaultDecimal(message.getTotalCredits()));
+            }
+            WebMessageVO messageVO = toMessageVO(message, runningTotalCredits);
+            messageVOs.add(messageVO);
+        }
+        vo.setMessages(messageVOs);
         vo.setCreateTime(c.getCreateTime());
         return vo;
     }
 
-    private WebMessageVO toMessageVO(AgentMessage m) {
+    static WebMessageVO toMessageVO(AgentMessage m) {
+        return toMessageVO(m, null);
+    }
+
+    private static WebMessageVO toMessageVO(AgentMessage m, BigDecimal conversationTotalCredits) {
         WebMessageVO vo = new WebMessageVO();
         vo.setId(m.getId());
         vo.setRole(m.getRole());
@@ -1019,10 +1045,73 @@ public class WebChatServiceImpl implements WebChatService {
         vo.setReasoningTokens(m.getReasoningTokens());
         vo.setContextLength(m.getContextLength());
         vo.setContextUsagePercent(m.getContextUsagePercent());
+        vo.setUsageStatus(m.getUsageStatus());
+        vo.setTurnCreditUsage(toCreditUsageVO(m));
+        vo.setConversationCreditUsage(conversationTotalCredits == null ? null : toTotalOnlyCreditUsageVO(conversationTotalCredits));
+        vo.setCreditUsageStatus(resolveCreditUsageStatus(m));
         vo.setErrorMessage(m.getErrorMessage());
         vo.setCreateTime(m.getCreateTime());
         vo.setToolCalls(parseToolCalls(m.getToolCallsJson()));
         vo.setFiles(parseFileBlocks(m.getFilesJson()));
+        return vo;
+    }
+
+    static WebCreditUsageVO toCreditUsageVO(AgentMessage m) {
+        WebCreditUsageVO vo = new WebCreditUsageVO();
+        vo.setInputCredits(defaultDecimal(m.getInputCredits()));
+        vo.setOutputCredits(defaultDecimal(m.getOutputCredits()));
+        vo.setCacheReadCredits(defaultDecimal(m.getCacheReadCredits()));
+        vo.setCacheWriteCredits(defaultDecimal(m.getCacheWriteCredits()));
+        vo.setTotalCredits(defaultDecimal(m.getTotalCredits()));
+        return vo;
+    }
+
+    static WebCreditUsageVO toConversationCreditUsageVO(AgentConversation c) {
+        if (c == null) {
+            return toTotalOnlyCreditUsageVO(BigDecimal.ZERO);
+        }
+        return toTotalOnlyCreditUsageVO(defaultDecimal(c.getTotalCredits()));
+    }
+
+    static String resolveCreditUsageStatus(AgentMessage m) {
+        if (m == null) {
+            return null;
+        }
+        if (USAGE_STATUS_COMPLETE.equals(m.getUsageStatus())) {
+            return USAGE_STATUS_COMPLETE;
+        }
+        return hasAnyUsageOrCredit(m) ? USAGE_STATUS_PARTIAL : null;
+    }
+
+    private static boolean hasAnyUsageOrCredit(AgentMessage m) {
+        return isPositive(m.getInputTokens())
+            || isPositive(m.getOutputTokens())
+            || isPositive(m.getTotalTokens())
+            || isPositive(m.getCacheReadTokens())
+            || isPositive(m.getCacheWriteTokens())
+            || isPositive(m.getReasoningTokens())
+            || hasAnyPositiveCredit(m);
+    }
+
+    private static boolean hasAnyPositiveCredit(AgentMessage m) {
+        return isPositive(m.getInputCredits())
+            || isPositive(m.getOutputCredits())
+            || isPositive(m.getCacheReadCredits())
+            || isPositive(m.getCacheWriteCredits())
+            || isPositive(m.getTotalCredits());
+    }
+
+    private static boolean isPositive(BigDecimal value) {
+        return value != null && value.signum() > 0;
+    }
+
+    private static WebCreditUsageVO toTotalOnlyCreditUsageVO(BigDecimal totalCredits) {
+        WebCreditUsageVO vo = new WebCreditUsageVO();
+        vo.setInputCredits(BigDecimal.ZERO);
+        vo.setOutputCredits(BigDecimal.ZERO);
+        vo.setCacheReadCredits(BigDecimal.ZERO);
+        vo.setCacheWriteCredits(BigDecimal.ZERO);
+        vo.setTotalCredits(defaultDecimal(totalCredits));
         return vo;
     }
 
@@ -1037,38 +1126,38 @@ public class WebChatServiceImpl implements WebChatService {
         }
     }
 
-    private List<WebMessageFileVO> parseFileBlocks(String json) {
+    private static List<WebMessageFileVO> parseFileBlocks(String json) {
         if (json == null || json.isBlank()) {
             return Collections.emptyList();
         }
         try {
-            List<WebAgentFileBlockParser.FileBlock> blocks = objectMapper.readValue(json,
+            List<WebAgentFileBlockParser.FileBlock> blocks = STATIC_OBJECT_MAPPER.readValue(json,
                 new com.fasterxml.jackson.core.type.TypeReference<List<WebAgentFileBlockParser.FileBlock>>() {});
-            return blocks.stream().map(this::toMessageFileVO).toList();
+            return blocks.stream().map(WebChatServiceImpl::toMessageFileVO).toList();
         } catch (JsonProcessingException e) {
             return Collections.emptyList();
         }
     }
 
-    private WebMessageFileVO toMessageFileVO(WebAgentFileBlockParser.FileBlock block) {
+    private static WebMessageFileVO toMessageFileVO(WebAgentFileBlockParser.FileBlock block) {
         WebMessageFileVO vo = new WebMessageFileVO();
         vo.setFilename(block.filename());
         vo.setDisplayName(block.displayName());
         return vo;
     }
 
-    private List<WebToolCallVO> parseToolCalls(String json) {
+    private static List<WebToolCallVO> parseToolCalls(String json) {
         if (json == null || json.isBlank()) return Collections.emptyList();
         try {
-            List<HermesToolCallSnapshot> snapshots = objectMapper.readValue(json,
+            List<HermesToolCallSnapshot> snapshots = STATIC_OBJECT_MAPPER.readValue(json,
                 new com.fasterxml.jackson.core.type.TypeReference<List<HermesToolCallSnapshot>>() {});
-            return snapshots.stream().map(this::toToolCallVO).toList();
+            return snapshots.stream().map(WebChatServiceImpl::toToolCallVO).toList();
         } catch (JsonProcessingException e) {
             return Collections.emptyList();
         }
     }
 
-    private WebToolCallVO toToolCallVO(HermesToolCallSnapshot s) {
+    private static WebToolCallVO toToolCallVO(HermesToolCallSnapshot s) {
         WebToolCallVO vo = new WebToolCallVO();
         vo.setAnchorOffset(s.getAnchorOffset());
         vo.setId(s.getId());

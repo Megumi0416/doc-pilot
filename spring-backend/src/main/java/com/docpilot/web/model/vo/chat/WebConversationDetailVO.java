@@ -3,6 +3,7 @@ package com.docpilot.web.model.vo.chat;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
 
@@ -33,6 +34,12 @@ public class WebConversationDetailVO {
 
     @Schema(description = "累计总Token")
     private Long totalTokens;
+
+    @Schema(description = "累计积分用量")
+    private WebCreditUsageVO totalCreditUsage;
+
+    @Schema(description = "累计积分消耗")
+    private BigDecimal totalCredits;
 
     @Schema(description = "消息列表")
     private List<WebMessageVO> messages;

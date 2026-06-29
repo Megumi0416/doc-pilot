@@ -7,12 +7,19 @@ import com.docpilot.domain.agent.model.entity.AgentMessage;
 import com.docpilot.domain.agent.model.entity.AgentResponseUsage;
 import com.docpilot.infra.agent.HermesResponseStreamRequest;
 import com.docpilot.infra.agent.HermesTokenUsage;
+import com.docpilot.web.model.vo.chat.WebConversationDetailVO;
+import com.docpilot.web.model.vo.chat.WebConversationSummaryVO;
+import com.docpilot.web.model.vo.chat.WebCreditUsageVO;
+import com.docpilot.web.model.vo.chat.WebMessageVO;
 import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
 import java.util.Collections;
+import java.util.List;
+import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 
 class WebChatServiceImplTest {
 
@@ -149,6 +156,117 @@ class WebChatServiceImplTest {
 
         assertEquals("COMPLETE", usage.getUsageStatus());
         assertEquals("PENDING", usage.getBillingStatus());
+    }
+
+    @Test
+    void mapsCreditUsageFromMessageAndConversationToWebVOs() {
+        AgentMessage message = assistantMessage();
+        message.setUsageStatus("COMPLETE");
+        message.setInputCredits(new BigDecimal("0.010000"));
+        message.setOutputCredits(new BigDecimal("0.020000"));
+        message.setCacheReadCredits(new BigDecimal("0.003000"));
+        message.setCacheWriteCredits(new BigDecimal("0.004000"));
+        message.setTotalCredits(new BigDecimal("0.037000"));
+
+        WebMessageVO messageVO = WebChatServiceImpl.toMessageVO(message);
+
+        WebCreditUsageVO turnCreditUsage = messageVO.getTurnCreditUsage();
+        assertEquals(new BigDecimal("0.010000"), turnCreditUsage.getInputCredits());
+        assertEquals(new BigDecimal("0.020000"), turnCreditUsage.getOutputCredits());
+        assertEquals(new BigDecimal("0.003000"), turnCreditUsage.getCacheReadCredits());
+        assertEquals(new BigDecimal("0.004000"), turnCreditUsage.getCacheWriteCredits());
+        assertEquals(new BigDecimal("0.037000"), turnCreditUsage.getTotalCredits());
+        assertEquals("COMPLETE", messageVO.getUsageStatus());
+        assertEquals("COMPLETE", messageVO.getCreditUsageStatus());
+
+        AgentConversation conversation = webConversation();
+        conversation.setTotalCredits(new BigDecimal("0.123000"));
+
+        WebConversationSummaryVO summaryVO = WebChatServiceImpl.toConversationSummaryVO(conversation);
+        WebConversationDetailVO detailVO = WebChatServiceImpl.toConversationDetailVO(conversation, List.of(message));
+
+        assertEquals(new BigDecimal("0.123000"), summaryVO.getTotalCreditUsage().getTotalCredits());
+        assertEquals(new BigDecimal("0.123000"), summaryVO.getTotalCredits());
+        assertEquals(new BigDecimal("0.123000"), detailVO.getTotalCreditUsage().getTotalCredits());
+        assertEquals(new BigDecimal("0.037000"), detailVO.getMessages().get(0).getConversationCreditUsage().getTotalCredits());
+    }
+
+    @Test
+    void conversationDetailCreditUsageOnlyAccumulatesCompleteMessages() {
+        AgentMessage complete = assistantMessage();
+        complete.setUsageStatus("COMPLETE");
+        complete.setTotalCredits(new BigDecimal("0.010000"));
+
+        AgentMessage partial = assistantMessage();
+        partial.setUsageStatus("PARTIAL");
+        partial.setTotalCredits(new BigDecimal("0.020000"));
+
+        AgentMessage failed = assistantMessage();
+        failed.setUsageStatus("FAILED");
+        failed.setTotalCredits(new BigDecimal("0.030000"));
+
+        AgentMessage secondComplete = assistantMessage();
+        secondComplete.setUsageStatus("COMPLETE");
+        secondComplete.setTotalCredits(new BigDecimal("0.040000"));
+
+        AgentConversation conversation = webConversation();
+        conversation.setTotalCredits(new BigDecimal("0.050000"));
+
+        WebConversationDetailVO detailVO = WebChatServiceImpl.toConversationDetailVO(
+            conversation,
+            List.of(complete, partial, failed, secondComplete)
+        );
+
+        List<WebMessageVO> messages = detailVO.getMessages();
+        assertEquals(new BigDecimal("0.010000"), messages.get(0).getConversationCreditUsage().getTotalCredits());
+        assertEquals(new BigDecimal("0.010000"), messages.get(1).getConversationCreditUsage().getTotalCredits());
+        assertEquals(new BigDecimal("0.010000"), messages.get(2).getConversationCreditUsage().getTotalCredits());
+        assertEquals(new BigDecimal("0.050000"), messages.get(3).getConversationCreditUsage().getTotalCredits());
+        assertEquals(new BigDecimal("0.050000"), detailVO.getTotalCreditUsage().getTotalCredits());
+    }
+
+    @Test
+    void creditUsageStatusDescribesAccumulationInsteadOfRawUsageStatus() {
+        AgentMessage complete = assistantMessage();
+        complete.setUsageStatus("COMPLETE");
+        complete.setTotalCredits(new BigDecimal("0.010000"));
+        assertEquals("COMPLETE", WebChatServiceImpl.toMessageVO(complete).getCreditUsageStatus());
+
+        AgentMessage failedWithCredits = assistantMessage();
+        failedWithCredits.setUsageStatus("FAILED");
+        failedWithCredits.setTotalCredits(new BigDecimal("0.020000"));
+        assertEquals("PARTIAL", WebChatServiceImpl.toMessageVO(failedWithCredits).getCreditUsageStatus());
+
+        AgentMessage partialWithCredits = assistantMessage();
+        partialWithCredits.setUsageStatus("PARTIAL");
+        partialWithCredits.setTotalCredits(new BigDecimal("0.030000"));
+        assertEquals("PARTIAL", WebChatServiceImpl.toMessageVO(partialWithCredits).getCreditUsageStatus());
+
+        AgentMessage partialWithUsageOnly = assistantMessage();
+        partialWithUsageOnly.setUsageStatus("PARTIAL");
+        partialWithUsageOnly.setTotalTokens(10L);
+        assertEquals("PARTIAL", WebChatServiceImpl.toMessageVO(partialWithUsageOnly).getCreditUsageStatus());
+
+        AgentMessage noCredits = assistantMessage();
+        noCredits.setUsageStatus("FAILED");
+        assertNull(WebChatServiceImpl.toMessageVO(noCredits).getCreditUsageStatus());
+    }
+
+    @Test
+    void contextUsagePayloadUsesCreditUsageStatusMapping() {
+        AgentMessage failedWithCredits = assistantMessage();
+        failedWithCredits.setUsageStatus("FAILED");
+        failedWithCredits.setTotalCredits(new BigDecimal("0.020000"));
+
+        AgentConversation conversation = webConversation();
+        conversation.setTotalCredits(new BigDecimal("0.100000"));
+
+        Map<String, Object> payload = WebChatServiceImpl.buildContextUsagePayload(failedWithCredits, conversation);
+
+        assertEquals("FAILED", payload.get("usageStatus"));
+        assertEquals("PARTIAL", payload.get("creditUsageStatus"));
+        assertEquals(new BigDecimal("0.100000"),
+            ((WebCreditUsageVO) payload.get("conversationCreditUsage")).getTotalCredits());
     }
 
     @Test
