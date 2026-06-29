@@ -3,6 +3,7 @@ import { useParams, useNavigate } from 'react-router-dom'
 import { Download, FileText, Paperclip, SendHorizontal, Square } from 'lucide-react'
 import { MessageCard } from '@/components/chat/message-card'
 import { ContextUsageDialog } from '@/components/chat/context-usage-dialog'
+import { useWorkspaceLayout } from '@/components/workspace/WorkspaceLayout'
 import {
   streamChat,
   listConversations,
@@ -124,6 +125,7 @@ function buildUsageStats(dataObj: Record<string, unknown>): UsageStats {
 export default function WorkspaceChatPage() {
   const { id: conversationIdParam } = useParams<{ id: string }>()
   const navigate = useNavigate()
+  const { refreshCreditBalance } = useWorkspaceLayout()
   const {
     conversations,
     activeConversationId,
@@ -601,6 +603,7 @@ export default function WorkspaceChatPage() {
       abortRef.current = null
       setStreaming(false)
       void refreshConversationFiles(conversationId)
+      refreshCreditBalance()
     }
   }
 
