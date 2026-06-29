@@ -79,6 +79,14 @@ export default function WorkspaceChatPage() {
       .catch(() => {})
   }, [])
 
+  const refreshConversationFiles = useCallback(
+    async (id: string) => {
+      const files = await listWorkspaceFiles(id)
+      setConversationFiles(id, files)
+    },
+    [setConversationFiles],
+  )
+
   // Load conversation detail when selected
   const loadConversationDetail = useCallback(
     async (id: string) => {
@@ -125,13 +133,12 @@ export default function WorkspaceChatPage() {
         }))
 
         updateConversation(id, (conv) => ({ ...conv, messages, updatedAt: Date.now() }))
-        const files = await listWorkspaceFiles(id)
-        setConversationFiles(id, files)
+        await refreshConversationFiles(id)
       } catch {
         // Silent fail
       }
     },
-    [setConversationFiles, updateConversation],
+    [refreshConversationFiles, updateConversation],
   )
 
   // Select conversation from URL param or store
@@ -210,6 +217,7 @@ export default function WorkspaceChatPage() {
         ...result,
         fileRole: result.fileRole ?? 'UPLOAD',
       })
+      void refreshConversationFiles(activeConversationId)
     } catch {
       // Silent fail
     } finally {
@@ -413,6 +421,7 @@ export default function WorkspaceChatPage() {
     } finally {
       abortRef.current = null
       setStreaming(false)
+      void refreshConversationFiles(conversationId)
     }
   }
 
