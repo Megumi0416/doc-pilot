@@ -66,6 +66,7 @@ export function WorkspaceSidebar({
   const navigate = useNavigate()
   const location = useLocation()
   const { toggleSidebar } = useSidebar()
+  const conversations = useChatStore((state) => state.conversations)
 
   const userInitial = user?.nickname?.charAt(0) ?? user?.username?.charAt(0) ?? 'U'
   const displayName = user?.nickname ?? user?.username ?? '用户'
@@ -100,7 +101,7 @@ export function WorkspaceSidebar({
           className="w-full justify-start gap-2 border border-ring/30 bg-ring/5 text-ring hover:bg-ring/10"
           variant="ghost"
           size="default"
-          onClick={() => navigate('/workspace/chat')}
+          onClick={() => navigate('/workspace')}
         >
           <PlusIcon className="size-4" />
           <span>新建解析</span>
@@ -142,7 +143,7 @@ export function WorkspaceSidebar({
           <SidebarGroupContent>
             <ScrollArea className="flex-1">
               <div className="flex flex-col gap-0.5">
-                {useChatStore.getState().conversations
+                {[...conversations]
                   .sort((a, b) => b.updatedAt - a.updatedAt)
                   .slice(0, CONVERSATIONS_SHOWN)
                   .map((conv) => (

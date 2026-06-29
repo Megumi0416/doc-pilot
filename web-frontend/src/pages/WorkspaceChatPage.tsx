@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
-import { Download, FileText, Paperclip, SendHorizontal, Square, Plus } from 'lucide-react'
+import { Download, FileText, Paperclip, SendHorizontal, Square } from 'lucide-react'
 import { MessageCard } from '@/components/chat/message-card'
 import { ContextUsageDialog } from '@/components/chat/context-usage-dialog'
 import {
@@ -8,7 +8,6 @@ import {
   listConversations,
   createConversation,
   getConversationDetail,
-  deleteConversation,
   uploadWorkspaceFile,
   downloadWorkspaceFile,
   listWorkspaceFiles,
@@ -42,7 +41,6 @@ export default function WorkspaceChatPage() {
     createConversation: storeCreateConversation,
     setActiveConversation,
     updateConversation,
-    removeConversation,
     setStreaming,
     addPendingFile,
     removePendingFile,
@@ -166,7 +164,7 @@ export default function WorkspaceChatPage() {
 
   const activeConversation = conversations.find((c) => c.id === activeConversationId)
 
-  async function handleNewConversation() {
+  const createAndOpenConversation = useCallback(async () => {
     try {
       const summary = await createConversation()
       const conv: ChatConversation = {
@@ -182,20 +180,27 @@ export default function WorkspaceChatPage() {
     } catch {
       // Silent fail
     }
-  }
+  }, [navigate, storeCreateConversation])
 
-  function handleSelectConversation(id: string) {
-    navigate(`/workspace/chat/${id}`)
-  }
-
-  async function handleDeleteConversation(id: string) {
-    try {
-      await deleteConversation(id)
-      removeConversation(id)
-    } catch {
-      // Silent fail
+  useEffect(() => {
+    if (conversationIdParam || activeConversationId) {
+      return
     }
-  }
+    if (conversations.length > 0) {
+      const latest = [...conversations].sort((a, b) => b.updatedAt - a.updatedAt)[0]
+      if (latest) {
+        navigate(`/workspace/chat/${latest.id}`, { replace: true })
+      }
+      return
+    }
+    void createAndOpenConversation()
+  }, [
+    activeConversationId,
+    conversations,
+    conversationIdParam,
+    createAndOpenConversation,
+    navigate,
+  ])
 
   async function handleFileUpload(file: File) {
     if (!activeConversationId) return
@@ -441,47 +446,7 @@ export default function WorkspaceChatPage() {
   const fileInputRef = useRef<HTMLInputElement>(null)
 
   return (
-    <div className="flex h-[calc(100vh-4rem)]">
-      {/* Sidebar: Conversation List */}
-      <div className="w-64 border-r border-border bg-muted/20 flex flex-col">
-        <div className="p-3 border-b border-border">
-          <Button onClick={handleNewConversation} size="sm" className="w-full">
-            <Plus size={14} className="mr-1.5" />
-            新解析
-          </Button>
-        </div>
-        <ScrollArea className="flex-1">
-          <div className="p-2 space-y-1">
-            {conversations
-              .sort((a, b) => b.updatedAt - a.updatedAt)
-              .map((conv) => (
-                <div
-                  key={conv.id}
-                  className={`flex items-center gap-2 rounded-md px-2 py-1.5 text-sm cursor-pointer transition-colors ${
-                    conv.id === activeConversationId
-                      ? 'bg-accent text-accent-foreground'
-                      : 'hover:bg-secondary'
-                  }`}
-                  onClick={() => handleSelectConversation(conv.id)}
-                >
-                  <span className="truncate flex-1" title={conv.title}>
-                    {conv.title}
-                  </span>
-                  <button
-                    className="text-muted-foreground hover:text-destructive shrink-0"
-                    onClick={(e) => {
-                      e.stopPropagation()
-                      void handleDeleteConversation(conv.id)
-                    }}
-                  >
-                    &times;
-                  </button>
-                </div>
-              ))}
-          </div>
-        </ScrollArea>
-      </div>
-
+    <div className="flex h-[calc(100vh-3rem)] min-h-0">
       {/* Main Chat Area */}
       <div className="flex-1 flex flex-col">
         {/* Header */}

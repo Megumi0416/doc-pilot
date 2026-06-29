@@ -3,7 +3,6 @@ import { hasAuthSession } from './utils/auth-session'
 import { LandingPage } from './pages/LandingPage'
 import { AuthPage } from './pages/AuthPage'
 import { OAuthCallbackPage } from './pages/OAuthCallbackPage'
-import { WorkspaceHomePage } from './pages/WorkspaceHomePage'
 import WorkspaceChatPage from './pages/WorkspaceChatPage'
 import { ProfilePage } from './pages/ProfilePage'
 import { RechargePage } from './pages/RechargePage'
@@ -45,7 +44,7 @@ export const router = createBrowserRouter([
         path: '/workspace',
         element: <WorkspaceLayout />,
         children: [
-          { index: true, element: <WorkspaceHomePage /> },
+          { index: true, element: <WorkspaceChatPage /> },
           { path: 'chat', element: <WorkspaceChatPage /> },
           { path: 'chat/:id', element: <WorkspaceChatPage /> },
           { path: 'profile', element: <ProfilePage /> },
