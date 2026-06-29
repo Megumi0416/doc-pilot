@@ -40,6 +40,8 @@ type ExtendedAgentInstance = GeneratedInstance & {
   modelProvider?: string
   outputCreditPer1kTokens?: number
   systemPrompt?: string
+  webDefault?: boolean
+  webEnabled?: boolean
 }
 
 function unwrapGenerated<T>(payload: GeneratedResponse<T>, fallback: T): T {
@@ -82,6 +84,8 @@ function normalizeInstance(instance: GeneratedInstance): AgentInstanceRecord {
     systemPrompt: detail.systemPrompt || undefined,
     description: instance.description || undefined,
     enabled: Boolean(instance.enabled),
+    webEnabled: Boolean(detail.webEnabled),
+    webDefault: Boolean(detail.webDefault),
     healthStatus: normalizeHealthStatus(instance.healthStatus),
     id: instance.id ?? 0,
     lastHealthCheckedAt: instance.lastHealthCheckedAt,
@@ -164,6 +168,8 @@ export async function createManagedAgentInstance(form: AgentInstanceFormValues) 
     systemPrompt: form.systemPrompt || undefined,
     description: form.description || undefined,
     enabled: form.enabled,
+    webEnabled: form.webEnabled,
+    webDefault: form.webDefault,
     name: form.name,
     sortOrder: form.sortOrder,
   }
@@ -184,6 +190,8 @@ export async function updateManagedAgentInstance(id: number, form: AgentInstance
     systemPrompt: form.systemPrompt || undefined,
     description: form.description || undefined,
     enabled: form.enabled,
+    webEnabled: form.webEnabled,
+    webDefault: form.webDefault,
     id,
     name: form.name,
     sortOrder: form.sortOrder,

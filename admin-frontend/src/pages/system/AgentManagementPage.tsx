@@ -196,6 +196,8 @@ export default function AgentManagementPage() {
         systemPrompt: detail.systemPrompt || "",
         description: detail.description || "",
         enabled: detail.enabled,
+        webEnabled: detail.webEnabled,
+        webDefault: detail.webDefault,
         name: detail.name,
         sortOrder: detail.sortOrder,
       })
@@ -509,6 +511,11 @@ export default function AgentManagementPage() {
                           <div className="flex min-w-0 flex-col gap-2">
                             <div className="flex items-center gap-2">
                               {healthBadge(instance)}
+                              {instance.webEnabled ? (
+                                <Badge variant={instance.webDefault ? "default" : "outline"}>
+                                  {instance.webDefault ? "前台默认" : "前台可用"}
+                                </Badge>
+                              ) : null}
                               <Switch
                                 checked={instance.enabled}
                                 onCheckedChange={(checked) => void handleToggleEnabled(instance, checked)}
@@ -598,6 +605,15 @@ export default function AgentManagementPage() {
                           </div>
                           <div className="truncate" title={enabledModelName(instance) || undefined}>
                             启用模型：{enabledModelName(instance) || "未设置"}
+                          </div>
+                          <div className="flex flex-wrap gap-2">
+                            {instance.webEnabled ? (
+                              <Badge variant={instance.webDefault ? "default" : "outline"}>
+                                {instance.webDefault ? "前台默认" : "前台可用"}
+                              </Badge>
+                            ) : (
+                              <Badge variant="secondary">仅后台</Badge>
+                            )}
                           </div>
                           <div>今日会话：{instance.todayConversationCount} / 消息：{instance.todayMessageCount}</div>
                           <div>最近检测：{formatDateTime(instance.lastHealthCheckedAt)}</div>
@@ -716,6 +732,30 @@ export default function AgentManagementPage() {
                 type="number"
                 value={String(formValues.sortOrder)}
               />
+            </div>
+            <div className="grid gap-1.5">
+              <Label className="text-xs">前台工作台</Label>
+              <div className="flex h-8 items-center gap-4 rounded-md border px-3">
+                <label className="flex items-center gap-2 text-xs">
+                  <Switch
+                    checked={formValues.webEnabled}
+                    onCheckedChange={(checked) => updateForm("webEnabled", checked)}
+                  />
+                  可用
+                </label>
+                <label className="flex items-center gap-2 text-xs">
+                  <Switch
+                    checked={formValues.webDefault}
+                    onCheckedChange={(checked) => {
+                      updateForm("webDefault", checked)
+                      if (checked) {
+                        updateForm("webEnabled", true)
+                      }
+                    }}
+                  />
+                  默认
+                </label>
+              </div>
             </div>
             <div className="grid gap-1.5 md:col-span-2">
               <Label className="text-xs" htmlFor="agent-system-prompt">系统提示词模板</Label>

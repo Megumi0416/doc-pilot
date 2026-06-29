@@ -2,6 +2,7 @@ package com.docpilot.admin.service.impl;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
+import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.docpilot.admin.annotation.OperationLog;
 import com.docpilot.admin.model.dto.agent.AgentInstanceBatchCheckDTO;
 import com.docpilot.admin.model.dto.agent.AgentInstanceCheckDTO;
@@ -162,9 +163,13 @@ public class AgentInstanceServiceImpl implements AgentInstanceService {
         instance.setWorkspacePath(normalizeWorkspacePathOrDefault(dto.getWorkspacePath()));
         instance.setSystemPrompt(normalize(dto.getSystemPrompt()));
         instance.setEnabled(dto.getEnabled() == null ? Boolean.TRUE : dto.getEnabled());
+        instance.setWebEnabled(Boolean.TRUE.equals(dto.getWebEnabled()));
+        instance.setWebDefault(Boolean.TRUE.equals(dto.getWebDefault()));
+        normalizeWebFlags(instance);
         instance.setHealthStatus(HEALTH_UNKNOWN);
         instance.setSortOrder(resolveSortOrder(dto.getSortOrder()));
         agentInstanceMapper.insert(instance);
+        clearOtherWebDefaultsIfNeeded(instance);
         return getInstanceDetail(instance.getId());
     }
 
@@ -186,6 +191,9 @@ public class AgentInstanceServiceImpl implements AgentInstanceService {
         instance.setWorkspacePath(normalizeWorkspacePathForUpdate(dto.getWorkspacePath(), instance.getWorkspacePath()));
         instance.setSystemPrompt(normalize(dto.getSystemPrompt()));
         instance.setEnabled(dto.getEnabled() == null ? instance.getEnabled() : dto.getEnabled());
+        instance.setWebEnabled(dto.getWebEnabled() == null ? instance.getWebEnabled() : dto.getWebEnabled());
+        instance.setWebDefault(dto.getWebDefault() == null ? instance.getWebDefault() : dto.getWebDefault());
+        normalizeWebFlags(instance);
         instance.setSortOrder(dto.getSortOrder() == null ? instance.getSortOrder() : resolveSortOrder(dto.getSortOrder()));
         if (normalize(dto.getApiKey()) != null) {
             instance.setApiKeyCipher(agentApiKeyCipher.encrypt(dto.getApiKey()));
@@ -193,7 +201,28 @@ public class AgentInstanceServiceImpl implements AgentInstanceService {
         }
 
         agentInstanceMapper.updateById(instance);
+        clearOtherWebDefaultsIfNeeded(instance);
         return getInstanceDetail(instance.getId());
+    }
+
+    private void normalizeWebFlags(AgentInstance instance) {
+        if (Boolean.TRUE.equals(instance.getWebDefault())) {
+            instance.setWebEnabled(Boolean.TRUE);
+            return;
+        }
+        if (!Boolean.TRUE.equals(instance.getWebEnabled())) {
+            instance.setWebDefault(Boolean.FALSE);
+        }
+    }
+
+    private void clearOtherWebDefaultsIfNeeded(AgentInstance instance) {
+        if (instance == null || instance.getId() == null || !Boolean.TRUE.equals(instance.getWebDefault())) {
+            return;
+        }
+        agentInstanceMapper.update(null, new LambdaUpdateWrapper<AgentInstance>()
+            .set(AgentInstance::getWebDefault, Boolean.FALSE)
+            .eq(AgentInstance::getIsDeleted, 0)
+            .ne(AgentInstance::getId, instance.getId()));
     }
 
     @Override
@@ -420,6 +449,8 @@ public class AgentInstanceServiceImpl implements AgentInstanceService {
         vo.setSystemPrompt(instance.getSystemPrompt());
         vo.setWorkspacePath(instance.getWorkspacePath());
         vo.setEnabled(instance.getEnabled());
+        vo.setWebEnabled(Boolean.TRUE.equals(instance.getWebEnabled()));
+        vo.setWebDefault(Boolean.TRUE.equals(instance.getWebDefault()));
         vo.setHealthStatus(defaultIfBlank(instance.getHealthStatus(), HEALTH_UNKNOWN));
         vo.setLastHealthCheckedAt(instance.getLastHealthCheckedAt());
         vo.setLastHealthLatencyMs(instance.getLastHealthLatencyMs());

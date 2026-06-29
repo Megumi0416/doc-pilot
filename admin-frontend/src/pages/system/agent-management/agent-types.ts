@@ -34,6 +34,8 @@ export type AgentInstanceRecord = {
   cacheWriteCreditPer1kTokens?: number
   systemPrompt?: string
   enabled: boolean
+  webEnabled: boolean
+  webDefault: boolean
   healthStatus: AgentHealthStatus
   lastHealthCheckedAt?: string
   lastHealthLatencyMs?: number
@@ -71,6 +73,8 @@ export type AgentInstanceFormValues = {
   workspacePath: string
   systemPrompt: string
   enabled: boolean
+  webEnabled: boolean
+  webDefault: boolean
   sortOrder: number
 }
 
@@ -92,5 +96,7 @@ export const EMPTY_AGENT_FORM: AgentInstanceFormValues = {
   workspacePath: "",
   systemPrompt: "",
   enabled: true,
+  webEnabled: false,
+  webDefault: false,
   sortOrder: 100,
 }
