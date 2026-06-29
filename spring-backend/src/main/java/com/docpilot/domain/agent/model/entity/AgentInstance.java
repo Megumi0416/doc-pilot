@@ -77,6 +77,12 @@ public class AgentInstance extends BaseEntity {
     @Schema(description = "是否启用")
     private Boolean enabled;
 
+    @Schema(description = "是否允许前台用户工作台使用")
+    private Boolean webEnabled;
+
+    @Schema(description = "是否作为前台用户工作台默认Agent实例")
+    private Boolean webDefault;
+
     @Schema(description = "健康状态")
     private String healthStatus;
 
