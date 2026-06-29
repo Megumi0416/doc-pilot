@@ -18,9 +18,6 @@ import { Button } from '@/components/ui/button'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { Badge } from '@/components/ui/badge'
 
-const DEFAULT_AGENT_INSTANCE_ID = '1' // TODO: make configurable from user config
-const WORKSPACE_PATH = '/opt/workspace'
-
 function generateId(): string {
   return `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`
 }
@@ -92,6 +89,7 @@ export default function WorkspaceChatPage() {
           model: m.model,
           reasoning: m.reasoningContent,
           responseId: m.responseId,
+          files: m.files,
           toolCalls: (m.toolCalls ?? []).map((tc) => ({
             anchorOffset: tc.anchorOffset,
             id: tc.id,
@@ -158,9 +156,7 @@ export default function WorkspaceChatPage() {
 
   async function handleNewConversation() {
     try {
-      const summary = await createConversation({
-        agentInstanceId: DEFAULT_AGENT_INSTANCE_ID,
-      })
+      const summary = await createConversation()
       const conv: ChatConversation = {
         id: String(summary.id),
         title: summary.title,
@@ -190,20 +186,20 @@ export default function WorkspaceChatPage() {
   }
 
   async function handleFileUpload(file: File) {
+    if (!activeConversationId) return
     const fileId = generateId()
     addUploadingFile(fileId)
     try {
       const result = await uploadWorkspaceFile(
-        parseInt(DEFAULT_AGENT_INSTANCE_ID),
+        activeConversationId,
         file,
-        `${WORKSPACE_PATH}/${activeConversationId}`,
-        false,
       )
       addPendingFile({
         id: fileId,
-        name: result.filename,
-        serverPath: result.path,
+        name: result.displayName,
+        relativePath: result.relativePath,
         size: result.size,
+        mimeType: result.mimeType,
       })
     } catch {
       // Silent fail
@@ -214,7 +210,7 @@ export default function WorkspaceChatPage() {
 
   function handleDownloadFile(fileName: string) {
     if (!activeConversationId) return
-    downloadWorkspaceFile(parseInt(DEFAULT_AGENT_INSTANCE_ID), '', fileName)
+    downloadWorkspaceFile(activeConversationId, fileName)
   }
 
   async function handleSubmit() {
@@ -229,7 +225,7 @@ export default function WorkspaceChatPage() {
     let content = trimmedInput
     if (pendingFiles.length > 0) {
       const fileInfo = pendingFiles
-        .map((f) => `用户已上传文件${f.name}至${f.serverPath}目录`)
+        .map((f) => `用户已上传文件：${f.name}（${f.relativePath}）`)
         .join('\n')
       content = content ? `${fileInfo}\n${content}` : fileInfo
     }
@@ -279,7 +275,6 @@ export default function WorkspaceChatPage() {
       await streamChat(
         conversationId,
         content,
-        undefined,
         controller.signal,
         (event, data) => {
           if (event === 'done') return

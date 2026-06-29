@@ -39,7 +39,13 @@ export interface ChatMessage {
   responseId?: string
   streaming?: boolean
   toolCalls: ToolCallItem[]
+  files?: ChatFileBlock[]
   usage?: UsageStats
+}
+
+export interface ChatFileBlock {
+  filename: string
+  displayName: string
 }
 
 export interface ChatConversation {
@@ -55,8 +61,9 @@ export interface ChatConversation {
 export interface UploadedFile {
   id: string
   name: string
-  serverPath: string
+  relativePath: string
   size: number
+  mimeType?: string
 }
 
 export interface ConversationSummary {

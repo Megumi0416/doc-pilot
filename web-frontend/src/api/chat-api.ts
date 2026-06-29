@@ -14,20 +14,16 @@ interface ApiResponse<T> {
 
 export async function listConversations(): Promise<ConversationSummary[]> {
   const response = await customInstance<ApiResponse<ConversationSummary[]>>({
-    url: '/api/v1/conversations',
+    url: '/api/v1/agent/conversations',
     method: 'GET',
   })
   if (response.code !== 200) throw new Error(response.message || '获取会话列表失败')
   return response.data ?? []
 }
 
-export async function createConversation(data: {
-  title?: string
-  agentInstanceId: string
-  model?: string
-}): Promise<ConversationSummary> {
+export async function createConversation(data: { title?: string } = {}): Promise<ConversationSummary> {
   const response = await customInstance<ApiResponse<ConversationSummary>>({
-    url: '/api/v1/conversations',
+    url: '/api/v1/agent/conversation/create',
     method: 'POST',
     data,
   })
@@ -74,12 +70,17 @@ export async function getConversationDetail(id: string) {
       contextLength?: number
       contextUsagePercent?: number
       errorMessage?: string
+      files?: Array<{
+        filename: string
+        displayName: string
+      }>
       createTime?: string
     }>
     createTime?: string
   }>>({
-    url: `/api/v1/conversations/${id}`,
+    url: '/api/v1/agent/conversation/detail',
     method: 'GET',
+    params: { conversationId: id },
   })
   if (response.code !== 200) throw new Error(response.message || '获取会话详情失败')
   if (!response.data) throw new Error('获取会话详情失败')
@@ -88,8 +89,9 @@ export async function getConversationDetail(id: string) {
 
 export async function deleteConversation(id: string): Promise<void> {
   const response = await customInstance<ApiResponse<unknown>>({
-    url: `/api/v1/conversations/${id}/delete`,
+    url: '/api/v1/agent/conversation/delete',
     method: 'POST',
+    params: { conversationId: id },
   })
   if (response.code !== 200) throw new Error(response.message || '删除会话失败')
 }
@@ -99,18 +101,17 @@ export async function deleteConversation(id: string): Promise<void> {
 export async function streamChat(
   conversationId: string,
   message: string,
-  model?: string,
   signal?: AbortSignal,
   onChunk?: (event: string, data: unknown) => void,
 ) {
   const session = getAuthSession()
-  const response = await fetch('/api/v1/chat/stream', {
+  const response = await fetch('/api/v1/agent/chat/stream', {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
       ...(session?.accessToken ? { Authorization: `Bearer ${session.accessToken}` } : {}),
     },
-    body: JSON.stringify({ conversationId, message, model }),
+    body: JSON.stringify({ conversationId, message }),
     signal,
   })
 
@@ -172,23 +173,21 @@ export async function streamChat(
 // ========== File Transfer ==========
 
 export async function uploadWorkspaceFile(
-  agentInstanceId: number,
+  conversationId: string,
   file: File,
-  targetPath?: string,
-  overwrite?: boolean,
-): Promise<{ filename: string; path: string; size: number }> {
+): Promise<{ displayName: string; id: number; mimeType?: string; relativePath: string; size: number }> {
   const formData = new FormData()
-  formData.append('agentInstanceId', String(agentInstanceId))
+  formData.append('conversationId', conversationId)
   formData.append('file', file)
-  if (targetPath) formData.append('target_path', targetPath)
-  if (overwrite !== undefined) formData.append('overwrite', String(overwrite))
 
   const response = await customInstance<ApiResponse<{
-    filename: string
-    path: string
+    displayName: string
+    id: number
+    mimeType?: string
+    relativePath: string
     size: number
   }>>({
-    url: '/api/v1/workspace/files/upload',
+    url: '/api/v1/agent/files/upload',
     method: 'POST',
     data: formData,
   })
@@ -198,15 +197,13 @@ export async function uploadWorkspaceFile(
 }
 
 export async function downloadWorkspaceFile(
-  agentInstanceId: number,
-  path: string,
-  fileName: string,
+  conversationId: string,
+  filename: string,
 ) {
   const session = getAuthSession()
-  const url = new URL('/api/v1/workspace/files/download', window.location.origin)
-  url.searchParams.set('agentInstanceId', String(agentInstanceId))
-  url.searchParams.set('path', path)
-  url.searchParams.set('file_name', fileName)
+  const url = new URL('/api/v1/agent/files/download', window.location.origin)
+  url.searchParams.set('conversationId', conversationId)
+  url.searchParams.set('filename', filename)
 
   const response = await fetch(url.toString(), {
     headers: {
@@ -222,7 +219,7 @@ export async function downloadWorkspaceFile(
   const blobUrl = URL.createObjectURL(blob)
   const a = document.createElement('a')
   a.href = blobUrl
-  a.download = fileName
+  a.download = filename.split('/').pop() || filename
   document.body.appendChild(a)
   a.click()
   document.body.removeChild(a)
