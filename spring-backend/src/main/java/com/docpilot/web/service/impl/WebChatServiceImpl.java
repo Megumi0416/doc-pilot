@@ -54,6 +54,7 @@ public class WebChatServiceImpl implements WebChatService {
     private static final String OWNER_TYPE_WEB = "WEB";
     private static final String SCENE_WEB_WORKSPACE = "WEB_WORKSPACE";
     private static final String FILE_ROLE_UPLOAD = "UPLOAD";
+    private static final String FILE_ROLE_OUTPUT = "OUTPUT";
     private static final String ROLE_USER = "user";
     private static final String ROLE_ASSISTANT = "assistant";
     private static final String API_MODE_RESPONSES = "RESPONSES";
@@ -203,6 +204,24 @@ public class WebChatServiceImpl implements WebChatService {
         );
     }
 
+    static AgentFile buildOutputFileRecord(
+        Long conversationId,
+        Long ownerId,
+        Long sourceMessageId,
+        WebAgentFileBlockParser.FileBlock fileBlock
+    ) {
+        AgentFile record = new AgentFile();
+        record.setConversationId(conversationId);
+        record.setOwnerType(OWNER_TYPE_WEB);
+        record.setOwnerId(ownerId);
+        record.setFileRole(FILE_ROLE_OUTPUT);
+        record.setOriginalName(fileBlock.displayName());
+        record.setStoredName(fileBlock.displayName());
+        record.setRelativePath(fileBlock.filename());
+        record.setSourceMessageId(sourceMessageId);
+        return record;
+    }
+
     private void executeStream(
         AgentConversation conversationSnapshot,
         Long userMessageId,
@@ -229,13 +248,15 @@ public class WebChatServiceImpl implements WebChatService {
             writeErrorEvent(outputStream, errorMessage);
         }
 
+        String assistantContent = resolveAssistantContent(capture);
+        List<WebAgentFileBlockParser.FileBlock> fileBlocks = webAgentFileBlockParser.parse(assistantContent);
         AgentMessage assistantMessage = new AgentMessage();
         assistantMessage.setConversationId(conversationSnapshot.getId());
         assistantMessage.setRole(ROLE_ASSISTANT);
-        assistantMessage.setContent(resolveAssistantContent(capture));
+        assistantMessage.setContent(assistantContent);
         assistantMessage.setReasoningContent(blankToNull(capture.getReasoning()));
         assistantMessage.setToolCallsJson(serializeToolCalls(capture.getToolCalls()));
-        assistantMessage.setFilesJson(serializeFileBlocks(webAgentFileBlockParser.parse(assistantMessage.getContent())));
+        assistantMessage.setFilesJson(serializeFileBlocks(fileBlocks));
         assistantMessage.setAgentInstanceId(agentInstance.getId());
         assistantMessage.setAgentInstanceNameSnapshot(agentInstance.getName());
         assistantMessage.setModel(model);
@@ -264,6 +285,7 @@ public class WebChatServiceImpl implements WebChatService {
         }
 
         agentMessageMapper.insert(assistantMessage);
+        persistOutputFileRecords(conversationSnapshot, assistantMessage.getId(), fileBlocks);
 
         // Update conversation with latest response info and cumulative totals
         AgentConversation conversation = agentConversationMapper.selectById(conversationSnapshot.getId());
@@ -292,6 +314,34 @@ public class WebChatServiceImpl implements WebChatService {
         // Write SSE events for context usage and DONE
         writeContextUsageEvent(outputStream, assistantMessage, capture);
         writeDoneEvent(outputStream);
+    }
+
+    private void persistOutputFileRecords(
+        AgentConversation conversationSnapshot,
+        Long assistantMessageId,
+        List<WebAgentFileBlockParser.FileBlock> fileBlocks
+    ) {
+        if (fileBlocks == null || fileBlocks.isEmpty()) {
+            return;
+        }
+        for (WebAgentFileBlockParser.FileBlock fileBlock : fileBlocks) {
+            if (outputFileExists(conversationSnapshot.getId(), fileBlock.filename())) {
+                continue;
+            }
+            agentFileMapper.insert(buildOutputFileRecord(
+                conversationSnapshot.getId(),
+                conversationSnapshot.getOwnerId(),
+                assistantMessageId,
+                fileBlock
+            ));
+        }
+    }
+
+    private boolean outputFileExists(Long conversationId, String relativePath) {
+        return agentFileMapper.selectCount(new LambdaQueryWrapper<AgentFile>()
+            .eq(AgentFile::getConversationId, conversationId)
+            .eq(AgentFile::getFileRole, FILE_ROLE_OUTPUT)
+            .eq(AgentFile::getRelativePath, relativePath)) > 0;
     }
 
     // ========== Helper Methods ==========
