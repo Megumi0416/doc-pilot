@@ -259,21 +259,37 @@ public class HermesAgentClient {
         }
         if (request.previousResponseId() != null && !request.previousResponseId().isBlank()) {
             body.put("previous_response_id", request.previousResponseId());
-        } else if (request.conversationHistory() != null && !request.conversationHistory().isEmpty()) {
-            body.put("conversation_history", request.conversationHistory().stream()
-                .map(message -> {
-                    Map<String, String> item = new LinkedHashMap<>();
-                    item.put("role", message.role());
-                    item.put("content", message.content());
-                    return item;
-                })
-                .toList());
+        } else {
+            List<Map<String, String>> conversationHistory = buildResponsesConversationHistory(request);
+            if (!conversationHistory.isEmpty()) {
+                body.put("conversation_history", conversationHistory);
+            }
         }
         try {
             return objectMapper.writeValueAsString(body);
         } catch (IOException e) {
             throw new HermesAgentException("Hermes 请求参数序列化失败", e);
         }
+    }
+
+    private List<Map<String, String>> buildResponsesConversationHistory(HermesResponseStreamRequest request) {
+        List<Map<String, String>> history = new ArrayList<>();
+        if (request.instructions() != null && !request.instructions().isBlank()) {
+            history.add(chatMessageToMap(new HermesChatMessage("system", request.instructions())));
+        }
+        if (request.conversationHistory() != null && !request.conversationHistory().isEmpty()) {
+            history.addAll(request.conversationHistory().stream()
+                .map(this::chatMessageToMap)
+                .toList());
+        }
+        return history;
+    }
+
+    private Map<String, String> chatMessageToMap(HermesChatMessage message) {
+        Map<String, String> item = new LinkedHashMap<>();
+        item.put("role", message.role());
+        item.put("content", message.content());
+        return item;
     }
 
     private void handleJsonResponse(InputStream inputStream, OutputStream outputStream, HermesStreamCapture capture) {
