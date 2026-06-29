@@ -668,12 +668,16 @@ public class AgentDebugServiceImpl implements AgentDebugService {
         Long adminUserId
     ) {
         boolean hasWorkspacePath = normalize(conversation.getWorkspacePath()) != null;
-        boolean needsPromptSnapshot = normalize(agentInstance.getSystemPrompt()) != null
-            && normalize(conversation.getSystemPromptSnapshot()) == null;
+        String renderedSystemPrompt = renderSystemPromptSnapshot(conversation, agentInstance, adminUserId);
+        boolean needsPromptSnapshot = shouldRefreshSystemPromptSnapshot(
+            conversation,
+            renderedSystemPrompt,
+            !hasPersistedMessages(conversation)
+        );
         if (hasWorkspacePath && !needsPromptSnapshot) {
             return conversation;
         }
-        initializeConversationRuntimeContext(conversation, agentInstance, adminUserId);
+        initializeConversationRuntimeContext(conversation, agentInstance, renderedSystemPrompt);
         agentConversationMapper.updateById(conversation);
         return conversation;
     }
@@ -683,9 +687,36 @@ public class AgentDebugServiceImpl implements AgentDebugService {
         AgentInstance agentInstance,
         Long adminUserId
     ) {
-        String workspacePath = resolveConversationWorkspacePath(agentInstance, conversation.getId());
+        initializeConversationRuntimeContext(
+            conversation,
+            agentInstance,
+            renderSystemPromptSnapshot(conversation, agentInstance, adminUserId)
+        );
+    }
+
+    private void initializeConversationRuntimeContext(
+        AgentConversation conversation,
+        AgentInstance agentInstance,
+        String renderedSystemPrompt
+    ) {
+        String workspacePath = defaultIfBlank(
+            conversation.getWorkspacePath(),
+            resolveConversationWorkspacePath(agentInstance, conversation.getId())
+        );
         conversation.setWorkspacePath(workspacePath);
-        conversation.setSystemPromptSnapshot(promptTemplateRenderer.render(
+        conversation.setSystemPromptSnapshot(renderedSystemPrompt);
+    }
+
+    private String renderSystemPromptSnapshot(
+        AgentConversation conversation,
+        AgentInstance agentInstance,
+        Long adminUserId
+    ) {
+        String workspacePath = defaultIfBlank(
+            conversation.getWorkspacePath(),
+            resolveConversationWorkspacePath(agentInstance, conversation.getId())
+        );
+        return promptTemplateRenderer.render(
             agentInstance.getSystemPrompt(),
             new AgentPromptTemplateRenderer.Context(
                 adminUserId,
@@ -695,7 +726,30 @@ public class AgentDebugServiceImpl implements AgentDebugService {
                 workspacePath,
                 LocalDate.now()
             )
-        ));
+        );
+    }
+
+    static boolean shouldRefreshSystemPromptSnapshot(
+        AgentConversation conversation,
+        String renderedSystemPrompt,
+        boolean beforeFirstTurn
+    ) {
+        String nextPrompt = normalizeStatic(renderedSystemPrompt);
+        String currentPrompt = normalizeStatic(conversation == null ? null : conversation.getSystemPromptSnapshot());
+        if (currentPrompt == null) {
+            return nextPrompt != null;
+        }
+        return beforeFirstTurn && !Objects.equals(currentPrompt, nextPrompt);
+    }
+
+    private boolean hasPersistedMessages(AgentConversation conversation) {
+        if (conversation.getMessageCount() != null && conversation.getMessageCount() > 0) {
+            return true;
+        }
+        Long messageCount = agentMessageMapper.selectCount(new LambdaQueryWrapper<AgentMessage>()
+            .eq(AgentMessage::getConversationId, conversation.getId())
+            .eq(AgentMessage::getIsDeleted, 0));
+        return messageCount != null && messageCount > 0;
     }
 
     private String resolveConversationWorkspacePath(AgentInstance agentInstance, Long conversationId) {
@@ -1173,6 +1227,10 @@ public class AgentDebugServiceImpl implements AgentDebugService {
     }
 
     private String normalize(String value) {
+        return normalizeStatic(value);
+    }
+
+    private static String normalizeStatic(String value) {
         if (value == null) {
             return null;
         }
