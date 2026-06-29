@@ -1,6 +1,6 @@
 import { customInstance } from './custom-instance'
 import { getAuthSession } from '@/utils/auth-session'
-import type { ConversationSummary, WorkspaceFile } from '@/types/chat'
+import type { ConversationSummary, WebCreditUsageVO, WorkspaceFile } from '@/types/chat'
 
 // ========== Response Wrapper ==========
 
@@ -57,6 +57,8 @@ export async function getConversationDetail(id: string) {
     model?: string
     apiMode?: string
     latestResponseId?: string
+    totalCreditUsage?: WebCreditUsageVO
+    totalCredits?: number | string
     messages: Array<{
       id: number
       role: string
@@ -79,6 +81,7 @@ export async function getConversationDetail(id: string) {
       responseId?: string
       previousResponseId?: string
       responseStatus?: string
+      usageStatus?: string
       inputTokens?: number
       outputTokens?: number
       totalTokens?: number
@@ -87,6 +90,9 @@ export async function getConversationDetail(id: string) {
       reasoningTokens?: number
       contextLength?: number
       contextUsagePercent?: number
+      turnCreditUsage?: WebCreditUsageVO
+      conversationCreditUsage?: WebCreditUsageVO
+      creditUsageStatus?: string
       errorMessage?: string
       files?: Array<{
         filename: string

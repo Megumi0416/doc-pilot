@@ -13,7 +13,7 @@ import {
   listWorkspaceFiles,
 } from '@/api/chat-api'
 import { useChatStore } from '@/store/chat-store'
-import type { ChatMessage, ChatConversation } from '@/types/chat'
+import type { ChatConversation, ChatMessage, UsageStats, WebCreditUsageVO } from '@/types/chat'
 import { Button } from '@/components/ui/button'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { Badge } from '@/components/ui/badge'
@@ -49,6 +49,76 @@ function mergeServerMessages(localMessages: ChatMessage[], serverMessages: ChatM
   )
 
   return [...serverMessages, ...optimisticMessages].sort((a, b) => a.createdAt - b.createdAt)
+}
+
+const CREDIT_USAGE_FIELDS = [
+  'inputCredits',
+  'outputCredits',
+  'cacheReadCredits',
+  'cacheWriteCredits',
+  'totalCredits',
+] as const
+
+function toNumber(value: unknown): number | undefined {
+  if (typeof value === 'number') return Number.isFinite(value) ? value : undefined
+  if (typeof value !== 'string' || value.trim() === '') return undefined
+  const parsed = Number(value)
+  return Number.isFinite(parsed) ? parsed : undefined
+}
+
+function toCreditUsage(value: unknown): WebCreditUsageVO | undefined {
+  if (!value || typeof value !== 'object') return undefined
+  const source = value as Record<string, unknown>
+  const usage: WebCreditUsageVO = {}
+
+  for (const field of CREDIT_USAGE_FIELDS) {
+    const fieldValue = source[field]
+    if (typeof fieldValue === 'number' || typeof fieldValue === 'string') {
+      usage[field] = fieldValue
+    }
+  }
+
+  return CREDIT_USAGE_FIELDS.some((field) => usage[field] != null) ? usage : undefined
+}
+
+function withTotalCreditFallback(
+  usage: WebCreditUsageVO | undefined,
+  totalCredits: number | string | undefined,
+): WebCreditUsageVO | undefined {
+  if (usage) return usage
+  return totalCredits != null ? { totalCredits } : undefined
+}
+
+function hasCreditUsage(usage: WebCreditUsageVO | undefined): boolean {
+  return Boolean(usage && CREDIT_USAGE_FIELDS.some((field) => usage[field] != null))
+}
+
+function hasUsageDetails(message: ChatMessage): boolean {
+  return Boolean(
+    message.usage ||
+      hasCreditUsage(message.turnCreditUsage) ||
+      hasCreditUsage(message.conversationCreditUsage),
+  )
+}
+
+function buildUsageStats(dataObj: Record<string, unknown>): UsageStats {
+  const contextLength = toNumber(dataObj.contextLength)
+  const contextUsagePercent = toNumber(dataObj.contextUsagePercent)
+
+  return {
+    promptTokens: toNumber(dataObj.inputTokens) ?? 0,
+    completionTokens: toNumber(dataObj.outputTokens) ?? 0,
+    totalTokens: toNumber(dataObj.totalTokens) ?? 0,
+    cacheReadTokens: toNumber(dataObj.cacheReadTokens),
+    cacheWriteTokens: toNumber(dataObj.cacheWriteTokens),
+    reasoningTokens: toNumber(dataObj.reasoningTokens),
+    contextWindow: contextLength,
+    contextUsed:
+      contextLength != null && contextUsagePercent != null
+        ? Math.round((contextLength * contextUsagePercent) / 100)
+        : undefined,
+    contextUsagePct: contextUsagePercent,
+  }
 }
 
 export default function WorkspaceChatPage() {
@@ -96,6 +166,8 @@ export default function WorkspaceChatPage() {
           latestResponseId: s.latestResponseId,
           updatedAt: s.lastMessageAt ? new Date(s.lastMessageAt).getTime() : Date.now(),
           model: s.model,
+          totalCreditUsage: s.totalCreditUsage,
+          totalCredits: s.totalCredits,
         }))
         syncConversations(convs)
       })
@@ -115,6 +187,7 @@ export default function WorkspaceChatPage() {
   const loadConversationDetail = useCallback(
     async (id: string) => {
       try {
+        setContextUsageMessage(null)
         const detail = await getConversationDetail(id)
         const messages: ChatMessage[] = detail.messages.map((m) => ({
           id: `msg-${m.id}`,
@@ -124,6 +197,10 @@ export default function WorkspaceChatPage() {
           model: m.model,
           reasoning: m.reasoningContent,
           responseId: m.responseId,
+          usageStatus: m.usageStatus,
+          turnCreditUsage: m.turnCreditUsage,
+          conversationCreditUsage: m.conversationCreditUsage,
+          creditUsageStatus: m.creditUsageStatus,
           files: m.files,
           toolCalls: (m.toolCalls ?? []).map((tc) => ({
             anchorOffset: tc.anchorOffset,
@@ -155,15 +232,40 @@ export default function WorkspaceChatPage() {
               }
             : undefined,
         }))
+        const latestUsageMessage = [...messages].reverse().find(hasUsageDetails)
+        const detailCreditUsage = withTotalCreditFallback(
+          detail.totalCreditUsage,
+          detail.totalCredits,
+        )
 
         updateConversation(id, (conv) => ({
           ...conv,
           title: detail.title || conv.title,
           model: detail.model ?? conv.model,
           latestResponseId: detail.latestResponseId ?? conv.latestResponseId,
+          totalCreditUsage: detail.totalCreditUsage ?? conv.totalCreditUsage,
+          totalCredits: detail.totalCredits ?? conv.totalCredits,
           messages: mergeServerMessages(conv.messages, messages),
           updatedAt: Date.now(),
         }))
+        setContextUsageMessage(
+          latestUsageMessage
+            ? {
+                ...latestUsageMessage,
+                conversationCreditUsage:
+                  latestUsageMessage.conversationCreditUsage ?? detailCreditUsage,
+              }
+            : detailCreditUsage
+              ? {
+                  id: `conversation-${id}-credit-usage`,
+                  role: 'assistant',
+                  content: '',
+                  createdAt: Date.now(),
+                  toolCalls: [],
+                  conversationCreditUsage: detailCreditUsage,
+                }
+              : null,
+        )
         await refreshConversationFiles(id)
       } catch {
         // Silent fail
@@ -208,6 +310,8 @@ export default function WorkspaceChatPage() {
         createdAt: summary.createdAt ? new Date(summary.createdAt).getTime() : Date.now(),
         updatedAt: Date.now(),
         model: summary.model,
+        totalCreditUsage: summary.totalCreditUsage,
+        totalCredits: summary.totalCredits,
       }
       storeCreateConversation(conv)
       navigate(`/workspace/chat/${conv.id}`)
@@ -419,29 +523,48 @@ export default function WorkspaceChatPage() {
           }
 
           if (event === 'agent.context_usage' && dataObj) {
-            setContextUsageMessage({
+            const usage = buildUsageStats(dataObj)
+            const turnCreditUsage = toCreditUsage(dataObj.turnCreditUsage)
+            const conversationCreditUsage = toCreditUsage(dataObj.conversationCreditUsage)
+            const usageStatus =
+              typeof dataObj.usageStatus === 'string' ? dataObj.usageStatus : undefined
+            const creditUsageStatus =
+              typeof dataObj.creditUsageStatus === 'string'
+                ? dataObj.creditUsageStatus
+                : undefined
+
+            const nextContextUsageMessage: ChatMessage = {
               id: assistantMessageId,
               role: 'assistant',
               content: '',
               createdAt: Date.now(),
               toolCalls: [],
-              usage: {
-                promptTokens: (dataObj.inputTokens as number) ?? 0,
-                completionTokens: (dataObj.outputTokens as number) ?? 0,
-                totalTokens: (dataObj.totalTokens as number) ?? 0,
-                cacheReadTokens: dataObj.cacheReadTokens as number | undefined,
-                cacheWriteTokens: dataObj.cacheWriteTokens as number | undefined,
-                reasoningTokens: dataObj.reasoningTokens as number | undefined,
-                contextWindow: dataObj.contextLength as number | undefined,
-                contextUsed:
-                  dataObj.contextLength != null && dataObj.contextUsagePercent != null
-                    ? Math.round(
-                        (Number(dataObj.contextLength) * Number(dataObj.contextUsagePercent)) / 100,
-                      )
-                    : undefined,
-                contextUsagePct: dataObj.contextUsagePercent as number | undefined,
-              },
-            })
+              usage,
+              usageStatus,
+              turnCreditUsage,
+              conversationCreditUsage,
+              creditUsageStatus,
+            }
+
+            setContextUsageMessage(nextContextUsageMessage)
+            updateMessages(conversationId, (msgs) =>
+              withUpdatedMessage(msgs, assistantMessageId, (msg) => ({
+                ...msg,
+                usage,
+                usageStatus: usageStatus ?? msg.usageStatus,
+                turnCreditUsage: turnCreditUsage ?? msg.turnCreditUsage,
+                conversationCreditUsage:
+                  conversationCreditUsage ?? msg.conversationCreditUsage,
+                creditUsageStatus: creditUsageStatus ?? msg.creditUsageStatus,
+              })),
+            )
+            if (conversationCreditUsage) {
+              updateConversation(conversationId, (conv) => ({
+                ...conv,
+                totalCreditUsage: conversationCreditUsage,
+                totalCredits: conversationCreditUsage.totalCredits ?? conv.totalCredits,
+              }))
+            }
           }
 
           if (event === 'response.completed') {
@@ -495,6 +618,13 @@ export default function WorkspaceChatPage() {
   }
 
   const fileInputRef = useRef<HTMLInputElement>(null)
+  const hasContextUsageData = Boolean(
+    contextUsageMessage && hasUsageDetails(contextUsageMessage),
+  )
+  const contextUsageButtonLabel =
+    contextUsageMessage?.usage?.contextUsagePct != null
+      ? `${contextUsageMessage.usage.contextUsagePct.toFixed(1)}%`
+      : '用量'
 
   return (
     <div className="flex h-[calc(100vh-3rem)] min-h-0">
@@ -508,14 +638,14 @@ export default function WorkspaceChatPage() {
           {activeConversation?.model ? (
             <Badge variant="secondary" className="text-xs">{activeConversation.model}</Badge>
           ) : null}
-          {contextUsageMessage?.usage?.contextWindow != null && (
+          {hasContextUsageData && (
             <Button
               variant="ghost"
               size="sm"
               className="text-xs h-6 px-2"
               onClick={() => setContextDialogOpen(true)}
             >
-              {((contextUsageMessage.usage.contextUsagePct ?? 0)).toFixed(1)}%
+              {contextUsageButtonLabel}
             </Button>
           )}
         </div>

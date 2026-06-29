@@ -1,6 +1,7 @@
 export type MessageRole = 'user' | 'assistant'
 export type ToolCallStatus = 'pending' | 'running' | 'complete' | 'error'
 export type ToolCallSource = 'tool_call' | 'progress'
+export type CreditValue = number | string
 
 export interface ToolCallItem {
   anchorOffset?: number
@@ -28,6 +29,14 @@ export interface UsageStats {
   reasoningTokens?: number
 }
 
+export interface WebCreditUsageVO {
+  inputCredits?: CreditValue
+  outputCredits?: CreditValue
+  cacheReadCredits?: CreditValue
+  cacheWriteCredits?: CreditValue
+  totalCredits?: CreditValue
+}
+
 export interface ChatMessage {
   id: string
   role: MessageRole
@@ -41,6 +50,10 @@ export interface ChatMessage {
   toolCalls: ToolCallItem[]
   files?: ChatFileBlock[]
   usage?: UsageStats
+  usageStatus?: string
+  turnCreditUsage?: WebCreditUsageVO
+  conversationCreditUsage?: WebCreditUsageVO
+  creditUsageStatus?: string
 }
 
 export interface ChatFileBlock {
@@ -57,6 +70,8 @@ export interface ChatConversation {
   latestResponseId?: string
   updatedAt: number
   model?: string
+  totalCreditUsage?: WebCreditUsageVO
+  totalCredits?: CreditValue
 }
 
 export interface UploadedFile {
@@ -87,6 +102,8 @@ export interface ConversationSummary {
   totalInputTokens?: number
   totalOutputTokens?: number
   totalTokens?: number
+  totalCreditUsage?: WebCreditUsageVO
+  totalCredits?: CreditValue
   messageCount?: number
   lastMessageAt?: string
   createdAt?: string

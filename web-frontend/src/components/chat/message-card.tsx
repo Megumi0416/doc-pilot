@@ -1,6 +1,13 @@
 import { FileText } from 'lucide-react'
 import { Streamdown } from 'streamdown'
-import type { ChatFileBlock, ChatMessage, ToolCallItem, UsageStats } from '@/types/chat'
+import type {
+  ChatFileBlock,
+  ChatMessage,
+  CreditValue,
+  ToolCallItem,
+  UsageStats,
+  WebCreditUsageVO,
+} from '@/types/chat'
 import { ToolCallCard } from './tool-call-card'
 
 type MessageCardProps = {
@@ -28,12 +35,36 @@ function formatUsageValue(value: number): string {
   return new Intl.NumberFormat('en-US').format(value)
 }
 
-function renderUsageStats(usage: UsageStats) {
+function formatCreditValue(value?: CreditValue): string | null {
+  if (value == null) return null
+  const numericValue = typeof value === 'number' ? value : Number(value)
+
+  if (Number.isFinite(numericValue)) {
+    return new Intl.NumberFormat('en-US', {
+      maximumFractionDigits: 4,
+    }).format(numericValue)
+  }
+
+  return String(value)
+}
+
+function renderUsageStats(
+  usage: UsageStats | undefined,
+  creditUsage: WebCreditUsageVO | undefined,
+) {
+  const totalCredits = formatCreditValue(creditUsage?.totalCredits)
+  if (!usage && !totalCredits) return null
+
   return (
-    <div className="flex flex-wrap gap-x-3 gap-y-1 mt-2 text-xs text-muted-foreground" aria-label="Token usage">
-      <span>{`Prompt ${formatUsageValue(usage.promptTokens)}`}</span>
-      <span>{`Completion ${formatUsageValue(usage.completionTokens)}`}</span>
-      <span>{`Total ${formatUsageValue(usage.totalTokens)}`}</span>
+    <div className="flex flex-wrap gap-x-3 gap-y-1 mt-2 text-xs text-muted-foreground" aria-label="Usage">
+      {totalCredits ? <span>{`积分 ${totalCredits}`}</span> : null}
+      {usage ? (
+        <>
+          <span>{`Prompt ${formatUsageValue(usage.promptTokens)}`}</span>
+          <span>{`Completion ${formatUsageValue(usage.completionTokens)}`}</span>
+          <span>{`Total ${formatUsageValue(usage.totalTokens)}`}</span>
+        </>
+      ) : null}
     </div>
   )
 }
@@ -224,7 +255,7 @@ export function MessageCard({ message, onDownloadFile }: MessageCardProps) {
           <p className="mt-2 text-sm text-destructive">{message.error}</p>
         ) : null}
 
-        {isAssistant && message.usage ? renderUsageStats(message.usage) : null}
+        {isAssistant ? renderUsageStats(message.usage, message.turnCreditUsage) : null}
       </div>
     </section>
   )
