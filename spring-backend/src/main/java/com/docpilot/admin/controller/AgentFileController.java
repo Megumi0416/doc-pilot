@@ -1,9 +1,12 @@
 package com.docpilot.admin.controller;
 
+import com.docpilot.admin.util.SecurityUtils;
 import com.docpilot.common.BusinessException;
 import com.docpilot.common.R;
 import com.docpilot.common.ResultCode;
+import com.docpilot.domain.agent.mapper.AgentConversationMapper;
 import com.docpilot.domain.agent.mapper.AgentInstanceMapper;
+import com.docpilot.domain.agent.model.entity.AgentConversation;
 import com.docpilot.domain.agent.model.entity.AgentInstance;
 import com.docpilot.infra.agent.AgentApiKeyCipher;
 import io.swagger.v3.oas.annotations.Operation;
@@ -38,9 +41,12 @@ import java.util.Map;
 @Tag(name = "agent-files", description = "Agent 工作区文件传输接口（转发到 Hermes）")
 public class AgentFileController {
 
+    private static final String OWNER_TYPE_ADMIN = "ADMIN";
     private static final Duration HTTP_TIMEOUT = Duration.ofMinutes(5);
+    private static final String DEFAULT_PARENT_WORKSPACE_PATH = "/opt/workspace";
 
     private final AgentInstanceMapper agentInstanceMapper;
+    private final AgentConversationMapper agentConversationMapper;
     private final AgentApiKeyCipher agentApiKeyCipher;
     private final HttpClient httpClient = HttpClient.newBuilder()
         .connectTimeout(Duration.ofSeconds(10))
@@ -50,6 +56,7 @@ public class AgentFileController {
     @Operation(operationId = "uploadAgentFile", summary = "上传文件到 Hermes Agent 工作区")
     public R<Map<String, Object>> upload(
         @RequestParam("agentInstanceId") Long agentInstanceId,
+        @RequestParam(value = "conversationId", required = false) Long conversationId,
         @RequestParam("file") MultipartFile file,
         @RequestParam(value = "target_path", required = false, defaultValue = "") String targetPath,
         @RequestParam(value = "overwrite", required = false, defaultValue = "false") Boolean overwrite
@@ -59,7 +66,7 @@ public class AgentFileController {
         String apiKey = agentApiKeyCipher.decrypt(instance.getApiKeyCipher());
 
         // Sanitize path and filename
-        String safeTargetPath = sanitizeWorkspacePath(targetPath);
+        String safeTargetPath = resolveWorkspacePath(instance, conversationId, targetPath);
         String safeFileName = sanitizeFileName(file.getOriginalFilename());
 
         // Build multipart request to Hermes
@@ -100,6 +107,7 @@ public class AgentFileController {
     @Operation(operationId = "downloadAgentFile", summary = "从 Hermes Agent 工作区下载文件")
     public ResponseEntity<InputStreamResource> download(
         @RequestParam("agentInstanceId") Long agentInstanceId,
+        @RequestParam(value = "conversationId", required = false) Long conversationId,
         @RequestParam(value = "path", required = false, defaultValue = "") String path,
         @RequestParam("file_name") String fileName
     ) {
@@ -107,7 +115,7 @@ public class AgentFileController {
         String baseUrl = requireBaseUrl(instance);
         String apiKey = agentApiKeyCipher.decrypt(instance.getApiKeyCipher());
 
-        String safePath = sanitizeWorkspacePath(path);
+        String safePath = resolveWorkspacePath(instance, conversationId, path);
         String safeFileName = sanitizeFileName(fileName);
 
         String normalizedUrl = normalizeBaseUrl(baseUrl);
@@ -231,6 +239,46 @@ public class AgentFileController {
             throw new BusinessException(ResultCode.PARAM_ERROR, "Agent 实例未配置 API 地址");
         }
         return baseUrl;
+    }
+
+    private String resolveWorkspacePath(AgentInstance instance, Long conversationId, String fallbackPath) {
+        if (conversationId == null) {
+            return sanitizeWorkspacePath(fallbackPath);
+        }
+        Long adminUserId = requireCurrentAdminUserId();
+        AgentConversation conversation = agentConversationMapper.selectById(conversationId);
+        if (conversation == null || conversation.getIsDeleted() != null && conversation.getIsDeleted() == 1) {
+            throw new BusinessException(ResultCode.NOT_FOUND, "Agent 会话不存在");
+        }
+        if (!OWNER_TYPE_ADMIN.equals(conversation.getOwnerType()) || !adminUserId.equals(conversation.getOwnerId())) {
+            throw new BusinessException(ResultCode.NOT_FOUND, "Agent 会话不存在");
+        }
+        if (conversation.getAgentInstanceId() != null && !conversation.getAgentInstanceId().equals(instance.getId())) {
+            throw new BusinessException(ResultCode.PARAM_ERROR, "Agent 会话不属于当前实例");
+        }
+        String workspacePath = conversation.getWorkspacePath();
+        if (workspacePath == null || workspacePath.isBlank()) {
+            workspacePath = normalizeParentWorkspacePath(instance.getWorkspacePath()) + "/conversations/" + conversationId;
+            conversation.setWorkspacePath(workspacePath);
+            agentConversationMapper.updateById(conversation);
+        }
+        return sanitizeWorkspacePath(workspacePath);
+    }
+
+    private String normalizeParentWorkspacePath(String rawPath) {
+        if (rawPath == null || rawPath.isBlank()) {
+            return DEFAULT_PARENT_WORKSPACE_PATH;
+        }
+        String normalized = rawPath.replace('\\', '/').replaceAll("/+$", "");
+        return normalized.isBlank() ? DEFAULT_PARENT_WORKSPACE_PATH : normalized;
+    }
+
+    private Long requireCurrentAdminUserId() {
+        Long adminUserId = SecurityUtils.getCurrentUserId();
+        if (adminUserId == null) {
+            throw new BusinessException(ResultCode.UNAUTHORIZED, "未登录");
+        }
+        return adminUserId;
     }
 
     private String normalizeBaseUrl(String rawBaseUrl) {
