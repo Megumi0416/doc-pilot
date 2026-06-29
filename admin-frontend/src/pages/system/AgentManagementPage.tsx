@@ -651,49 +651,52 @@ export default function AgentManagementPage() {
       </Card>
 
       <Dialog onOpenChange={setDialogOpen} open={dialogOpen}>
-        <DialogContent className="sm:max-w-2xl">
-          <DialogHeader>
-            <DialogTitle>{editingId ? "编辑 Agent 实例" : "新增 Agent 实例"}</DialogTitle>
-            <DialogDescription>
+        <DialogContent className="flex max-h-[88vh] flex-col gap-3 p-5 sm:max-w-2xl">
+          <DialogHeader className="shrink-0 gap-1 pr-6">
+            <DialogTitle className="text-base">{editingId ? "编辑 Agent 实例" : "新增 Agent 实例"}</DialogTitle>
+            <DialogDescription className="text-xs">
               {editingId
                 ? "编辑时 API Key 可留空，表示继续使用当前密钥。"
                 : "登记 Hermes Agent 实例后，调试台即可直接选择使用。"}
             </DialogDescription>
           </DialogHeader>
 
-          <div className="grid gap-4 py-2 md:grid-cols-2">
-            <div className="grid gap-2">
-              <Label htmlFor="agent-name">实例名称</Label>
-              <Input id="agent-name" onChange={(event) => updateForm("name", event.target.value)} value={formValues.name} />
+          <div className="grid gap-3 overflow-y-auto pr-1 md:grid-cols-2">
+            <div className="grid gap-1.5">
+              <Label className="text-xs" htmlFor="agent-name">实例名称</Label>
+              <Input className="h-8" id="agent-name" onChange={(event) => updateForm("name", event.target.value)} value={formValues.name} />
             </div>
-            <div className="grid gap-2">
-              <Label htmlFor="agent-code">实例编码</Label>
-              <Input id="agent-code" onChange={(event) => updateForm("code", event.target.value)} value={formValues.code} />
+            <div className="grid gap-1.5">
+              <Label className="text-xs" htmlFor="agent-code">实例编码</Label>
+              <Input className="h-8" id="agent-code" onChange={(event) => updateForm("code", event.target.value)} value={formValues.code} />
             </div>
-            <div className="grid gap-2 md:col-span-2">
-              <Label htmlFor="agent-base-url">Hermes API 地址</Label>
+            <div className="grid gap-1.5 md:col-span-2">
+              <Label className="text-xs" htmlFor="agent-base-url">Hermes API 地址</Label>
               <Input
+                className="h-8"
                 id="agent-base-url"
                 onChange={(event) => updateForm("baseUrl", event.target.value)}
                 placeholder="https://hermes.example.com"
                 value={formValues.baseUrl}
               />
             </div>
-            <div className="grid gap-2 md:col-span-2">
-              <Label htmlFor="agent-workspace-path">默认父工作路径</Label>
+            <div className="grid gap-1.5 md:col-span-2">
+              <Label className="text-xs" htmlFor="agent-workspace-path">默认父工作路径</Label>
               <Input
+                className="h-8"
                 id="agent-workspace-path"
                 onChange={(event) => updateForm("workspacePath", event.target.value)}
                 placeholder="/opt/workspace"
                 value={formValues.workspacePath}
               />
-              <p className="text-xs text-muted-foreground">
+              <p className="text-[11px] leading-4 text-muted-foreground">
                 会话会在该目录下创建独立工作路径，留空时使用 /opt/workspace。
               </p>
             </div>
-            <div className="grid gap-2 md:col-span-2">
-              <Label htmlFor="agent-api-key">API Key</Label>
+            <div className="grid gap-1.5 md:col-span-2">
+              <Label className="text-xs" htmlFor="agent-api-key">API Key</Label>
               <Input
+                className="h-8"
                 id="agent-api-key"
                 onChange={(event) => updateForm("apiKey", event.target.value)}
                 placeholder={editingId ? "留空则不修改当前 API Key" : "请输入 API Key"}
@@ -701,45 +704,48 @@ export default function AgentManagementPage() {
                 value={formValues.apiKey}
               />
               {editingMask ? (
-                <p className="text-xs text-muted-foreground">当前脱敏值：{editingMask}</p>
+                <p className="text-[11px] leading-4 text-muted-foreground">当前脱敏值：{editingMask}</p>
               ) : null}
             </div>
-            <div className="grid gap-2">
-              <Label htmlFor="agent-sort-order">排序值</Label>
+            <div className="grid gap-1.5">
+              <Label className="text-xs" htmlFor="agent-sort-order">排序值</Label>
               <Input
+                className="h-8"
                 id="agent-sort-order"
                 onChange={(event) => updateForm("sortOrder", Number(event.target.value) || 0)}
                 type="number"
                 value={String(formValues.sortOrder)}
               />
             </div>
-            <div className="grid gap-2 md:col-span-2">
-              <Label htmlFor="agent-system-prompt">系统提示词模板</Label>
+            <div className="grid gap-1.5 md:col-span-2">
+              <Label className="text-xs" htmlFor="agent-system-prompt">系统提示词模板</Label>
               <Textarea
+                className="min-h-24"
                 id="agent-system-prompt"
                 onChange={(event) => updateForm("systemPrompt", event.target.value)}
                 placeholder="例如：你正在为 {username} 工作，当前工作路径是 {workspacePath}"
-                rows={6}
+                rows={4}
                 value={formValues.systemPrompt}
               />
-              <p className="text-xs text-muted-foreground">
+              <p className="text-[11px] leading-4 text-muted-foreground">
                 可使用占位符，后端会在会话创建时填充为当前用户和当前会话上下文。
               </p>
             </div>
-            <div className="grid gap-2 md:col-span-2">
-              <Label htmlFor="agent-description">描述</Label>
+            <div className="grid gap-1.5 md:col-span-2">
+              <Label className="text-xs" htmlFor="agent-description">描述</Label>
               <Textarea
+                className="min-h-20"
                 id="agent-description"
                 onChange={(event) => updateForm("description", event.target.value)}
                 placeholder="可填写实例用途、部署位置或特别说明"
-                rows={4}
+                rows={3}
                 value={formValues.description}
               />
             </div>
-            <div className="flex items-center justify-between rounded-lg border px-4 py-3 md:col-span-2">
-              <div className="space-y-1">
-                <div className="font-medium">启用状态</div>
-                <div className="text-sm text-muted-foreground">停用后，调试台将不再允许选择该实例</div>
+            <div className="flex items-center justify-between rounded-lg border px-3 py-2 md:col-span-2">
+              <div className="flex flex-col gap-0.5">
+                <div className="text-sm font-medium">启用状态</div>
+                <div className="text-xs text-muted-foreground">停用后，调试台将不再允许选择该实例</div>
               </div>
               <Switch
                 checked={formValues.enabled}
@@ -748,7 +754,7 @@ export default function AgentManagementPage() {
             </div>
           </div>
 
-          <DialogFooter>
+          <DialogFooter className="shrink-0 pt-2">
             <Button onClick={() => setDialogOpen(false)} variant="outline">取消</Button>
             <Button disabled={saving} onClick={handleSave}>
               {saving ? "提交中..." : editingId ? "保存修改" : "创建实例"}
