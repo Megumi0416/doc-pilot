@@ -760,6 +760,45 @@
   gap: 0.15rem;
 }
 
+.agent-debug-page .file-tag-button {
+  display: inline-flex;
+  align-self: flex-start;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 0.4rem;
+  width: fit-content;
+  max-width: min(100%, 18rem);
+  min-height: 2.35rem;
+  padding: 0.35rem 0.75rem;
+  border: 1px solid var(--agent-line);
+  border-radius: 10px;
+  background: var(--agent-surface);
+  cursor: pointer;
+  color: var(--agent-text-main);
+  font-size: 0.95rem;
+  line-height: 1.25;
+  transition:
+    border-color 0.15s ease,
+    background 0.15s ease;
+}
+
+.agent-debug-page .file-tag-button:hover {
+  border-color: #cfcfcf;
+  background: var(--agent-surface-soft);
+}
+
+.agent-debug-page .file-tag-icon {
+  flex-shrink: 0;
+  color: var(--agent-text-muted);
+}
+
+.agent-debug-page .file-tag-name {
+  overflow: hidden;
+  color: var(--agent-text-main);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .agent-debug-page .tool-call-list {
   display: flex;
   flex-direction: column;
@@ -1463,43 +1502,4 @@
     color: var(--agent-danger);
   }
 
-  /* File tag button in messages */
-  .agent-debug-page .file-tag-button {
-    display: inline-flex;
-    align-self: flex-start;
-    align-items: center;
-    justify-content: flex-start;
-    gap: 0.4rem;
-    width: fit-content;
-    max-width: min(100%, 18rem);
-    min-height: 2.35rem;
-    padding: 0.35rem 0.75rem;
-    border: 1px solid var(--agent-line);
-    border-radius: 10px;
-    background: var(--agent-surface);
-    cursor: pointer;
-    color: var(--agent-text-main);
-    font-size: 0.95rem;
-    line-height: 1.25;
-    transition:
-      border-color 0.15s ease,
-      background 0.15s ease;
-  }
-
-  .agent-debug-page .file-tag-button:hover {
-    border-color: #cfcfcf;
-    background: var(--agent-surface-soft);
-  }
-
-  .agent-debug-page .file-tag-icon {
-    flex-shrink: 0;
-    color: var(--agent-text-muted);
-  }
-
-  .agent-debug-page .file-tag-name {
-    overflow: hidden;
-    color: var(--agent-text-main);
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
 }
