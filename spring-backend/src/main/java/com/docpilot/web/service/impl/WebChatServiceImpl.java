@@ -30,6 +30,7 @@ import com.docpilot.web.model.vo.chat.WebMessageFileVO;
 import com.docpilot.web.model.vo.chat.WebMessageVO;
 import com.docpilot.web.model.vo.chat.WebToolCallVO;
 import com.docpilot.web.security.WebSecurityUtils;
+import com.docpilot.web.service.WebAgentCreditBillingService;
 import com.docpilot.web.service.WebChatService;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -67,6 +68,7 @@ public class WebChatServiceImpl implements WebChatService {
     private static final String USAGE_STATUS_FAILED = "FAILED";
     private static final String BILLING_STATUS_PENDING = "PENDING";
     private static final String BILLING_STATUS_IGNORED = "IGNORED";
+    private static final String BILLING_STATUS_BILLED = "BILLED";
     private static final String DEFAULT_TITLE = "新会话";
     private static final int MAX_DB_TITLE_LENGTH = 128;
     private static final ObjectMapper STATIC_OBJECT_MAPPER = new ObjectMapper();
@@ -82,6 +84,7 @@ public class WebChatServiceImpl implements WebChatService {
     private final AgentWorkspacePathResolver workspacePathResolver;
     private final WebAgentRuntimeSupport webAgentRuntimeSupport;
     private final WebAgentFileBlockParser webAgentFileBlockParser;
+    private final WebAgentCreditBillingService webAgentCreditBillingService;
 
     @Override
     public List<WebConversationSummaryVO> listConversations() {
@@ -334,6 +337,7 @@ public class WebChatServiceImpl implements WebChatService {
         agentMessageMapper.updateById(assistantMessage);
         applyUsageToConversation(conversation, usageRecord);
         agentConversationMapper.updateById(conversation);
+        webAgentCreditBillingService.billCompleteUsage(usageRecord);
         return usageRecord;
     }
 
@@ -486,6 +490,10 @@ public class WebChatServiceImpl implements WebChatService {
             return;
         }
         record.setId(existing.getId());
+        if (BILLING_STATUS_BILLED.equals(existing.getBillingStatus())) {
+            record.setBillingStatus(existing.getBillingStatus());
+            record.setBilledAt(existing.getBilledAt());
+        }
         agentResponseUsageMapper.updateById(record);
     }
 
