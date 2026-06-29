@@ -243,7 +243,7 @@ export async function downloadWorkspaceFile(
   })
 
   if (!response.ok) {
-    throw new Error('文件下载失败')
+    throw new Error(await readResponseError(response, '文件下载失败'))
   }
 
   const blob = await response.blob()

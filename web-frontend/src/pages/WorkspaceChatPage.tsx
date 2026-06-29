@@ -273,9 +273,14 @@ export default function WorkspaceChatPage() {
     }
   }
 
-  function handleDownloadFile(fileName: string) {
+  async function handleDownloadFile(fileName: string) {
     if (!activeConversationId) return
-    downloadWorkspaceFile(activeConversationId, fileName)
+    try {
+      setWorkspaceError(null)
+      await downloadWorkspaceFile(activeConversationId, fileName)
+    } catch (error) {
+      setWorkspaceError(error instanceof Error ? error.message : '文件下载失败')
+    }
   }
 
   async function handleSubmit() {
@@ -528,7 +533,7 @@ export default function WorkspaceChatPage() {
                 <MessageCard
                   key={msg.id}
                   message={msg}
-                  onDownloadFile={handleDownloadFile}
+                  onDownloadFile={(fileName) => void handleDownloadFile(fileName)}
                 />
               ))
             )}
@@ -631,7 +636,7 @@ export default function WorkspaceChatPage() {
                 <button
                   key={file.id}
                   className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm hover:bg-secondary"
-                  onClick={() => handleDownloadFile(file.relativePath)}
+                  onClick={() => void handleDownloadFile(file.relativePath)}
                   type="button"
                   title={file.relativePath}
                 >
