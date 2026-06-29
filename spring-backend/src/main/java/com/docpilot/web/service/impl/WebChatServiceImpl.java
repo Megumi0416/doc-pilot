@@ -4,9 +4,11 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.docpilot.common.BusinessException;
 import com.docpilot.common.ResultCode;
 import com.docpilot.domain.agent.mapper.AgentConversationMapper;
+import com.docpilot.domain.agent.mapper.AgentFileMapper;
 import com.docpilot.domain.agent.mapper.AgentInstanceMapper;
 import com.docpilot.domain.agent.mapper.AgentMessageMapper;
 import com.docpilot.domain.agent.model.entity.AgentConversation;
+import com.docpilot.domain.agent.model.entity.AgentFile;
 import com.docpilot.domain.agent.model.entity.AgentInstance;
 import com.docpilot.domain.agent.model.entity.AgentMessage;
 import com.docpilot.infra.agent.AgentApiKeyCipher;
@@ -51,6 +53,7 @@ public class WebChatServiceImpl implements WebChatService {
 
     private static final String OWNER_TYPE_WEB = "WEB";
     private static final String SCENE_WEB_WORKSPACE = "WEB_WORKSPACE";
+    private static final String FILE_ROLE_UPLOAD = "UPLOAD";
     private static final String ROLE_USER = "user";
     private static final String ROLE_ASSISTANT = "assistant";
     private static final String API_MODE_RESPONSES = "RESPONSES";
@@ -60,6 +63,7 @@ public class WebChatServiceImpl implements WebChatService {
     private final AgentConversationMapper agentConversationMapper;
     private final AgentInstanceMapper agentInstanceMapper;
     private final AgentMessageMapper agentMessageMapper;
+    private final AgentFileMapper agentFileMapper;
     private final HermesAgentClient hermesAgentClient;
     private final AgentApiKeyCipher agentApiKeyCipher;
     private final ObjectMapper objectMapper;
@@ -74,6 +78,7 @@ public class WebChatServiceImpl implements WebChatService {
             new LambdaQueryWrapper<AgentConversation>()
                 .eq(AgentConversation::getOwnerType, OWNER_TYPE_WEB)
                 .eq(AgentConversation::getOwnerId, userId)
+                .eq(AgentConversation::getScene, SCENE_WEB_WORKSPACE)
                 .orderByDesc(AgentConversation::getLastMessageAt)
         );
         return conversations.stream()
@@ -369,9 +374,23 @@ public class WebChatServiceImpl implements WebChatService {
             agentInstance.getName(),
             conversation.getWorkspacePath(),
             LocalDate.now(),
-            Collections.emptyList(),
+            listUploadedRelativePaths(conversation.getId()),
             null
         ));
+    }
+
+    private List<String> listUploadedRelativePaths(Long conversationId) {
+        if (conversationId == null) {
+            return Collections.emptyList();
+        }
+        return agentFileMapper.selectList(new LambdaQueryWrapper<AgentFile>()
+                .eq(AgentFile::getConversationId, conversationId)
+                .eq(AgentFile::getFileRole, FILE_ROLE_UPLOAD)
+                .orderByAsc(AgentFile::getCreateTime))
+            .stream()
+            .map(AgentFile::getRelativePath)
+            .filter(path -> path != null && !path.isBlank())
+            .toList();
     }
 
     private String currentUsername() {
