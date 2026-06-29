@@ -29,6 +29,9 @@ public class AgentMessage extends BaseEntity {
     @Schema(description = "工具调用JSON")
     private String toolCallsJson;
 
+    @Schema(description = "消息中识别出的文件块JSON")
+    private String filesJson;
+
     @Schema(description = "消息使用的Agent实例ID")
     private Long agentInstanceId;
 
