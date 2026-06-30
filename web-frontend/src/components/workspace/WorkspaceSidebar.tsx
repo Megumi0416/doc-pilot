@@ -226,19 +226,19 @@ export function WorkspaceSidebar({
                   return (
                     <div
                       key={conv.id}
-                      className={`group relative flex w-full items-start rounded-md transition-colors ${
+                      className={`group flex w-full items-start rounded-md transition-colors ${
                         isCurrent ? 'bg-accent text-accent-foreground' : 'hover:bg-accent'
                       }`}
                     >
                       <button
-                        className="flex min-w-0 flex-1 items-start gap-2.5 rounded-md py-2 pl-2 pr-9 text-left"
+                        className="grid min-w-0 flex-1 grid-cols-[1.5rem_minmax(0,1fr)] items-start gap-2.5 rounded-md py-2 pl-2 pr-1 text-left"
                         onClick={() => navigate(`/workspace/chat/${conv.id}`)}
                         type="button"
                       >
                         <span className="mt-0.5 flex size-6 shrink-0 items-center justify-center rounded bg-muted text-xs font-medium text-muted-foreground">
                           {conv.title?.charAt(0) ?? '新'}
                         </span>
-                        <div className="min-w-0 flex-1">
+                        <div className="min-w-0 pr-1">
                           <p className="truncate text-sm text-foreground">
                             {conv.title || '新会话'}
                           </p>
@@ -252,7 +252,7 @@ export function WorkspaceSidebar({
                             aria-label={`${conv.title || '新会话'}更多操作`}
                             disabled={Boolean(deletingConversationId)}
                             onClick={(event) => event.stopPropagation()}
-                            className="absolute right-1 top-1/2 flex h-7 w-8 -translate-y-1/2 items-center justify-center rounded-md text-base font-semibold leading-none text-foreground/70 transition hover:bg-background hover:text-foreground focus:bg-background focus:text-foreground disabled:cursor-not-allowed disabled:opacity-40"
+                            className="mr-2 mt-1 flex h-7 w-8 shrink-0 items-center justify-center rounded-md bg-background/40 text-base font-semibold leading-none text-foreground/80 shadow-none outline-none transition hover:bg-muted hover:text-foreground focus:bg-muted focus:text-foreground focus-visible:outline-none focus-visible:ring-0 disabled:cursor-not-allowed disabled:opacity-40"
                           >
                             ...
                           </button>
@@ -261,7 +261,7 @@ export function WorkspaceSidebar({
                           side="right"
                           align="start"
                           sideOffset={8}
-                          className="w-52 rounded-xl border-border bg-background p-1.5 shadow-lg"
+                          className="w-52 rounded-xl border-border bg-background p-1.5 shadow-lg outline-none ring-0 focus:outline-none focus:ring-0 focus-visible:outline-none focus-visible:ring-0"
                           onClick={(event) => event.stopPropagation()}
                         >
                           <button
