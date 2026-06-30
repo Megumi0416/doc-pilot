@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, type MouseEvent } from 'react'
 import { useNavigate, useLocation } from 'react-router-dom'
 import {
   PlusIcon,
@@ -13,6 +13,7 @@ import {
   ChevronsUpDownIcon,
   SparklesIcon,
   RefreshCwIcon,
+  Trash2Icon,
 } from 'lucide-react'
 import {
   Sidebar,
@@ -34,7 +35,10 @@ import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { Separator } from '@/components/ui/separator'
 import type { WebUserVO } from '@/api/generated/model'
-import { createConversation as createRemoteConversation } from '@/api/chat-api'
+import {
+  createConversation as createRemoteConversation,
+  deleteConversation as deleteRemoteConversation,
+} from '@/api/chat-api'
 import { useChatStore } from '@/store/chat-store'
 import type { ChatConversation } from '@/types/chat'
 import { formatCreditAmount } from '@/utils/credit-format'
@@ -63,9 +67,13 @@ export function WorkspaceSidebar({
   const location = useLocation()
   const { toggleSidebar } = useSidebar()
   const conversations = useChatStore((state) => state.conversations)
+  const activeConversationId = useChatStore((state) => state.activeConversationId)
   const storeCreateConversation = useChatStore((state) => state.createConversation)
+  const removeConversation = useChatStore((state) => state.removeConversation)
   const [isCreatingConversation, setIsCreatingConversation] = useState(false)
   const [createConversationError, setCreateConversationError] = useState<string | null>(null)
+  const [deletingConversationId, setDeletingConversationId] = useState<string | null>(null)
+  const [deleteConversationError, setDeleteConversationError] = useState<string | null>(null)
 
   const userInitial = user?.nickname?.charAt(0) ?? user?.username?.charAt(0) ?? 'U'
   const displayName = user?.nickname ?? user?.username ?? '用户'
@@ -75,6 +83,8 @@ export function WorkspaceSidebar({
   const menuSubtitle =
     user?.email?.trim() || (user?.username ? `@${user.username}` : '当前登录账号')
   const formattedCreditBalance = formatCreditAmount(creditBalance)
+  const sortedConversations = [...conversations].sort((a, b) => b.updatedAt - a.updatedAt)
+  const shownConversations = sortedConversations.slice(0, CONVERSATIONS_SHOWN)
 
   const isActive = (path: string) => location.pathname === path
 
@@ -103,6 +113,38 @@ export function WorkspaceSidebar({
       setCreateConversationError(error instanceof Error ? error.message : '创建解析失败')
     } finally {
       setIsCreatingConversation(false)
+    }
+  }
+
+  async function handleDeleteConversation(
+    event: MouseEvent<HTMLButtonElement>,
+    conversation: ChatConversation,
+  ) {
+    event.stopPropagation()
+
+    if (deletingConversationId) return
+    const confirmed = window.confirm(`确定删除“${conversation.title || '新会话'}”吗？`)
+    if (!confirmed) return
+
+    setDeletingConversationId(conversation.id)
+    setDeleteConversationError(null)
+    try {
+      await deleteRemoteConversation(conversation.id)
+      const nextConversation = sortedConversations.find((conv) => conv.id !== conversation.id)
+      removeConversation(conversation.id)
+
+      const isCurrentRoute = location.pathname === `/workspace/chat/${conversation.id}`
+      if (isCurrentRoute || activeConversationId === conversation.id) {
+        if (nextConversation) {
+          navigate(`/workspace/chat/${nextConversation.id}`, { replace: true })
+        } else {
+          navigate('/workspace', { replace: true })
+        }
+      }
+    } catch (error) {
+      setDeleteConversationError(error instanceof Error ? error.message : '删除解析失败')
+    } finally {
+      setDeletingConversationId(null)
     }
   }
 
@@ -172,29 +214,49 @@ export function WorkspaceSidebar({
             最近解析
           </SidebarGroupLabel>
           <SidebarGroupContent>
+            {deleteConversationError ? (
+              <p className="px-2 pb-1 text-xs text-destructive">{deleteConversationError}</p>
+            ) : null}
             <ScrollArea className="flex-1">
               <div className="flex flex-col gap-0.5">
-                {[...conversations]
-                  .sort((a, b) => b.updatedAt - a.updatedAt)
-                  .slice(0, CONVERSATIONS_SHOWN)
-                  .map((conv) => (
-                    <button
+                {shownConversations.map((conv) => {
+                  const isDeleting = deletingConversationId === conv.id
+                  const isCurrent = location.pathname === `/workspace/chat/${conv.id}`
+
+                  return (
+                    <div
                       key={conv.id}
-                      className={`flex items-start gap-2.5 rounded-md px-2 py-2 text-left transition-colors ${
-                        location.pathname === `/workspace/chat/${conv.id}`
-                          ? 'bg-accent text-accent-foreground'
-                          : 'hover:bg-accent'
+                      className={`group flex items-start gap-1 rounded-md pr-1 transition-colors ${
+                        isCurrent ? 'bg-accent text-accent-foreground' : 'hover:bg-accent'
                       }`}
-                      onClick={() => navigate(`/workspace/chat/${conv.id}`)}
                     >
-                      <span className="mt-0.5 flex size-6 shrink-0 items-center justify-center rounded bg-muted text-xs font-medium text-muted-foreground">
-                        {conv.title?.charAt(0) ?? '新'}
-                      </span>
-                      <div className="min-w-0 flex-1">
-                        <p className="truncate text-sm text-foreground">{conv.title || '新会话'}</p>
-                      </div>
-                    </button>
-                  ))}
+                      <button
+                        className="flex min-w-0 flex-1 items-start gap-2.5 rounded-md px-2 py-2 text-left"
+                        onClick={() => navigate(`/workspace/chat/${conv.id}`)}
+                        type="button"
+                      >
+                        <span className="mt-0.5 flex size-6 shrink-0 items-center justify-center rounded bg-muted text-xs font-medium text-muted-foreground">
+                          {conv.title?.charAt(0) ?? '新'}
+                        </span>
+                        <div className="min-w-0 flex-1">
+                          <p className="truncate text-sm text-foreground">
+                            {conv.title || '新会话'}
+                          </p>
+                        </div>
+                      </button>
+                      <button
+                        type="button"
+                        title="删除"
+                        aria-label={`删除${conv.title || '新会话'}`}
+                        disabled={Boolean(deletingConversationId)}
+                        onClick={(event) => void handleDeleteConversation(event, conv)}
+                        className="mt-1 flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground opacity-0 transition hover:bg-destructive/10 hover:text-destructive focus:opacity-100 disabled:cursor-not-allowed disabled:opacity-40 group-hover:opacity-100"
+                      >
+                        <Trash2Icon className={`size-3.5 ${isDeleting ? 'animate-pulse' : ''}`} />
+                      </button>
+                    </div>
+                  )
+                })}
               </div>
             </ScrollArea>
           </SidebarGroupContent>
