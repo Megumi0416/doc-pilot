@@ -14,6 +14,7 @@ import {
   SparklesIcon,
   RefreshCwIcon,
   Trash2Icon,
+  MoreHorizontalIcon,
 } from 'lucide-react'
 import {
   Sidebar,
@@ -244,16 +245,37 @@ export function WorkspaceSidebar({
                           </p>
                         </div>
                       </button>
-                      <button
-                        type="button"
-                        title="删除"
-                        aria-label={`删除${conv.title || '新会话'}`}
-                        disabled={Boolean(deletingConversationId)}
-                        onClick={(event) => void handleDeleteConversation(event, conv)}
-                        className="mt-1 flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground/70 transition hover:bg-destructive/10 hover:text-destructive focus:text-destructive disabled:cursor-not-allowed disabled:opacity-40"
-                      >
-                        <Trash2Icon className={`size-3.5 ${isDeleting ? 'animate-pulse' : ''}`} />
-                      </button>
+                      <Popover>
+                        <PopoverTrigger asChild>
+                          <button
+                            type="button"
+                            title="更多"
+                            aria-label={`${conv.title || '新会话'}更多操作`}
+                            disabled={Boolean(deletingConversationId)}
+                            onClick={(event) => event.stopPropagation()}
+                            className="mt-1 flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground/70 transition hover:bg-background hover:text-foreground focus:bg-background focus:text-foreground disabled:cursor-not-allowed disabled:opacity-40"
+                          >
+                            <MoreHorizontalIcon className="size-4" />
+                          </button>
+                        </PopoverTrigger>
+                        <PopoverContent
+                          side="right"
+                          align="start"
+                          sideOffset={8}
+                          className="w-52 rounded-xl border-border bg-background p-1.5 shadow-lg"
+                          onClick={(event) => event.stopPropagation()}
+                        >
+                          <button
+                            type="button"
+                            disabled={Boolean(deletingConversationId)}
+                            onClick={(event) => void handleDeleteConversation(event, conv)}
+                            className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2.5 text-left text-sm font-medium text-destructive transition-colors hover:bg-destructive/10 disabled:cursor-not-allowed disabled:opacity-50"
+                          >
+                            <Trash2Icon className={`size-4 ${isDeleting ? 'animate-pulse' : ''}`} />
+                            <span>删除此对话</span>
+                          </button>
+                        </PopoverContent>
+                      </Popover>
                     </div>
                   )
                 })}
