@@ -14,7 +14,6 @@ import {
   SparklesIcon,
   RefreshCwIcon,
   Trash2Icon,
-  MoreHorizontalIcon,
 } from 'lucide-react'
 import {
   Sidebar,
@@ -227,12 +226,12 @@ export function WorkspaceSidebar({
                   return (
                     <div
                       key={conv.id}
-                      className={`group flex items-start gap-1 rounded-md pr-1 transition-colors ${
+                      className={`group relative flex w-full items-start rounded-md transition-colors ${
                         isCurrent ? 'bg-accent text-accent-foreground' : 'hover:bg-accent'
                       }`}
                     >
                       <button
-                        className="flex min-w-0 flex-1 items-start gap-2.5 rounded-md px-2 py-2 text-left"
+                        className="flex min-w-0 flex-1 items-start gap-2.5 rounded-md py-2 pl-2 pr-9 text-left"
                         onClick={() => navigate(`/workspace/chat/${conv.id}`)}
                         type="button"
                       >
@@ -253,9 +252,9 @@ export function WorkspaceSidebar({
                             aria-label={`${conv.title || '新会话'}更多操作`}
                             disabled={Boolean(deletingConversationId)}
                             onClick={(event) => event.stopPropagation()}
-                            className="mt-1 flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground/70 transition hover:bg-background hover:text-foreground focus:bg-background focus:text-foreground disabled:cursor-not-allowed disabled:opacity-40"
+                            className="absolute right-1 top-1/2 flex h-7 w-8 -translate-y-1/2 items-center justify-center rounded-md text-base font-semibold leading-none text-foreground/70 transition hover:bg-background hover:text-foreground focus:bg-background focus:text-foreground disabled:cursor-not-allowed disabled:opacity-40"
                           >
-                            <MoreHorizontalIcon className="size-4" />
+                            ...
                           </button>
                         </PopoverTrigger>
                         <PopoverContent
