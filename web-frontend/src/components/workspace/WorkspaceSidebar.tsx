@@ -250,7 +250,7 @@ export function WorkspaceSidebar({
                         aria-label={`删除${conv.title || '新会话'}`}
                         disabled={Boolean(deletingConversationId)}
                         onClick={(event) => void handleDeleteConversation(event, conv)}
-                        className="mt-1 flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground opacity-0 transition hover:bg-destructive/10 hover:text-destructive focus:opacity-100 disabled:cursor-not-allowed disabled:opacity-40 group-hover:opacity-100"
+                        className="mt-1 flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground/70 transition hover:bg-destructive/10 hover:text-destructive focus:text-destructive disabled:cursor-not-allowed disabled:opacity-40"
                       >
                         <Trash2Icon className={`size-3.5 ${isDeleting ? 'animate-pulse' : ''}`} />
                       </button>
